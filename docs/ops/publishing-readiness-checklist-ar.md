@@ -9,6 +9,7 @@
    - `VERCEL_TOKEN`: رمز وصول بصلاحيات **deploy** أو **manage** للمشروع.
    - `VERCEL_PROJECT_ID` أو `VERCEL_PROJECT`: معرّف المشروع داخل Vercel.
    - `GIT_REMOTE_URL`: رابط المستودع البعيد (HTTPS أو SSH) حتى يتمكن السكربت من إضافة الريموت.
+   - تأكد من توثيق جميع أسرار Vercel المشار إليها في `vercel.json` (على سبيل المثال: `supabase_url`, `openai_api_key`, `infura_project_id`). يتم تخزين هذه القيم داخل Vercel عبر لوحة التحكم أو أوامر `vercel env add` ولا يجب حفظها في المستودع.
 3. أضف (عند الحاجة) القيم الاختيارية:
    - `VERCEL_TEAM_ID`: إذا كان المشروع ضمن فريق محدد.
    - `VERCEL_PROTECTION_BYPASS_SECRET`: سر تجاوز حماية النشر للمشاريع المحمية.

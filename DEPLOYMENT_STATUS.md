@@ -72,3 +72,15 @@ pnpm git:branches
 5. Trigger a publish if needed via `pnpm vercel:deploy --target production` أو النشر المباشر باستخدام `pnpm vercel:deploy:direct --skip-build` عند تجهيز المخرجات محليًا.
 
 Until these credentials and remotes are supplied, the container cannot confirm or push any deployment to the live domain.
+
+## 6. Known failing deployment (PR #36)
+
+- **Status:** ❌ `failure`
+- **Error:** `Environment Variable "NEXT_PUBLIC_SUPABASE_URL" references secret "supabase_url" which does not exist`.
+- **Resolution:** أنشئ السر `supabase_url` (ثم `supabase_anon_key`, `supabase_service_role_key`, `openai_api_key`, `openweather_api_key`, `mapbox_access_token`, `infura_project_id`, `etherscan_api_key`) داخل إعدادات Vercel لكل من بيئتي Preview وProduction باستخدام لوحة التحكم أو الأمر:
+
+  ```bash
+  vercel env add supabase_url
+  ```
+
+  أعد تشغيل النشر بعد إضافة جميع الأسرار المشار إليها في `vercel.json`.

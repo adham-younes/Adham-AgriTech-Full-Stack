@@ -108,6 +108,7 @@ The emergency orchestrator loads the `.env.publish` variables, syncs the Git rem
 | `Vercel API 401` | Token expired or missing required scopes. Regenerate from Vercel dashboard. |
 | `project not found` | Verify `VERCEL_PROJECT` matches the slug shown in the project settings. |
 | `The \`functions\` property cannot be used with \`builds\`` | Remove one of the properties in `vercel.json`. Reference https://vercel.link/functions-and-builds for the allowed combinations. |
+| `Environment Variable "NEXT_PUBLIC_SUPABASE_URL" references secret "supabase_url" which does not exist` | Create the missing secret inside Vercel (Preview و Production) باستخدام `vercel env add supabase_url` أو لوحة التحكم، ثم أعد محاولة النشر. كرر العملية لأي أسماء أسرار أخرى تظهر في `vercel.json`. |
 | Repeated build timeouts | Inspect `next build` locally with `pnpm build` and review the Next.js output stored under `build.log`. |
 | Environment variable mismatch | Compare `vercel env ls` output against `.env` and secrets tracked in `SERVICES_INTEGRATION.md`. |
 

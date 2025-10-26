@@ -139,11 +139,20 @@ function checkVercelConfig() {
       }
     }
 
+    const aliasPairs = Object.entries(config.env ?? {})
+      .filter(([, value]) => typeof value === "string" && value.startsWith("@"))
+      .map(([key, value]) => `${key} → ${value.slice(1)}`)
+
+    const aliasSummary =
+      aliasPairs.length > 0
+        ? `Alias secrets required on Vercel: ${aliasPairs.join(", ")}.`
+        : "No alias-based secrets declared."
+
     return {
       label: "vercel.json",
       description: "Vercel project configuration file",
       status: "pass",
-      detail: "Configuration file present with no conflicting `functions` and `builds` entries.",
+      detail: `Configuration file present with no conflicting \`functions\` and \`builds\` entries. ${aliasSummary}`,
     }
   } catch (error) {
     return {
