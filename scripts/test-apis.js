@@ -58,15 +58,19 @@ function makeRequest(url, options = {}) {
 }
 
 async function testSupabase() {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    log('\n⚠️  Supabase: Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY', 'yellow');
+    return 'skipped';
+  }
   try {
     log('\n🔍 Testing Supabase...', 'blue');
-    const response = await makeRequest('https://mxnkwudqxtgduhenrgvm.supabase.co/rest/v1/', {
+    const response = await makeRequest(`${process.env.NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/, '')}/rest/v1/`, {
       headers: {
         'apikey': process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
         'Authorization': `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`
       }
     });
-    
+
     if (response.status === 200) {
       log('✅ Supabase: Working perfectly!', 'green');
       return true;
@@ -81,6 +85,10 @@ async function testSupabase() {
 }
 
 async function testOpenAI() {
+  if (!process.env.OPENAI_API_KEY) {
+    log('\n⚠️  OpenAI: Missing OPENAI_API_KEY', 'yellow');
+    return 'skipped';
+  }
   try {
     log('\n🤖 Testing OpenAI...', 'blue');
     const response = await makeRequest('https://api.openai.com/v1/chat/completions', {
@@ -112,9 +120,13 @@ async function testOpenAI() {
 }
 
 async function testInfura() {
+  if (!process.env.INFURA_PROJECT_ID) {
+    log('\n⚠️  Infura: Missing INFURA_PROJECT_ID', 'yellow');
+    return 'skipped';
+  }
   try {
     log('\n⛓️  Testing Infura...', 'blue');
-    const response = await makeRequest('https://sepolia.infura.io/v3/c39b028e09be4c268110c1dcc81b3ebc', {
+    const response = await makeRequest(`https://sepolia.infura.io/v3/${process.env.INFURA_PROJECT_ID}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -142,6 +154,10 @@ async function testInfura() {
 }
 
 async function testEtherscan() {
+  if (!process.env.NEXT_PUBLIC_ETHERSCAN_API_KEY || process.env.NEXT_PUBLIC_ETHERSCAN_API_KEY === 'your-etherscan-api-key-here') {
+    log('\n⚠️  Etherscan: Missing NEXT_PUBLIC_ETHERSCAN_API_KEY', 'yellow');
+    return 'skipped';
+  }
   try {
     log('\n🔍 Testing Etherscan...', 'blue');
     const response = await makeRequest(`https://api-sepolia.etherscan.io/api?module=account&action=balance&address=0xAff150d1F86D37c13b6b764f3F62569f4fE27c89&apikey=${process.env.NEXT_PUBLIC_ETHERSCAN_API_KEY}`);
@@ -169,11 +185,11 @@ async function testOpenWeather() {
   try {
     log('\n🌤️  Testing OpenWeather...', 'blue');
     if (!process.env.OPENWEATHER_API_KEY || process.env.OPENWEATHER_API_KEY === 'your-openweather-api-key-here') {
-      log('❌ OpenWeather: API key not configured', 'red');
+      log('⚠️  OpenWeather: API key not configured', 'yellow');
       log('   Please get your API key from: https://openweathermap.org/api', 'yellow');
-      return false;
+      return 'skipped';
     }
-    
+
     const response = await makeRequest(`https://api.openweathermap.org/data/2.5/weather?q=Luxor,EG&appid=${process.env.OPENWEATHER_API_KEY}&units=metric&lang=ar`);
     
     if (response.status === 200 && response.data.main) {
@@ -194,31 +210,43 @@ async function main() {
   log('🚀 Adham AgriTech - API Status Checker', 'bold');
   log('=====================================', 'bold');
   
-  const results = {
+  const checks = {
     supabase: await testSupabase(),
     openai: await testOpenAI(),
     infura: await testInfura(),
     etherscan: await testEtherscan(),
     openweather: await testOpenWeather()
   };
-  
-  const working = Object.values(results).filter(Boolean).length;
-  const total = Object.keys(results).length;
-  
+
+  const statuses = Object.values(checks);
+  const working = statuses.filter(result => result === true).length;
+  const failed = statuses.filter(result => result === false).length;
+  const skipped = statuses.filter(result => result === 'skipped').length;
+  const total = statuses.length;
+
   log('\n📊 Summary:', 'bold');
   log('==========', 'bold');
   log(`✅ Working: ${working}/${total} APIs`, working === total ? 'green' : 'yellow');
-  
-  if (working < total) {
+  if (skipped > 0) {
+    log(`⚠️  Skipped: ${skipped}/${total} APIs (configure credentials to test)`, 'yellow');
+  }
+  if (failed > 0) {
+    log(`❌ Failed: ${failed}/${total} APIs`, 'red');
+  }
+
+  if (failed > 0 || skipped > 0) {
     log('\n🔧 Next Steps:', 'yellow');
-    if (!results.openweather) {
-      log('1. Get OpenWeather API key: https://openweathermap.org/api', 'yellow');
+    if (skipped > 0) {
+      log('- Add the missing API keys to .env.local or the CI environment.', 'yellow');
     }
-    if (!results.etherscan) {
-      log('2. Update Etherscan to V2 API', 'yellow');
+    if (checks.etherscan === false) {
+      log('- Update Etherscan configuration to use the latest API endpoints.', 'yellow');
+    }
+    if (checks.openweather === false) {
+      log('- Review the OpenWeather response to ensure the city and key are valid.', 'yellow');
     }
   }
-  
+
   log('\n🎉 API testing complete!', 'green');
 }
 
