@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 import { env, exit } from "node:process"
 import { execSync } from "node:child_process"
+import { existsSync, readFileSync } from "node:fs"
+import { resolve } from "node:path"
 
 const checks = []
 
+checks.push(checkVercelConfig())
 checks.push(checkEnv("VERCEL_TOKEN", "Vercel access token"))
 checks.push(
   checkAnyEnv(
@@ -105,6 +108,49 @@ function checkGitRemote() {
       description: "Connected Git remotes",
       status: "warn",
       detail: `Unable to inspect git remotes: ${error instanceof Error ? error.message : String(error)}`,
+    }
+  }
+}
+
+function checkVercelConfig() {
+  const configPath = resolve(process.cwd(), "vercel.json")
+
+  if (!existsSync(configPath)) {
+    return {
+      label: "vercel.json",
+      description: "Vercel project configuration file",
+      status: "warn",
+      detail:
+        "Configuration file not found. Run `vercel link` to generate it or ensure the repository includes the project settings.",
+    }
+  }
+
+  try {
+    const raw = readFileSync(configPath, "utf8")
+    const config = JSON.parse(raw)
+
+    if (config.functions && config.builds) {
+      return {
+        label: "vercel.json",
+        description: "Vercel project configuration file",
+        status: "fail",
+        detail:
+          "Remove either the `functions` or `builds` property. Vercel treats them as mutually exclusive. See https://vercel.link/functions-and-builds.",
+      }
+    }
+
+    return {
+      label: "vercel.json",
+      description: "Vercel project configuration file",
+      status: "pass",
+      detail: "Configuration file present with no conflicting `functions` and `builds` entries.",
+    }
+  } catch (error) {
+    return {
+      label: "vercel.json",
+      description: "Vercel project configuration file",
+      status: "warn",
+      detail: `Unable to parse vercel.json: ${error instanceof Error ? error.message : String(error)}`,
     }
   }
 }
