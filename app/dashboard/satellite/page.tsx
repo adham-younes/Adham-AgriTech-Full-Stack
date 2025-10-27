@@ -1,6 +1,6 @@
 "use client"
 
-import { SatelliteMap } from "@/components/satellite-map"
+import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -15,9 +15,77 @@ import {
   Eye
 } from "lucide-react"
 
+interface FieldData {
+  id: string
+  name: string
+  location: string
+  crop: string
+  health: number
+  ndvi: number
+  area: number
+  lastUpdate: string
+  coordinates: { lat: number; lng: number }
+}
+
 export default function SatellitePage() {
-  const handleLocationSelect = (lat: number, lng: number) => {
-    console.log("Selected location:", lat, lng)
+  const [fields, setFields] = useState<FieldData[]>([])
+  const [loading, setLoading] = useState(true)
+  const [selectedField, setSelectedField] = useState<FieldData | null>(null)
+
+  useEffect(() => {
+    // Mock data for demo
+    const mockFields: FieldData[] = [
+      {
+        id: "1",
+        name: "Field Alpha",
+        location: "Nile Delta, Egypt",
+        crop: "Wheat",
+        health: 85,
+        ndvi: 0.72,
+        area: 120,
+        lastUpdate: "2025-01-21",
+        coordinates: { lat: 30.0626, lng: 31.2497 }
+      },
+      {
+        id: "2",
+        name: "Field Beta",
+        location: "Upper Egypt",
+        crop: "Corn",
+        health: 92,
+        ndvi: 0.78,
+        area: 85,
+        lastUpdate: "2025-01-21",
+        coordinates: { lat: 26.8206, lng: 30.8025 }
+      },
+      {
+        id: "3",
+        name: "Field Gamma",
+        location: "Western Desert",
+        crop: "Tomatoes",
+        health: 78,
+        ndvi: 0.65,
+        area: 45,
+        lastUpdate: "2025-01-20",
+        coordinates: { lat: 25.2854, lng: 32.6421 }
+      }
+    ]
+    
+    setTimeout(() => {
+      setFields(mockFields)
+      setLoading(false)
+    }, 1000)
+  }, [])
+
+  const getHealthColor = (health: number) => {
+    if (health >= 80) return "bg-green-500"
+    if (health >= 60) return "bg-yellow-500"
+    return "bg-red-500"
+  }
+
+  const getHealthStatus = (health: number) => {
+    if (health >= 80) return "Excellent"
+    if (health >= 60) return "Good"
+    return "Needs Attention"
   }
 
   return (
@@ -44,160 +112,140 @@ export default function SatellitePage() {
         </div>
       </div>
 
-      {/* Main Map */}
+      {/* Map Placeholder */}
       <Card className="glass-card">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Satellite className="h-5 w-5 text-primary" />
-            Live Satellite View
+            <Satellite className="h-5 w-5" />
+            Satellite View
           </CardTitle>
           <CardDescription>
-            Interactive satellite imagery with field monitoring and analysis
+            Interactive map with field boundaries and health indicators
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <SatelliteMap 
-            height="600px"
-            showControls={true}
-            onLocationSelect={handleLocationSelect}
-          />
-        </CardContent>
-      </Card>
-
-      {/* Analysis Tools */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* NDVI Analysis */}
-        <Card className="glass-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Activity className="h-5 w-5 text-green-500" />
-              NDVI Analysis
-            </CardTitle>
-            <CardDescription>
-              Vegetation health index
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-sm">Field Alpha</span>
-              <Badge variant="secondary" className="bg-green-500/20 text-green-400">
-                0.85
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm">Field Beta</span>
-              <Badge variant="secondary" className="bg-yellow-500/20 text-yellow-400">
-                0.72
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm">Field Gamma</span>
-              <Badge variant="secondary" className="bg-green-500/20 text-green-400">
-                0.91
-              </Badge>
-            </div>
-            <Button className="w-full" size="sm">
-              <Eye className="h-4 w-4 mr-2" />
-              View Analysis
-            </Button>
-          </CardContent>
-        </Card>
-
-        {/* Weather Impact */}
-        <Card className="glass-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <TrendingUp className="h-5 w-5 text-blue-500" />
-              Weather Impact
-            </CardTitle>
-            <CardDescription>
-              Recent weather effects
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm">
-                <span>Temperature</span>
-                <span className="text-blue-400">28°C</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span>Humidity</span>
-                <span className="text-blue-400">65%</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span>Rainfall (7d)</span>
-                <span className="text-blue-400">12mm</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span>Wind Speed</span>
-                <span className="text-blue-400">8 km/h</span>
+          <div className="bg-gray-900 rounded-lg h-96 flex items-center justify-center border border-gray-700">
+            <div className="text-center">
+              <Satellite className="h-16 w-16 text-gray-600 mx-auto mb-4" />
+              <p className="text-gray-400 mb-2">Satellite Map Component</p>
+              <p className="text-sm text-gray-500">
+                Interactive map would be rendered here with real satellite imagery
+              </p>
+              <div className="mt-4 space-y-2">
+                {fields.map((field) => (
+                  <div key={field.id} className="flex items-center justify-between bg-gray-800 rounded p-2 max-w-md mx-auto">
+                    <div className="flex items-center gap-2">
+                      <MapPin className="h-4 w-4 text-green-400" />
+                      <span className="text-sm text-white">{field.name}</span>
+                    </div>
+                    <Badge className={getHealthColor(field.health)}>
+                      {field.health}%
+                    </Badge>
+                  </div>
+                ))}
               </div>
             </div>
-            <Button className="w-full" size="sm" variant="outline">
-              <MapPin className="h-4 w-4 mr-2" />
-              Weather Forecast
-            </Button>
-          </CardContent>
-        </Card>
-
-        {/* Alerts */}
-        <Card className="glass-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <AlertTriangle className="h-5 w-5 text-orange-500" />
-              Field Alerts
-            </CardTitle>
-            <CardDescription>
-              Issues requiring attention
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-3">
-              <div className="p-3 rounded-lg bg-orange-500/10 border border-orange-500/20">
-                <p className="text-sm font-medium text-orange-400">Field Beta</p>
-                <p className="text-xs text-gray-400">Low moisture detected</p>
-              </div>
-              <div className="p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
-                <p className="text-sm font-medium text-yellow-400">Field Alpha</p>
-                <p className="text-xs text-gray-400">Pest activity detected</p>
-              </div>
-            </div>
-            <Button className="w-full" size="sm" variant="outline">
-              View All Alerts
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Quick Actions */}
-      <Card className="glass-card">
-        <CardHeader>
-          <CardTitle>Quick Actions</CardTitle>
-          <CardDescription>
-            Common satellite monitoring tasks
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Button variant="outline" className="h-20 flex-col gap-2">
-              <Activity className="h-6 w-6" />
-              <span className="text-xs">NDVI Analysis</span>
-            </Button>
-            <Button variant="outline" className="h-20 flex-col gap-2">
-              <TrendingUp className="h-6 w-6" />
-              <span className="text-xs">Growth Tracking</span>
-            </Button>
-            <Button variant="outline" className="h-20 flex-col gap-2">
-              <AlertTriangle className="h-6 w-6" />
-              <span className="text-xs">Issue Detection</span>
-            </Button>
-            <Button variant="outline" className="h-20 flex-col gap-2">
-              <Download className="h-6 w-6" />
-              <span className="text-xs">Export Data</span>
-            </Button>
           </div>
         </CardContent>
       </Card>
+
+      {/* Field Analysis */}
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {fields.map((field) => (
+          <Card 
+            key={field.id} 
+            className="glass-card cursor-pointer hover:border-green-500/50 transition-all"
+            onClick={() => setSelectedField(field)}
+          >
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-lg">{field.name}</CardTitle>
+                <Badge className={getHealthColor(field.health)}>
+                  {getHealthStatus(field.health)}
+                </Badge>
+              </div>
+              <CardDescription className="flex items-center gap-1">
+                <MapPin className="h-4 w-4" />
+                {field.location}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-sm text-gray-400">Crop</p>
+                    <p className="font-semibold">{field.crop}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-gray-400">Area</p>
+                    <p className="font-semibold">{field.area} ha</p>
+                  </div>
+                </div>
+                
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-sm text-gray-400">Health Score</p>
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 bg-gray-700 rounded-full h-2">
+                        <div 
+                          className={`h-2 rounded-full ${getHealthColor(field.health)}`}
+                          style={{ width: `${field.health}%` }}
+                        />
+                      </div>
+                      <span className="text-sm font-medium">{field.health}%</span>
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-sm text-gray-400">NDVI</p>
+                    <p className="font-semibold text-green-400">{field.ndvi}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-gray-700">
+                  <p className="text-xs text-gray-500">
+                    Last updated: {field.lastUpdate}
+                  </p>
+                  <Button variant="ghost" size="sm">
+                    <Eye className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* Selected Field Details */}
+      {selectedField && (
+        <Card className="glass-card">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Activity className="h-5 w-5" />
+              {selectedField.name} - Detailed Analysis
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-6 md:grid-cols-4">
+              <div className="text-center">
+                <div className="text-2xl font-bold text-green-400">{selectedField.health}%</div>
+                <div className="text-sm text-gray-400">Health Score</div>
+              </div>
+              <div className="text-center">
+                <div className="text-2xl font-bold text-blue-400">{selectedField.ndvi}</div>
+                <div className="text-sm text-gray-400">NDVI Index</div>
+              </div>
+              <div className="text-center">
+                <div className="text-2xl font-bold text-yellow-400">{selectedField.area} ha</div>
+                <div className="text-sm text-gray-400">Field Area</div>
+              </div>
+              <div className="text-center">
+                <div className="text-2xl font-bold text-purple-400">{selectedField.crop}</div>
+                <div className="text-sm text-gray-400">Current Crop</div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   )
 }

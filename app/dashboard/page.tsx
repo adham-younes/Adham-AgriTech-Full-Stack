@@ -1,148 +1,101 @@
 import type React from "react"
-import { createClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Sprout, MapPin, Droplets, TrendingUp, AlertTriangle, Cloud } from "lucide-react"
+import { Sprout, MapPin, Droplets, TrendingUp, AlertTriangle, Cloud, Eye } from "lucide-react"
+import Link from "next/link"
+import { Button } from "@/components/ui/button"
 
-export default async function DashboardPage() {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  // Fetch user's farms count
-  const { count: farmsCount } = await supabase
-    .from("farms")
-    .select("*", { count: "exact", head: true })
-    .eq("owner_id", user!.id)
-
-  // Fetch user's fields count
-  const { count: fieldsCount } = await supabase
-    .from("fields")
-    .select("*, farms!inner(*)", { count: "exact", head: true })
-    .eq("farms.owner_id", user!.id)
-
-  // Fetch recent notifications
-  const { data: notifications } = await supabase
-    .from("notifications")
-    .select("*")
-    .eq("user_id", user!.id)
-    .eq("is_read", false)
-    .order("created_at", { ascending: false })
-    .limit(5)
-
+export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <div className="glass-card p-6 rounded-2xl shadow-3d">
         <h2 className="text-4xl font-bold bg-gradient-to-r from-white to-gray-400 bg-clip-text text-transparent">
           Smart Agriculture Dashboard
         </h2>
-        <p className="text-gray-400 mt-2">Monitor your farms with AI-powered insights and satellite technology</p>
+        <p className="text-gray-400 mt-2">Monitor farms with AI-powered insights and satellite technology</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatsCard title="المزارع" value={farmsCount || 0} icon={<Sprout className="h-5 w-5" />} trend="+2 هذا الشهر" />
-        <StatsCard title="الحقول" value={fieldsCount || 0} icon={<MapPin className="h-5 w-5" />} trend="+5 هذا الشهر" />
+        <StatsCard title="Active Fields" value="12" icon={<Sprout className="h-5 w-5" />} trend="+2 this month" />
+        <StatsCard title="Health Score" value="87%" icon={<Eye className="h-5 w-5" />} trend="+5% this week" trendPositive />
         <StatsCard
-          title="استهلاك المياه"
-          value="1,234 م³"
+          title="Water Usage"
+          value="1,234 m³"
           icon={<Droplets className="h-5 w-5" />}
-          trend="-12% عن الشهر الماضي"
+          trend="-12% from last month"
           trendPositive
         />
         <StatsCard
-          title="الإنتاجية"
-          value="87%"
-          icon={<TrendingUp className="h-5 w-5" />}
-          trend="+5% عن الشهر الماضي"
-          trendPositive
+          title="Disease Alerts"
+          value="3"
+          icon={<AlertTriangle className="h-5 w-5" />}
+          trend="Requires attention"
         />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Weather Widget */}
-        <Card className="glass-card border-primary/20 shadow-3d hover:shadow-3d-lg transition-all duration-300">
+      <div className="grid gap-6 sm:grid-cols-1 lg:grid-cols-2">
+        <Card className="glass-card border-primary/20">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Cloud className="h-5 w-5" />
-              حالة الطقس
+              <Eye className="h-5 w-5 text-primary" />
+              Quick Actions
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-3xl font-bold">28°C</p>
-                  <p className="text-sm text-muted-foreground">صافي جزئياً</p>
-                </div>
-                <Cloud className="h-16 w-16 text-primary" />
-              </div>
-              <div className="grid grid-cols-3 gap-4 text-sm">
-                <div>
-                  <p className="text-muted-foreground">الرطوبة</p>
-                  <p className="font-semibold">65%</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">الرياح</p>
-                  <p className="font-semibold">12 كم/س</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">الأمطار</p>
-                  <p className="font-semibold">0 مم</p>
-                </div>
-              </div>
-            </div>
+          <CardContent className="space-y-3">
+            <Button asChild className="w-full justify-start">
+              <Link href="/dashboard/satellite">
+                <Eye className="mr-2 h-4 w-4" />
+                Analyze Satellite Imagery
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="w-full justify-start">
+              <Link href="/dashboard/ai-assistant">
+                <Cloud className="mr-2 h-4 w-4" />
+                Check Plant Diseases
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="w-full justify-start">
+              <Link href="/dashboard/weather">
+                <Cloud className="mr-2 h-4 w-4" />
+                View Weather Forecast
+              </Link>
+            </Button>
           </CardContent>
         </Card>
 
-        {/* Alerts */}
-        <Card className="glass-card border-primary/20 shadow-3d hover:shadow-3d-lg transition-all duration-300">
+        <Card className="glass-card border-primary/20">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5" />
-              التنبيهات والإشعارات
+              <TrendingUp className="h-5 w-5 text-primary" />
+              Recent Activity
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              {notifications && notifications.length > 0 ? (
-                notifications.map((notification) => (
-                  <div key={notification.id} className="flex items-start gap-3 rounded-lg border p-3">
-                    <div
-                      className={`mt-0.5 h-2 w-2 rounded-full ${
-                        notification.type === "alert"
-                          ? "bg-destructive"
-                          : notification.type === "warning"
-                            ? "bg-yellow-500"
-                            : "bg-primary"
-                      }`}
-                    />
-                    <div className="flex-1">
-                      <p className="text-sm font-medium">{notification.title_ar || notification.title}</p>
-                      <p className="text-xs text-muted-foreground">{notification.message_ar || notification.message}</p>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <p className="text-center text-sm text-muted-foreground py-4">لا توجد إشعارات جديدة</p>
-              )}
+              <div className="flex items-center justify-between p-3 rounded-lg bg-primary/5">
+                <div>
+                  <p className="font-medium">Field A1 - NDVI Analysis</p>
+                  <p className="text-sm text-gray-400">Health score: 92%</p>
+                </div>
+                <span className="text-xs text-gray-500">2h ago</span>
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-lg bg-amber-500/10">
+                <div>
+                  <p className="font-medium">Possible Disease Detected</p>
+                  <p className="text-sm text-gray-400">Wheat field B2</p>
+                </div>
+                <span className="text-xs text-gray-500">5h ago</span>
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-lg bg-primary/5">
+                <div>
+                  <p className="font-medium">Irrigation Scheduled</p>
+                  <p className="text-sm text-gray-400">Field C3 - Tomorrow 6AM</p>
+                </div>
+                <span className="text-xs text-gray-500">1d ago</span>
+              </div>
             </div>
           </CardContent>
         </Card>
       </div>
-
-      <Card className="glass-card border-primary/20 shadow-3d">
-        <CardHeader>
-          <CardTitle>إجراءات سريعة</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <QuickActionButton title="إضافة مزرعة" href="/dashboard/farms/new" />
-            <QuickActionButton title="إضافة حقل" href="/dashboard/fields/new" />
-            <QuickActionButton title="تحليل التربة" href="/dashboard/soil-analysis/new" />
-            <QuickActionButton title="جدولة الري" href="/dashboard/irrigation/new" />
-          </div>
-        </CardContent>
-      </Card>
     </div>
   )
 }
@@ -175,16 +128,5 @@ function StatsCard({
         </div>
       </CardContent>
     </Card>
-  )
-}
-
-function QuickActionButton({ title, href }: { title: string; href: string }) {
-  return (
-    <a
-      href={href}
-      className="glass-card flex items-center justify-center rounded-xl border-primary/30 p-6 text-center transition-all duration-300 hover:border-primary hover:scale-105 hover:shadow-glow"
-    >
-      <span className="text-sm font-medium text-white">{title}</span>
-    </a>
   )
 }

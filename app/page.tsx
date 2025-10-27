@@ -38,7 +38,7 @@ export default function HomePage() {
             Smart Agriculture Platform
           </p>
           <p className="mx-auto mb-8 sm:mb-12 max-w-2xl text-base sm:text-lg text-gray-400 leading-relaxed">
-            Comprehensive farm management system using AI, satellite technology, and blockchain to improve productivity and optimize resources
+            Comprehensive farm management system using AI, satellite technology to improve productivity and optimize resources
           </p>
 
           <div className="flex flex-col gap-3 sm:gap-4 sm:flex-row sm:justify-center">

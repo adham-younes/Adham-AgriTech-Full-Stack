@@ -1,21 +1,23 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { createBrowserClient } from "@supabase/ssr"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Bell, Check, CheckCheck, Info, Droplets, Sprout, Cloud } from "lucide-react"
+import { Bell, Check, CheckCheck, Info, Droplets, Sprout, Cloud, AlertTriangle } from "lucide-react"
+
+interface Notification {
+  id: string
+  title: string
+  message: string
+  type: "info" | "warning" | "alert" | "success"
+  isRead: boolean
+  createdAt: string
+}
 
 export default function NotificationsPage() {
-  const [lang, setLang] = useState<"ar" | "en">("ar")
-  const [notifications, setNotifications] = useState<any[]>([])
+  const [notifications, setNotifications] = useState<Notification[]>([])
   const [loading, setLoading] = useState(true)
-
-  const supabase = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-  )
 
   useEffect(() => {
     loadNotifications()
@@ -23,21 +25,45 @@ export default function NotificationsPage() {
 
   async function loadNotifications() {
     try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (!user) return
-
-      const { data, error } = await supabase
-        .from("notifications")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-
-      if (error) throw error
-      setNotifications(data || [])
+      // Mock notifications for demo
+      const mockNotifications: Notification[] = [
+        {
+          id: "1",
+          title: "Irrigation Alert",
+          message: "Field Alpha requires irrigation within 24 hours",
+          type: "alert",
+          isRead: false,
+          createdAt: "2025-01-21T10:30:00Z"
+        },
+        {
+          id: "2",
+          title: "Disease Detection",
+          message: "Possible wheat rust detected in Field Beta",
+          type: "warning",
+          isRead: false,
+          createdAt: "2025-01-21T09:15:00Z"
+        },
+        {
+          id: "3",
+          title: "Weather Update",
+          message: "Rain expected tomorrow - adjust irrigation schedule",
+          type: "info",
+          isRead: true,
+          createdAt: "2025-01-20T16:45:00Z"
+        },
+        {
+          id: "4",
+          title: "Growth Milestone",
+          message: "Field Gamma corn has reached maturity stage",
+          type: "success",
+          isRead: true,
+          createdAt: "2025-01-20T12:00:00Z"
+        }
+      ]
+      
+      setNotifications(mockNotifications)
     } catch (error) {
-      console.error("[v0] Error loading notifications:", error)
+      console.error("Error loading notifications:", error)
     } finally {
       setLoading(false)
     }
@@ -45,148 +71,130 @@ export default function NotificationsPage() {
 
   async function markAsRead(id: string) {
     try {
-      const { error } = await supabase.from("notifications").update({ is_read: true }).eq("id", id)
-
-      if (error) throw error
-      loadNotifications()
+      setNotifications(prev => 
+        prev.map(n => n.id === id ? { ...n, isRead: true } : n)
+      )
     } catch (error) {
-      console.error("[v0] Error marking notification as read:", error)
+      console.error("Error marking notification as read:", error)
     }
   }
 
   async function markAllAsRead() {
     try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (!user) return
-
-      const { error } = await supabase.from("notifications").update({ is_read: true }).eq("user_id", user.id)
-
-      if (error) throw error
-      loadNotifications()
+      setNotifications(prev => 
+        prev.map(n => ({ ...n, isRead: true }))
+      )
     } catch (error) {
-      console.error("[v0] Error marking all as read:", error)
+      console.error("Error marking all notifications as read:", error)
     }
   }
 
-  const t = {
-    ar: {
-      title: "الإشعارات",
-      subtitle: "تابع آخر التحديثات والتنبيهات",
-      markAllRead: "تعليم الكل كمقروء",
-      noNotifications: "لا توجد إشعارات",
-      unread: "غير مقروء",
-      read: "مقروء",
-      types: {
-        weather: "طقس",
-        irrigation: "ري",
-        soil: "تربة",
-        crop: "محصول",
-        system: "نظام",
-      },
-    },
-    en: {
-      title: "Notifications",
-      subtitle: "Stay updated with latest alerts",
-      markAllRead: "Mark All as Read",
-      noNotifications: "No notifications",
-      unread: "Unread",
-      read: "Read",
-      types: {
-        weather: "Weather",
-        irrigation: "Irrigation",
-        soil: "Soil",
-        crop: "Crop",
-        system: "System",
-      },
-    },
-  }
-
-  const getTypeIcon = (type: string) => {
+  const getIcon = (type: string) => {
     switch (type) {
-      case "weather":
-        return <Cloud className="h-5 w-5" />
-      case "irrigation":
-        return <Droplets className="h-5 w-5" />
-      case "soil":
-      case "crop":
-        return <Sprout className="h-5 w-5" />
+      case "alert":
+        return <AlertTriangle className="h-4 w-4 text-red-500" />
+      case "warning":
+        return <AlertTriangle className="h-4 w-4 text-yellow-500" />
+      case "info":
+        return <Info className="h-4 w-4 text-blue-500" />
+      case "success":
+        return <Check className="h-4 w-4 text-green-500" />
       default:
-        return <Info className="h-5 w-5" />
+        return <Bell className="h-4 w-4" />
     }
   }
 
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case "high":
-        return "destructive"
-      case "medium":
-        return "default"
+  const getTypeColor = (type: string) => {
+    switch (type) {
+      case "alert":
+        return "bg-red-100 text-red-800 border-red-200"
+      case "warning":
+        return "bg-yellow-100 text-yellow-800 border-yellow-200"
+      case "info":
+        return "bg-blue-100 text-blue-800 border-blue-200"
+      case "success":
+        return "bg-green-100 text-green-800 border-green-200"
       default:
-        return "secondary"
+        return "bg-gray-100 text-gray-800 border-gray-200"
     }
   }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    )
+  }
+
+  const unreadCount = notifications.filter(n => !n.isRead).length
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold flex items-center gap-2">
-            <Bell className="h-8 w-8 text-primary" />
-            {t[lang].title}
-          </h1>
-          <p className="text-muted-foreground mt-1">{t[lang].subtitle}</p>
+          <h2 className="text-3xl font-bold">Notifications</h2>
+          {unreadCount > 0 && (
+            <p className="text-sm text-gray-600 mt-1">
+              {unreadCount} unread notification{unreadCount > 1 ? 's' : ''}
+            </p>
+          )}
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={markAllAsRead}>
-            <CheckCheck className="h-4 w-4 mr-2" />
-            {t[lang].markAllRead}
+        {unreadCount > 0 && (
+          <Button variant="outline" onClick={markAllAsRead}>
+            <CheckCheck className="mr-2 h-4 w-4" />
+            Mark All as Read
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
-            {lang === "ar" ? "EN" : "ع"}
-          </Button>
-        </div>
+        )}
       </div>
 
-      {loading ? (
-        <div className="flex justify-center py-12">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-        </div>
-      ) : notifications.length === 0 ? (
+      {notifications.length === 0 ? (
         <Card className="p-12 text-center">
-          <Bell className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-          <p className="text-muted-foreground">{t[lang].noNotifications}</p>
+          <Bell className="mx-auto h-12 w-12 text-gray-400 mb-4" />
+          <h3 className="text-lg font-semibold mb-2">No notifications</h3>
+          <p className="text-gray-600">You're all caught up!</p>
         </Card>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {notifications.map((notification) => (
-            <Card
-              key={notification.id}
-              className={`p-4 transition-colors ${!notification.is_read ? "bg-primary/5 border-primary/20" : ""}`}
+            <Card 
+              key={notification.id} 
+              className={`p-4 transition-all ${
+                !notification.isRead ? 'border-l-4 border-l-primary bg-primary/5' : ''
+              }`}
             >
-              <div className="flex items-start gap-4">
-                <div className={`p-2 rounded-lg ${!notification.is_read ? "bg-primary/10" : "bg-muted"}`}>
-                  {getTypeIcon(notification.type)}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-start justify-between gap-2 mb-1">
-                    <h3 className="font-semibold">{notification.title}</h3>
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <Badge variant={getPriorityColor(notification.priority)}>
-                        {t[lang].types[notification.type as keyof typeof t.ar.types] || notification.type}
-                      </Badge>
-                      {!notification.is_read && (
-                        <Button variant="ghost" size="sm" onClick={() => markAsRead(notification.id)}>
-                          <Check className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </div>
+              <div className="flex items-start justify-between">
+                <div className="flex items-start space-x-3 flex-1">
+                  <div className="mt-1">
+                    {getIcon(notification.type)}
                   </div>
-                  <p className="text-sm text-muted-foreground mb-2">{notification.message}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {new Date(notification.created_at).toLocaleString(lang === "ar" ? "ar-EG" : "en-US")}
-                  </p>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      <h3 className={`font-semibold ${
+                        !notification.isRead ? 'text-primary' : 'text-gray-900'
+                      }`}>
+                        {notification.title}
+                      </h3>
+                      <Badge variant="outline" className={getTypeColor(notification.type)}>
+                        {notification.type}
+                      </Badge>
+                    </div>
+                    <p className="text-gray-600 text-sm">{notification.message}</p>
+                    <p className="text-xs text-gray-500 mt-2">
+                      {new Date(notification.createdAt).toLocaleString()}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center space-x-2 ml-4">
+                  {!notification.isRead && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => markAsRead(notification.id)}
+                    >
+                      <Check className="h-4 w-4" />
+                    </Button>
+                  )}
                 </div>
               </div>
             </Card>

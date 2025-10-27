@@ -1,23 +1,28 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { createBrowserClient } from "@supabase/ssr"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Plus, Loader2, TrendingUp } from "lucide-react"
+import { Plus, Loader2, TrendingUp, Eye, Droplets, Sun } from "lucide-react"
 import Link from "next/link"
-import { SatelliteMap } from "@/components/satellite-map"
+
+interface CropData {
+  id: string
+  field: string
+  crop: string
+  health: number
+  growthStage: string
+  lastUpdate: string
+  ndvi: number
+  moisture: number
+  temperature: number
+}
 
 export default function CropMonitoringPage() {
-  const [monitoring, setMonitoring] = useState<any[]>([])
+  const [monitoring, setMonitoring] = useState<CropData[]>([])
   const [loading, setLoading] = useState(true)
-  const [lang, setLang] = useState<"ar" | "en">("ar")
-
-  const supabase = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-  )
+  const [selectedField, setSelectedField] = useState<CropData | null>(null)
 
   useEffect(() => {
     fetchMonitoring()
@@ -25,189 +30,163 @@ export default function CropMonitoringPage() {
 
   async function fetchMonitoring() {
     try {
-      const { data, error } = await supabase
-        .from("crop_monitoring")
-        .select("*, fields(name, farms(name))")
-        .order("monitoring_date", { ascending: false })
-
-      if (error) throw error
-      setMonitoring(data || [])
+      // Mock data for demo
+      const mockData: CropData[] = [
+        {
+          id: "1",
+          field: "Field Alpha",
+          crop: "Wheat",
+          health: 85,
+          growthStage: "Flowering",
+          lastUpdate: "2025-01-21",
+          ndvi: 0.72,
+          moisture: 65,
+          temperature: 28
+        },
+        {
+          id: "2",
+          field: "Field Beta",
+          crop: "Corn",
+          health: 92,
+          growthStage: "Mature",
+          lastUpdate: "2025-01-21",
+          ndvi: 0.78,
+          moisture: 70,
+          temperature: 30
+        },
+        {
+          id: "3",
+          field: "Field Gamma",
+          crop: "Tomatoes",
+          health: 78,
+          growthStage: "Growing",
+          lastUpdate: "2025-01-20",
+          ndvi: 0.65,
+          moisture: 60,
+          temperature: 26
+        }
+      ]
+      
+      setMonitoring(mockData)
     } catch (error) {
-      console.error("[v0] Error fetching crop monitoring:", error)
+      console.error("Error fetching crop monitoring:", error)
     } finally {
       setLoading(false)
     }
   }
 
-  const getHealthColor = (health: string) => {
-    switch (health) {
-      case "excellent":
-        return "bg-green-500"
-      case "good":
-        return "bg-green-400"
-      case "fair":
-        return "bg-yellow-500"
-      case "poor":
-        return "bg-orange-500"
-      case "critical":
-        return "bg-red-500"
-      default:
-        return "bg-gray-500"
-    }
+  const getHealthColor = (health: number) => {
+    if (health >= 80) return "bg-green-500"
+    if (health >= 60) return "bg-yellow-500"
+    return "bg-red-500"
   }
 
-  const t = {
-    ar: {
-      title: "مراقبة المحاصيل",
-      addMonitoring: "إضافة مراقبة جديدة",
-      noMonitoring: "لا توجد بيانات مراقبة",
-      noMonitoringDesc: "ابدأ بإضافة بيانات مراقبة المحاصيل",
-      field: "الحقل",
-      farm: "المزرعة",
-      date: "التاريخ",
-      health: "الحالة الصحية",
-      ndvi: "مؤشر NDVI",
-      evi: "مؤشر EVI",
-      viewDetails: "عرض التفاصيل",
-      excellent: "ممتاز",
-      good: "جيد",
-      fair: "متوسط",
-      poor: "ضعيف",
-      critical: "حرج",
-    },
-    en: {
-      title: "Crop Monitoring",
-      addMonitoring: "Add New Monitoring",
-      noMonitoring: "No Monitoring Data",
-      noMonitoringDesc: "Start by adding crop monitoring data",
-      field: "Field",
-      farm: "Farm",
-      date: "Date",
-      health: "Health Status",
-      ndvi: "NDVI Index",
-      evi: "EVI Index",
-      viewDetails: "View Details",
-      excellent: "Excellent",
-      good: "Good",
-      fair: "Fair",
-      poor: "Poor",
-      critical: "Critical",
-    },
+  const getHealthStatus = (health: number) => {
+    if (health >= 80) return "Excellent"
+    if (health >= 60) return "Good"
+    return "Needs Attention"
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    )
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-4xl font-bold bg-gradient-to-r from-green-400 to-emerald-500 bg-clip-text text-transparent">
-          {t[lang].title}
-        </h1>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setLang(lang === "ar" ? "en" : "ar")}
-            className="glass-card border-white/10 hover:border-green-500/50 hover:shadow-glow transition-all"
-          >
-            {lang === "ar" ? "EN" : "ع"}
-          </Button>
-          <Link href="/dashboard/crop-monitoring/new">
-            <Button className="gap-2 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 shadow-glow hover:shadow-glow-lg transition-all">
-              <Plus className="h-4 w-4" />
-              {t[lang].addMonitoring}
-            </Button>
-          </Link>
-        </div>
+      <div className="flex justify-between items-center">
+        <h2 className="text-3xl font-bold">Crop Monitoring</h2>
+        <Button>
+          <Plus className="mr-2 h-4 w-4" />
+          Add Monitoring
+        </Button>
       </div>
 
-      {loading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-8 w-8 animate-spin text-green-500" />
-        </div>
-      ) : monitoring.length === 0 ? (
-        <Card className="glass-card p-12 text-center border-white/10 shadow-depth">
-          <div className="mx-auto max-w-md space-y-4">
-            <h3 className="text-2xl font-bold text-white">{t[lang].noMonitoring}</h3>
-            <p className="text-gray-400">{t[lang].noMonitoringDesc}</p>
-            <Link href="/dashboard/crop-monitoring/new">
-              <Button className="gap-2 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 shadow-glow hover:shadow-glow-lg transition-all">
-                <Plus className="h-4 w-4" />
-                {t[lang].addMonitoring}
-              </Button>
-            </Link>
-          </div>
-        </Card>
-      ) : (
-        <div className="space-y-6">
-          {monitoring[0] && (
-            <SatelliteMap
-              latitude={monitoring[0].fields?.latitude || 25.2854}
-              longitude={monitoring[0].fields?.longitude || 32.6421}
-              fieldName={monitoring[0].fields?.name || "Field"}
-              ndviValue={monitoring[0].ndvi_value || 0.5}
-              healthStatus={monitoring[0].health_status || "good"}
-              lang={lang}
-            />
-          )}
-
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {monitoring.map((item) => (
-              <Card
-                key={item.id}
-                className="glass-card p-6 border-white/10 hover:border-green-500/50 hover:shadow-glow transition-all group"
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="p-6">
+          <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
+            <Eye className="h-5 w-5" />
+            Field Overview
+          </h3>
+          <div className="space-y-4">
+            {monitoring.map((crop) => (
+              <div
+                key={crop.id}
+                className="p-4 border rounded-lg cursor-pointer hover:bg-gray-50"
+                onClick={() => setSelectedField(crop)}
               >
-                <div className="space-y-4">
+                <div className="flex justify-between items-start mb-2">
                   <div>
-                    <h3 className="text-lg font-bold text-white mb-1 group-hover:text-green-400 transition-colors">
-                      {item.fields?.name}
-                    </h3>
-                    <p className="text-sm text-gray-400">
-                      {t[lang].farm}: {item.fields?.farms?.name}
-                    </p>
-                    <p className="text-xs text-gray-500 mt-1">
-                      {t[lang].date}:{" "}
-                      {new Date(item.monitoring_date).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-US")}
-                    </p>
+                    <h4 className="font-semibold">{crop.field}</h4>
+                    <p className="text-sm text-gray-600">{crop.crop}</p>
                   </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm text-gray-400">{t[lang].health}:</span>
-                    <Badge className={`${getHealthColor(item.health_status)} border-0 shadow-glow`}>
-                      {t[lang][item.health_status as keyof typeof t.ar] || item.health_status}
-                    </Badge>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4 pt-2 border-t border-white/10">
-                    <div className="space-y-1">
-                      <p className="text-xs text-gray-400">{t[lang].ndvi}</p>
-                      <div className="flex items-center gap-1">
-                        <TrendingUp className="h-3 w-3 text-green-400" />
-                        <p className="text-lg font-bold text-green-400">{item.ndvi_value?.toFixed(2) || "N/A"}</p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <p className="text-xs text-gray-400">{t[lang].evi}</p>
-                      <div className="flex items-center gap-1">
-                        <TrendingUp className="h-3 w-3 text-green-400" />
-                        <p className="text-lg font-bold text-green-400">{item.evi_value?.toFixed(2) || "N/A"}</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <Link href={`/dashboard/crop-monitoring/${item.id}`}>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="w-full glass-card border-white/10 hover:border-green-500/50 hover:shadow-glow transition-all bg-transparent"
-                    >
-                      {t[lang].viewDetails}
-                    </Button>
-                  </Link>
+                  <Badge className={getHealthColor(crop.health)}>
+                    {crop.health}% - {getHealthStatus(crop.health)}
+                  </Badge>
                 </div>
-              </Card>
+                <div className="grid grid-cols-3 gap-2 text-sm">
+                  <div className="flex items-center gap-1">
+                    <TrendingUp className="h-3 w-3" />
+                    <span>NDVI: {crop.ndvi}</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Droplets className="h-3 w-3" />
+                    <span>Moisture: {crop.moisture}%</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Sun className="h-3 w-3" />
+                    <span>{crop.temperature}°C</span>
+                  </div>
+                </div>
+                <p className="text-xs text-gray-500 mt-2">
+                  Stage: {crop.growthStage} • {crop.lastUpdate}
+                </p>
+              </div>
             ))}
           </div>
-        </div>
+        </Card>
+
+        <Card className="p-6">
+          <h3 className="text-xl font-semibold mb-4">Satellite View</h3>
+          <div className="bg-gray-100 rounded-lg h-96 flex items-center justify-center border border-gray-300">
+            <div className="text-center">
+              <Eye className="h-16 w-16 text-gray-400 mx-auto mb-4" />
+              <p className="text-gray-600 mb-2">Satellite Map Component</p>
+              <p className="text-sm text-gray-500">
+                Interactive map would be rendered here with real satellite imagery
+              </p>
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      {selectedField && (
+        <Card className="p-6">
+          <h3 className="text-xl font-semibold mb-4">
+            {selectedField.field} - Detailed Analysis
+          </h3>
+          <div className="grid gap-4 md:grid-cols-4">
+            <div className="text-center">
+              <div className="text-2xl font-bold text-green-600">{selectedField.health}%</div>
+              <div className="text-sm text-gray-600">Health Score</div>
+            </div>
+            <div className="text-center">
+              <div className="text-2xl font-bold text-blue-600">{selectedField.ndvi}</div>
+              <div className="text-sm text-gray-600">NDVI Index</div>
+            </div>
+            <div className="text-center">
+              <div className="text-2xl font-bold text-cyan-600">{selectedField.moisture}%</div>
+              <div className="text-sm text-gray-600">Soil Moisture</div>
+            </div>
+            <div className="text-center">
+              <div className="text-2xl font-bold text-orange-600">{selectedField.temperature}°C</div>
+              <div className="text-sm text-gray-600">Temperature</div>
+            </div>
+          </div>
+        </Card>
       )}
     </div>
   )
