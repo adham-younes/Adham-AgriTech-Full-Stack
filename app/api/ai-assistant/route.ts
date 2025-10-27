@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { streamText } from "ai"
+import { generateText } from "ai"
 
 type IncomingMessage = {
   role?: unknown
@@ -59,7 +59,7 @@ export async function POST(request: Request) {
 
 Provide clear and helpful answers in English.`
 
-    const { text } = await streamText({
+    const { text } = await generateText({
       model: "groq/llama-3.3-70b-versatile",
       system: systemPrompt,
       messages: chatMessages,
@@ -67,7 +67,7 @@ Provide clear and helpful answers in English.`
       maxOutputTokens: 1000,
     })
 
-    const responseText = (await text)?.trim()
+    const responseText = text?.trim()
 
     if (!responseText) {
       return NextResponse.json({ error: "Empty response from AI model" }, { status: 502 })
