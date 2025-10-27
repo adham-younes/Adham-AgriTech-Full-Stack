@@ -2,9 +2,9 @@
 // Adham AgriTech - Satellite Hook
 // ===========================================
 
-import { useState, useEffect, useCallback } from 'react';
-import { GeoCoordinate, SatelliteImage, NDVIImage } from '../types';
-import { SatelliteService } from '../services/SatelliteService';
+import { useState, useEffect, useCallback } from "react"
+import { GeoCoordinate } from "../types"
+import { SatelliteService, type SatelliteImage, type NDVIImage } from "../services/SatelliteService"
 
 interface UseSatelliteOptions {
   center: GeoCoordinate;

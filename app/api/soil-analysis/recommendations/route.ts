@@ -1,3 +1,4 @@
+import { NextResponse } from "next/server"
 import { generateText } from "ai"
 
 export async function POST(request: Request) {
@@ -54,12 +55,12 @@ Make the recommendations practical and specific for Egyptian farmers.`
       model: "groq/llama-3.3-70b-versatile",
       prompt,
       temperature: 0.7,
-      maxTokens: 1000,
+      maxOutputTokens: 1000,
     })
 
-    return Response.json({ recommendations: text })
+    return NextResponse.json({ recommendations: text })
   } catch (error) {
     console.error("[v0] Error generating recommendations:", error)
-    return Response.json({ error: "Failed to generate recommendations" }, { status: 500 })
+    return NextResponse.json({ error: "Failed to generate recommendations" }, { status: 500 })
   }
 }

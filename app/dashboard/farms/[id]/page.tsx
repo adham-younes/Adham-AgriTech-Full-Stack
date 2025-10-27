@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useParams, useRouter } from "next/navigation"
+import { useParams } from "next/navigation"
 import { createBrowserClient } from "@supabase/ssr"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -9,8 +9,8 @@ import { ArrowLeft, MapPin, Loader2, Plus } from "lucide-react"
 import Link from "next/link"
 
 export default function FarmDetailsPage() {
-  const params = useParams()
-  const router = useRouter()
+  const params = useParams<{ id?: string | string[] }>()
+  const farmId = Array.isArray(params?.id) ? params?.id[0] : params?.id
   const [farm, setFarm] = useState<any>(null)
   const [fields, setFields] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -22,12 +22,13 @@ export default function FarmDetailsPage() {
   )
 
   useEffect(() => {
-    fetchFarmDetails()
-  }, [params.id])
+    if (!farmId) return
+    fetchFarmDetails(farmId)
+  }, [farmId])
 
-  async function fetchFarmDetails() {
+  async function fetchFarmDetails(id: string) {
     try {
-      const { data: farmData, error: farmError } = await supabase.from("farms").select("*").eq("id", params.id).single()
+      const { data: farmData, error: farmError } = await supabase.from("farms").select("*").eq("id", id).single()
 
       if (farmError) throw farmError
       setFarm(farmData)
@@ -35,7 +36,7 @@ export default function FarmDetailsPage() {
       const { data: fieldsData, error: fieldsError } = await supabase
         .from("fields")
         .select("*")
-        .eq("farm_id", params.id)
+        .eq("farm_id", id)
 
       if (fieldsError) throw fieldsError
       setFields(fieldsData || [])
@@ -81,6 +82,10 @@ export default function FarmDetailsPage() {
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     )
+  }
+
+  if (!farmId) {
+    return <div>Farm not found</div>
   }
 
   if (!farm) {

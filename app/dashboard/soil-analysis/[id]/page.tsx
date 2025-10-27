@@ -10,7 +10,8 @@ import { ArrowLeft, Loader2, Sparkles } from "lucide-react"
 import Link from "next/link"
 
 export default function SoilAnalysisDetailsPage() {
-  const params = useParams()
+  const params = useParams<{ id?: string | string[] }>()
+  const analysisId = Array.isArray(params?.id) ? params?.id[0] : params?.id
   const [analysis, setAnalysis] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [lang, setLang] = useState<"ar" | "en">("ar")
@@ -21,15 +22,16 @@ export default function SoilAnalysisDetailsPage() {
   )
 
   useEffect(() => {
-    fetchAnalysisDetails()
-  }, [params.id])
+    if (!analysisId) return
+    fetchAnalysisDetails(analysisId)
+  }, [analysisId])
 
-  async function fetchAnalysisDetails() {
+  async function fetchAnalysisDetails(id: string) {
     try {
       const { data, error } = await supabase
         .from("soil_analysis")
         .select("*, fields(name, farms(name))")
-        .eq("id", params.id)
+        .eq("id", id)
         .single()
 
       if (error) throw error
@@ -101,6 +103,10 @@ export default function SoilAnalysisDetailsPage() {
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     )
+  }
+
+  if (!analysisId) {
+    return <div>Analysis not found</div>
   }
 
   if (!analysis) {

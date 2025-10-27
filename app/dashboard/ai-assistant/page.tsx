@@ -1,45 +1,41 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useMemo, type FormEvent, type ChangeEvent } from "react"
 import { createBrowserClient } from "@supabase/ssr"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Loader2, Send, Sparkles, User, Bot } from "lucide-react"
-// import { useChat } from "ai" // Temporarily disabled
+
+type ChatMessage = {
+  role: "user" | "assistant"
+  content: string
+}
 
 export default function AIAssistantPage() {
   const [lang, setLang] = useState<"ar" | "en">("ar")
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [input, setInput] = useState("")
+  const [isLoading, setIsLoading] = useState(false)
   const [chatHistory, setChatHistory] = useState<any[]>([])
+  const [historyError, setHistoryError] = useState<"missing-config" | "load-error" | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
-  const supabase = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-  )
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-  const { messages, input, handleInputChange, handleSubmit, isLoading } = useChat({
-    api: "/api/ai-assistant",
-    body: { language: lang },
-    onFinish: async (message) => {
-      // Save to database
-      try {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser()
-        if (user) {
-          await supabase.from("ai_chat_history").insert({
-            user_id: user.id,
-            message: messages[messages.length - 2]?.content || "",
-            response: message.content,
-            language: lang,
-          })
-        }
-      } catch (error) {
-        console.error("[v0] Error saving chat history:", error)
+  const supabase = useMemo(() => {
+    if (!supabaseUrl || !supabaseAnonKey) {
+      if (process.env.NODE_ENV !== "production") {
+        console.warn("Supabase client is not configured. Chat history will be disabled.")
       }
-    },
-  })
+      return null
+    }
+
+    return createBrowserClient(supabaseUrl, supabaseAnonKey)
+  }, [supabaseUrl, supabaseAnonKey])
+
+  const isHistoryEnabled = Boolean(supabase)
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
@@ -47,14 +43,23 @@ export default function AIAssistantPage() {
 
   useEffect(() => {
     loadChatHistory()
-  }, [])
+  }, [supabase])
 
   async function loadChatHistory() {
+    if (!supabase) {
+      setHistoryError("missing-config")
+      setChatHistory([])
+      return
+    }
+
     try {
       const {
         data: { user },
       } = await supabase.auth.getUser()
-      if (!user) return
+      if (!user) {
+        setHistoryError(null)
+        return
+      }
 
       const { data, error } = await supabase
         .from("ai_chat_history")
@@ -65,9 +70,103 @@ export default function AIAssistantPage() {
 
       if (error) throw error
       setChatHistory(data || [])
+      setHistoryError(null)
     } catch (error) {
       console.error("[v0] Error loading chat history:", error)
+      setHistoryError("load-error")
     }
+  }
+
+  async function saveChatEntry(userMessage: string, assistantResponse: string) {
+    if (!supabase) {
+      return
+    }
+
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) return
+
+      const { error } = await supabase.from("ai_chat_history").insert({
+        user_id: user.id,
+        message: userMessage,
+        response: assistantResponse,
+        language: lang,
+      })
+
+      if (error) throw error
+
+      await loadChatHistory()
+    } catch (error) {
+      console.error("[v0] Error saving chat history:", error)
+    }
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!input.trim()) return
+
+    const userMessage: ChatMessage = {
+      role: "user",
+      content: input.trim(),
+    }
+    const pendingMessages = [...messages, userMessage]
+
+    setMessages(pendingMessages)
+    setInput("")
+    setIsLoading(true)
+
+    try {
+      const response = await fetch("/api/ai-assistant", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          messages: pendingMessages,
+          language: lang,
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error(`Request failed with status ${response.status}`)
+      }
+
+      const data: { response?: string } = await response.json()
+      const assistantContent = data.response?.trim()
+
+      const assistantMessage: ChatMessage = {
+        role: "assistant",
+        content:
+          assistantContent && assistantContent.length > 0
+            ? assistantContent
+            : lang === "ar"
+              ? "لم أتمكن من إنشاء استجابة في الوقت الحالي."
+              : "I couldn't generate a response at this time.",
+      }
+
+      setMessages([...pendingMessages, assistantMessage])
+      await saveChatEntry(userMessage.content, assistantMessage.content)
+    } catch (error) {
+      console.error("[v0] Error processing chat message:", error)
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content:
+            lang === "ar"
+              ? "حدث خطأ أثناء معالجة الطلب. حاول مرة أخرى لاحقًا."
+              : "An error occurred while processing your request. Please try again later.",
+        },
+      ])
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  function handleInputChange(event: ChangeEvent<HTMLInputElement>) {
+    setInput(event.target.value)
   }
 
   const t = {
@@ -82,6 +181,8 @@ export default function AIAssistantPage() {
       example3: "ما هي أفضل طرق الري للمحاصيل الصيفية؟",
       recentChats: "المحادثات الأخيرة",
       noHistory: "لا توجد محادثات سابقة",
+      historyUnavailable: "خدمة سجل المحادثات غير متوفرة حاليًا.",
+      historyError: "حدث خطأ أثناء تحميل سجل المحادثات.",
     },
     en: {
       title: "Agricultural AI Assistant",
@@ -94,6 +195,8 @@ export default function AIAssistantPage() {
       example3: "What are the best irrigation methods for summer crops?",
       recentChats: "Recent Chats",
       noHistory: "No chat history",
+      historyUnavailable: "Chat history service is currently unavailable.",
+      historyError: "An error occurred while loading chat history.",
     },
   }
 
@@ -134,9 +237,7 @@ export default function AIAssistantPage() {
                         key={index}
                         variant="outline"
                         className="w-full justify-start text-start h-auto py-3 px-4 bg-transparent"
-                        onClick={() => {
-                          handleInputChange({ target: { value: question } } as any)
-                        }}
+                        onClick={() => setInput(question)}
                       >
                         {question}
                       </Button>
@@ -206,7 +307,11 @@ export default function AIAssistantPage() {
         <div className="space-y-4">
           <Card className="p-4">
             <h3 className="font-semibold mb-4">{t[lang].recentChats}</h3>
-            {chatHistory.length === 0 ? (
+            {!isHistoryEnabled ? (
+              <p className="text-sm text-muted-foreground text-center py-8">{t[lang].historyUnavailable}</p>
+            ) : historyError === "load-error" ? (
+              <p className="text-sm text-muted-foreground text-center py-8">{t[lang].historyError}</p>
+            ) : chatHistory.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-8">{t[lang].noHistory}</p>
             ) : (
               <div className="space-y-3">

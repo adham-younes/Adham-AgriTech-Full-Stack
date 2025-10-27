@@ -1,11 +1,45 @@
+import { NextResponse } from "next/server"
 import { streamText } from "ai"
+
+type IncomingMessage = {
+  role?: unknown
+  content?: unknown
+}
+
+type ChatMessage = {
+  role: "user" | "assistant"
+  content: string
+}
 
 export async function POST(request: Request) {
   try {
     const { messages, language } = await request.json()
 
+    const normalizedLanguage: "ar" | "en" = language === "en" ? "en" : "ar"
+    const rawMessages: IncomingMessage[] = Array.isArray(messages) ? messages : []
+    const chatMessages: ChatMessage[] = rawMessages
+      .map((message) => {
+        if (!message || typeof message !== "object") {
+          return null
+        }
+
+        const role = message.role === "assistant" ? "assistant" : "user"
+        const content = typeof message.content === "string" ? message.content.trim() : ""
+
+        if (!content) {
+          return null
+        }
+
+        return { role, content }
+      })
+      .filter((message): message is ChatMessage => Boolean(message))
+
+    if (chatMessages.length === 0) {
+      return NextResponse.json({ error: "Invalid request payload" }, { status: 400 })
+    }
+
     const systemPrompt =
-      language === "ar"
+      normalizedLanguage === "ar"
         ? `أنت مساعد زراعي ذكي متخصص في الزراعة المصرية. تقدم نصائح عملية ومفصلة للمزارعين حول:
 - زراعة المحاصيل المختلفة (القمح، الذرة، القطن، الأرز، الخضروات، الفواكه)
 - إدارة التربة والأسمدة
@@ -25,17 +59,23 @@ export async function POST(request: Request) {
 
 Provide clear and helpful answers in English.`
 
-    const result = await streamText({
+    const { text } = await streamText({
       model: "groq/llama-3.3-70b-versatile",
       system: systemPrompt,
-      messages,
+      messages: chatMessages,
       temperature: 0.7,
-      maxTokens: 1000,
+      maxOutputTokens: 1000,
     })
 
-    return result.toDataStreamResponse()
+    const responseText = (await text)?.trim()
+
+    if (!responseText) {
+      return NextResponse.json({ error: "Empty response from AI model" }, { status: 502 })
+    }
+
+    return NextResponse.json({ response: responseText })
   } catch (error) {
     console.error("[v0] Error in AI assistant:", error)
-    return Response.json({ error: "Failed to process request" }, { status: 500 })
+    return NextResponse.json({ error: "Failed to process request" }, { status: 500 })
   }
 }

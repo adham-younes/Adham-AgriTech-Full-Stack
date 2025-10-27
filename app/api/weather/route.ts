@@ -1,3 +1,5 @@
+import { NextResponse } from "next/server"
+
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url)
@@ -7,7 +9,7 @@ export async function GET(request: Request) {
     const apiKey = process.env.OPENWEATHER_API_KEY
     if (!apiKey) {
       console.error("[v0] OpenWeather API key not configured")
-      return Response.json({ error: "API key not configured" }, { status: 500 })
+      return NextResponse.json({ error: "API key not configured" }, { status: 500 })
     }
 
     // Fetch current weather
@@ -17,7 +19,7 @@ export async function GET(request: Request) {
 
     if (!currentResponse.ok) {
       console.error("[v0] OpenWeather API error:", await currentResponse.text())
-      return Response.json({ error: "Failed to fetch weather data" }, { status: currentResponse.status })
+      return NextResponse.json({ error: "Failed to fetch weather data" }, { status: currentResponse.status })
     }
 
     const currentData = await currentResponse.json()
@@ -29,7 +31,7 @@ export async function GET(request: Request) {
 
     if (!forecastResponse.ok) {
       console.error("[v0] OpenWeather forecast API error:", await forecastResponse.text())
-      return Response.json({ error: "Failed to fetch forecast data" }, { status: forecastResponse.status })
+      return NextResponse.json({ error: "Failed to fetch forecast data" }, { status: forecastResponse.status })
     }
 
     const forecastData = await forecastResponse.json()
@@ -51,7 +53,7 @@ export async function GET(request: Request) {
       }
     }
 
-    return Response.json({
+    return NextResponse.json({
       current: {
         temp: currentData.main.temp,
         feels_like: currentData.main.feels_like,
@@ -65,6 +67,6 @@ export async function GET(request: Request) {
     })
   } catch (error) {
     console.error("[v0] Error fetching weather:", error)
-    return Response.json({ error: "Failed to fetch weather data" }, { status: 500 })
+    return NextResponse.json({ error: "Failed to fetch weather data" }, { status: 500 })
   }
 }

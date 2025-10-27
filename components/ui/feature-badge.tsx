@@ -2,12 +2,14 @@
 // Adham AgriTech - Feature Badge Component
 // ===========================================
 
-import React from 'react';
-import { 
-  FeatureBadgeProps, 
-  FEATURE_STATUS_CONFIG, 
-  FEATURE_CATEGORY_CONFIG 
-} from '@/lib/domain/types/feature-status';
+import React from "react"
+import {
+  FEATURE_STATUS_CONFIG,
+  FEATURE_CATEGORY_CONFIG,
+  PLATFORM_FEATURES,
+  type FeatureBadgeProps,
+  type FeatureInfo as FeatureDefinition,
+} from "@/lib/domain/types/feature-status"
 
 export const FeatureBadge: React.FC<FeatureBadgeProps> = ({
   status,
@@ -75,8 +77,7 @@ export const FeatureInfo: React.FC<FeatureInfoProps> = ({
   showLimitations = false,
   className = ''
 }) => {
-  const { PLATFORM_FEATURES } = require('@/lib/domain/types/feature-status');
-  const feature = PLATFORM_FEATURES[featureId];
+  const feature: FeatureDefinition | undefined = PLATFORM_FEATURES[featureId]
 
   if (!feature) {
     return (
@@ -109,7 +110,7 @@ export const FeatureInfo: React.FC<FeatureInfoProps> = ({
             Requirements:
           </h4>
           <ul className="text-xs text-gray-600 dark:text-gray-400 space-y-1">
-            {feature.requirements.map((req, index) => (
+            {feature.requirements.map((req: string, index: number) => (
               <li key={index} className="flex items-center gap-1">
                 <span className="text-green-500">✓</span>
                 {req}
@@ -125,7 +126,7 @@ export const FeatureInfo: React.FC<FeatureInfoProps> = ({
             Limitations:
           </h4>
           <ul className="text-xs text-gray-600 dark:text-gray-400 space-y-1">
-            {feature.limitations.map((limitation, index) => (
+            {feature.limitations.map((limitation: string, index: number) => (
               <li key={index} className="flex items-center gap-1">
                 <span className="text-yellow-500">⚠</span>
                 {limitation}
@@ -158,9 +159,7 @@ export const FeatureList: React.FC<FeatureListProps> = ({
   showAll = false,
   className = ''
 }) => {
-  const { PLATFORM_FEATURES } = require('@/lib/domain/types/feature-status');
-  
-  const features = Object.values(PLATFORM_FEATURES).filter(feature => {
+  const features = Object.values(PLATFORM_FEATURES).filter((feature) => {
     if (showAll) return true;
     if (category && feature.category !== category) return false;
     if (status && feature.status !== status) return false;
@@ -169,7 +168,7 @@ export const FeatureList: React.FC<FeatureListProps> = ({
 
   return (
     <div className={`space-y-4 ${className}`}>
-      {features.map(feature => (
+      {features.map((feature) => (
         <FeatureInfo
           key={feature.id}
           featureId={feature.id}

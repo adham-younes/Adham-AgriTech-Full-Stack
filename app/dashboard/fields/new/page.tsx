@@ -17,14 +17,14 @@ import Link from "next/link"
 export default function NewFieldPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const farmIdParam = searchParams.get("farm_id")
+  const farmIdParam = searchParams?.get("farm_id") ?? ""
 
   const [loading, setLoading] = useState(false)
   const [farms, setFarms] = useState<any[]>([])
   const [lang, setLang] = useState<"ar" | "en">("ar")
   const [formData, setFormData] = useState({
     name: "",
-    farm_id: farmIdParam || "",
+    farm_id: farmIdParam,
     area: "",
     crop_type: "",
     soil_type: "",

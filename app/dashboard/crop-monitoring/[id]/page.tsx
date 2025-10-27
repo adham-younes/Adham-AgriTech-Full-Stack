@@ -9,11 +9,12 @@ import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { ArrowLeft, Loader2, MapPin } from "lucide-react"
 import Link from "next/link"
-import Image from "next/image"
 import { SatelliteMap } from "@/components/satellite-map"
+import Image from "next/image"
 
 export default function CropMonitoringDetailsPage() {
-  const params = useParams()
+  const params = useParams<{ id?: string | string[] }>()
+  const monitoringId = Array.isArray(params?.id) ? params?.id[0] : params?.id
   const [monitoring, setMonitoring] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [lang, setLang] = useState<"ar" | "en">("ar")
@@ -24,15 +25,16 @@ export default function CropMonitoringDetailsPage() {
   )
 
   useEffect(() => {
-    fetchMonitoringDetails()
-  }, [params.id])
+    if (!monitoringId) return
+    fetchMonitoringDetails(monitoringId)
+  }, [monitoringId])
 
-  async function fetchMonitoringDetails() {
+  async function fetchMonitoringDetails(id: string) {
     try {
       const { data, error } = await supabase
         .from("crop_monitoring")
         .select("*, fields(name, area, crop_type, farms(name, location))")
-        .eq("id", params.id)
+        .eq("id", id)
         .single()
 
       if (error) throw error
@@ -124,6 +126,10 @@ export default function CropMonitoringDetailsPage() {
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     )
+  }
+
+  if (!monitoringId) {
+    return <div>Monitoring data not found</div>
   }
 
   if (!monitoring) {
@@ -254,8 +260,8 @@ export default function CropMonitoringDetailsPage() {
 
       {monitoring.fields?.farms && (
         <SatelliteMap
-          latitude={monitoring.fields.farms.latitude || 30.0444}
-          longitude={monitoring.fields.farms.longitude || 31.2357}
+          latitude={monitoring.fields?.farms?.latitude || 30.0444}
+          longitude={monitoring.fields?.farms?.longitude || 31.2357}
           fieldName={monitoring.fields.name}
           ndviValue={monitoring.ndvi_value}
           healthStatus={monitoring.health_status}

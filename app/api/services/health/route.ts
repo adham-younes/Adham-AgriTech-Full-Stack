@@ -1,3 +1,4 @@
+import { NextResponse } from "next/server"
 import { testWeatherConnection } from "@/lib/services/weather"
 import { testBlockchainConnection } from "@/lib/services/blockchain"
 import { testCopernicusConnection } from "@/lib/services/copernicus"
@@ -13,7 +14,7 @@ export async function GET() {
     const allHealthy =
       weather.status === "success" && blockchain.status === "success" && copernicus.status === "success"
 
-    return Response.json(
+    return NextResponse.json(
       {
         status: allHealthy ? "healthy" : "degraded",
         timestamp: new Date().toISOString(),
@@ -32,7 +33,7 @@ export async function GET() {
       },
     )
   } catch (error) {
-    return Response.json(
+    return NextResponse.json(
       {
         status: "error",
         message: error instanceof Error ? error.message : "Unknown error",

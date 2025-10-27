@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet"
+import { useState } from "react"
+import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from "react-leaflet"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
 
@@ -15,23 +15,39 @@ L.Icon.Default.mergeOptions({
 
 interface SatelliteMapProps {
   center?: [number, number]
+  latitude?: number
+  longitude?: number
   zoom?: number
   height?: string
   showControls?: boolean
   onLocationSelect?: (lat: number, lng: number) => void
+  fieldName?: string
+  ndviValue?: number
+  healthStatus?: string
+  lang?: "ar" | "en"
 }
 
-export function SatelliteMap({ 
-  center = [30.0444, 31.2357], // Cairo, Egypt
+export function SatelliteMap({
+  center,
+  latitude,
+  longitude,
   zoom = 10,
   height = "400px",
   showControls = true,
-  onLocationSelect
+  onLocationSelect,
+  fieldName,
+  ndviValue,
+  healthStatus,
+  lang = "en",
 }: SatelliteMapProps) {
-  const [mapCenter, setMapCenter] = useState<[number, number]>(center)
-  const [mapZoom, setMapZoom] = useState(zoom)
-  const [selectedLocation, setSelectedLocation] = useState<[number, number] | null>(null)
-  const [satelliteData, setSatelliteData] = useState<any>(null)
+  const initialCenter: [number, number] = center ?? [
+    latitude ?? 30.0444,
+    longitude ?? 31.2357,
+  ]
+  const [mapCenter, setMapCenter] = useState<[number, number]>(initialCenter)
+  const [selectedLocation, setSelectedLocation] = useState<[number, number] | null>(
+    latitude !== undefined && longitude !== undefined ? [latitude, longitude] : null,
+  )
 
   // Demo satellite data
   const demoFields = [
@@ -64,10 +80,19 @@ export function SatelliteMap({
     }
   ]
 
-  const handleMapClick = (e: any) => {
-    const { lat, lng } = e.latlng
+  const handleMapClick = (lat: number, lng: number) => {
     setSelectedLocation([lat, lng])
     onLocationSelect?.(lat, lng)
+  }
+
+  function MapClickHandler() {
+    useMapEvents({
+      click(event) {
+        handleMapClick(event.latlng.lat, event.latlng.lng)
+      },
+    })
+
+    return null
   }
 
   const getHealthColor = (health: number) => {
@@ -77,10 +102,16 @@ export function SatelliteMap({
   }
 
   const getHealthStatus = (health: number) => {
-    if (health >= 80) return "Excellent"
-    if (health >= 60) return "Good"
-    return "Needs Attention"
+    if (health >= 80) return lang === "ar" ? "ممتاز" : "Excellent"
+    if (health >= 60) return lang === "ar" ? "جيد" : "Good"
+    return lang === "ar" ? "يحتاج متابعة" : "Needs Attention"
   }
+
+  const selectedLocationLabel = lang === "ar" ? "الموقع المختار" : "Selected Location"
+  const clearSelectionLabel = lang === "ar" ? "مسح التحديد" : "Clear Selection"
+  const fieldInfoTitle = lang === "ar" ? "معلومات الحقل" : "Field Information"
+  const ndviLabel = lang === "ar" ? "قيمة NDVI" : "NDVI Value"
+  const healthLabel = lang === "ar" ? "الحالة الصحية" : "Health Status"
 
   return (
     <div className="w-full">
@@ -117,12 +148,8 @@ export function SatelliteMap({
         className="rounded-xl overflow-hidden border border-primary/20 shadow-lg"
         style={{ height }}
       >
-        <MapContainer
-          center={mapCenter}
-          zoom={mapZoom}
-          style={{ height: "100%", width: "100%" }}
-          onClick={handleMapClick}
-        >
+        <MapContainer center={mapCenter} zoom={zoom} style={{ height: "100%", width: "100%" }}>
+          <MapClickHandler />
           {/* Satellite Layer */}
           <TileLayer
             url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
@@ -170,18 +197,18 @@ export function SatelliteMap({
             <Marker position={selectedLocation}>
               <Popup>
                 <div className="p-2">
-                  <h3 className="font-semibold mb-2">Selected Location</h3>
+                  <h3 className="font-semibold mb-2">{selectedLocationLabel}</h3>
                   <p className="text-sm">
                     <span className="font-medium">Lat:</span> {selectedLocation[0].toFixed(6)}
                   </p>
                   <p className="text-sm">
                     <span className="font-medium">Lng:</span> {selectedLocation[1].toFixed(6)}
                   </p>
-                  <button 
+                  <button
                     onClick={() => setSelectedLocation(null)}
                     className="mt-2 px-2 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600 transition-colors"
                   >
-                    Clear Selection
+                    {clearSelectionLabel}
                   </button>
                 </div>
               </Popup>
@@ -189,6 +216,23 @@ export function SatelliteMap({
           )}
         </MapContainer>
       </div>
+
+      {fieldName && (
+        <div className="mt-4 glass-card p-4 rounded-xl space-y-1">
+          <h3 className="font-semibold text-sm text-muted-foreground">{fieldInfoTitle}</h3>
+          <p className="text-base font-medium">{fieldName}</p>
+          {typeof ndviValue === "number" && (
+            <p className="text-sm text-muted-foreground">
+              {ndviLabel}: {ndviValue.toFixed(2)}
+            </p>
+          )}
+          {healthStatus && (
+            <p className="text-sm text-muted-foreground">
+              {healthLabel}: {healthStatus}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Satellite Data Summary */}
       <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">

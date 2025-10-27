@@ -9,7 +9,7 @@ export class WeatherService {
   private static readonly BASE_URL = 'https://api.openweathermap.org/data/2.5';
   private static readonly CACHE_DURATION = 10 * 60 * 1000; // 10 minutes
 
-  private static cache = new Map<string, { data: WeatherData; timestamp: number }>();
+  private static cache = new Map<string, { data: WeatherData | WeatherData[]; timestamp: number }>();
 
   /**
    * الحصول على بيانات الطقس الحالية
@@ -23,7 +23,11 @@ export class WeatherService {
     // التحقق من التخزين المؤقت
     if (useCache) {
       const cached = this.cache.get(cacheKey);
-      if (cached && Date.now() - cached.timestamp < this.CACHE_DURATION) {
+      if (
+        cached &&
+        Date.now() - cached.timestamp < this.CACHE_DURATION &&
+        !Array.isArray(cached.data)
+      ) {
         return cached.data;
       }
     }
@@ -68,8 +72,12 @@ export class WeatherService {
     
     // التحقق من التخزين المؤقت
     const cached = this.cache.get(cacheKey);
-    if (cached && Date.now() - cached.timestamp < this.CACHE_DURATION) {
-      return cached.data as WeatherData[];
+    if (
+      cached &&
+      Date.now() - cached.timestamp < this.CACHE_DURATION &&
+      Array.isArray(cached.data)
+    ) {
+      return cached.data;
     }
 
     if (!this.API_KEY) {
