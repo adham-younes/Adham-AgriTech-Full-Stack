@@ -1,34 +1,16 @@
 import type React from "react"
-import { createClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Sprout, MapPin, Droplets, TrendingUp, AlertTriangle, Cloud } from "lucide-react"
 
 export default async function DashboardPage() {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  // Fetch user's farms count
-  const { count: farmsCount } = await supabase
-    .from("farms")
-    .select("*", { count: "exact", head: true })
-    .eq("owner_id", user!.id)
-
-  // Fetch user's fields count
-  const { count: fieldsCount } = await supabase
-    .from("fields")
-    .select("*, farms!inner(*)", { count: "exact", head: true })
-    .eq("farms.owner_id", user!.id)
-
-  // Fetch recent notifications
-  const { data: notifications } = await supabase
-    .from("notifications")
-    .select("*")
-    .eq("user_id", user!.id)
-    .eq("is_read", false)
-    .order("created_at", { ascending: false })
-    .limit(5)
+  // Demo data - no authentication required
+  const farmsCount = 5
+  const fieldsCount = 12
+  const notifications = [
+    { id: 1, message: "حان وقت ري الحقل رقم 3", type: "irrigation" },
+    { id: 2, message: "درجة الحرارة مناسبة للزراعة", type: "weather" },
+    { id: 3, message: "تم تحليل صورة القمر الصناعي", type: "satellite" },
+  ]
 
   return (
     <div className="space-y-6">

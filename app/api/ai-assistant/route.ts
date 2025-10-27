@@ -1,4 +1,5 @@
 import { streamText } from "ai"
+import { groq } from "@ai-sdk/groq"
 
 export async function POST(request: Request) {
   try {
@@ -26,16 +27,16 @@ export async function POST(request: Request) {
 Provide clear and helpful answers in English.`
 
     const result = await streamText({
-      model: "groq/llama-3.3-70b-versatile",
+      model: groq("llama-3.3-70b-versatile"),
       system: systemPrompt,
       messages,
       temperature: 0.7,
       maxTokens: 1000,
     })
 
-    return result.toDataStreamResponse()
+    return result.toTextStreamResponse()
   } catch (error) {
-    console.error("[v0] Error in AI assistant:", error)
+    console.error("[AI Assistant] Error:", error)
     return Response.json({ error: "Failed to process request" }, { status: 500 })
   }
 }

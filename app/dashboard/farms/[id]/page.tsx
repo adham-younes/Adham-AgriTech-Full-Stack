@@ -22,12 +22,14 @@ export default function FarmDetailsPage() {
   )
 
   useEffect(() => {
-    fetchFarmDetails()
-  }, [params.id])
+    if (params?.id) {
+      fetchFarmDetails()
+    }
+  }, [params])
 
   async function fetchFarmDetails() {
     try {
-      const { data: farmData, error: farmError } = await supabase.from("farms").select("*").eq("id", params.id).single()
+      const { data: farmData, error: farmError } = await supabase.from("farms").select("*").eq("id", params?.id).single()
 
       if (farmError) throw farmError
       setFarm(farmData)
@@ -35,7 +37,7 @@ export default function FarmDetailsPage() {
       const { data: fieldsData, error: fieldsError } = await supabase
         .from("fields")
         .select("*")
-        .eq("farm_id", params.id)
+        .eq("farm_id", params?.id)
 
       if (fieldsError) throw fieldsError
       setFields(fieldsData || [])

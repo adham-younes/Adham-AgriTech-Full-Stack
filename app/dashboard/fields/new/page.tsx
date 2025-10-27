@@ -17,7 +17,7 @@ import Link from "next/link"
 export default function NewFieldPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const farmIdParam = searchParams.get("farm_id")
+  const farmIdParam = searchParams?.get("farm_id")
 
   const [loading, setLoading] = useState(false)
   const [farms, setFarms] = useState<any[]>([])

@@ -21,18 +21,27 @@ export default function LoginPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
+    console.log("Login attempt:", { email, password })
     const supabase = createClient()
     setIsLoading(true)
     setError(null)
 
     try {
+      // Real Supabase authentication
       const { error } = await supabase.auth.signInWithPassword({
         email,
         password,
       })
-      if (error) throw error
-      router.push("/dashboard")
+      
+      if (error) {
+        console.error("Supabase error:", error)
+        throw error
+      }
+      
+      console.log("Login successful, redirecting...")
+      router.push("/")
     } catch (error: unknown) {
+      console.error("Login error:", error)
       setError(error instanceof Error ? error.message : "حدث خطأ أثناء تسجيل الدخول")
     } finally {
       setIsLoading(false)

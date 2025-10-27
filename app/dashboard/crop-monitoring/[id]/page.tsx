@@ -24,15 +24,17 @@ export default function CropMonitoringDetailsPage() {
   )
 
   useEffect(() => {
-    fetchMonitoringDetails()
-  }, [params.id])
+    if (params?.id) {
+      fetchMonitoringDetails()
+    }
+  }, [params?.id])
 
   async function fetchMonitoringDetails() {
     try {
       const { data, error } = await supabase
         .from("crop_monitoring")
         .select("*, fields(name, area, crop_type, farms(name, location))")
-        .eq("id", params.id)
+        .eq("id", params?.id)
         .single()
 
       if (error) throw error
@@ -254,12 +256,11 @@ export default function CropMonitoringDetailsPage() {
 
       {monitoring.fields?.farms && (
         <SatelliteMap
-          latitude={monitoring.fields.farms.latitude || 30.0444}
-          longitude={monitoring.fields.farms.longitude || 31.2357}
-          fieldName={monitoring.fields.name}
-          ndviValue={monitoring.ndvi_value}
-          healthStatus={monitoring.health_status}
-          lang={lang}
+          center={[
+            monitoring.fields.farms.latitude || 30.0444,
+            monitoring.fields.farms.longitude || 31.2357
+          ]}
+          height="400px"
         />
       )}
 

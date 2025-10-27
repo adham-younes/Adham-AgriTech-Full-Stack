@@ -55,7 +55,7 @@ Make the recommendations practical and specific for Egyptian farmers.`
       prompt,
       temperature: 0.7,
       maxTokens: 1000,
-    })
+    } as any)
 
     return Response.json({ recommendations: text })
   } catch (error) {

@@ -140,12 +140,11 @@ export default function CropMonitoringPage() {
         <div className="space-y-6">
           {monitoring[0] && (
             <SatelliteMap
-              latitude={monitoring[0].fields?.latitude || 25.2854}
-              longitude={monitoring[0].fields?.longitude || 32.6421}
-              fieldName={monitoring[0].fields?.name || "Field"}
-              ndviValue={monitoring[0].ndvi_value || 0.5}
-              healthStatus={monitoring[0].health_status || "good"}
-              lang={lang}
+              center={[
+                monitoring[0].fields?.latitude || 25.2854,
+                monitoring[0].fields?.longitude || 32.6421
+              ]}
+              height="400px"
             />
           )}
 

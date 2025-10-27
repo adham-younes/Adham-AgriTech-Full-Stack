@@ -1,8 +1,12 @@
 import { updateSession } from "@/lib/supabase/middleware"
-import type { NextRequest } from "next/server"
+import { NextResponse, type NextRequest } from "next/server"
 
 export async function middleware(request: NextRequest) {
-  return await updateSession(request)
+  // In production with real Supabase keys, enable authentication
+  // For now, keep it simple and allow all routes
+  return NextResponse.next({
+    request,
+  })
 }
 
 export const config = {

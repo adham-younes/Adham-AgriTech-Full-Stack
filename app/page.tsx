@@ -135,9 +135,9 @@ export default function HomePage() {
               size="lg"
               className="text-base sm:text-lg shadow-3d shadow-primary/50 hover:shadow-primary/70 hover:scale-105 transition-all duration-300"
             >
-              <Link href="/dashboard">
+              <Link href="/auth/login">
                 <Sparkles className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
-                Get Started
+                Sign In
               </Link>
             </Button>
           </div>
