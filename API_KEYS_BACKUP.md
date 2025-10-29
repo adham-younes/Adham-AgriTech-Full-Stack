@@ -26,15 +26,16 @@ OPENWEATHER_LANG="ar"
 
 ```bash
 # مفتاح Mapbox (يعمل حالياً)
-NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN="sk.eyJ1IjoiYWRoYW15b3VuZXMiLCJhIjoiY21oNG9hazRhMXU3ZDJtcjQ3dHRuc294eCJ9.HxS1sq3AKWkeq4r_Yx73MA"
+NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN="your_mapbox_access_token_here"
 
 # معلومات إضافية
 MAPBOX_STYLE_URL="mapbox://styles/mapbox/satellite-v9"
 MAPBOX_ZOOM_LEVEL="15"
 ```
 
-**الحالة:** ✅ يعمل (100%)  
+**الحالة:** ✅ يعمل (100%)
 **الاستخدام:** خرائط الأقمار الصناعية والخرائط التفاعلية
+> ⚠️ **تذكير أمني:** خزّن مفتاح Mapbox في ملفات `.env` أو أسرار المنصات (Vercel/GitHub) وتجنب إدراجه في المستودع.
 
 ---
 
@@ -124,7 +125,7 @@ GITHUB_BRANCH="main"
 | الخدمة | المفتاح | الحالة | النسبة |
 |--------|---------|--------|--------|
 | **OpenWeather** | `bf14cf140dd3f8ddfd62b4fd9f6f9795` | ✅ يعمل | 100% |
-| **Mapbox** | `sk.eyJ1IjoiYWRoYW15b3VuZXMiLCJhIjoiY21oNG9hazRhMXU3ZDJtcjQ3dHRuc294eCJ9.HxS1sq3AKWkeq4r_Yx73MA` | ✅ يعمل | 100% |
+| **Mapbox** | `your_mapbox_access_token_here` | ✅ يعمل | 100% |
 | **OpenAI** | `your_openai_api_key_here` | ⚠️ يحتاج إعداد | 0% |
 | **Supabase** | `your_supabase_*_here` | ⚠️ يحتاج إعداد | 0% |
 | **Infura** | `your_infura_project_id_here` | ⚠️ يحتاج إعداد | 0% |
@@ -145,7 +146,7 @@ echo "OPENWEATHER_API_KEY=bf14cf140dd3f8ddfd62b4fd9f6f9795" >> .env.local
 ### 2️⃣ **Mapbox (جاهز)**
 ```bash
 # لا حاجة لإعداد - يعمل حالياً
-echo "NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=sk.eyJ1IjoiYWRoYW15b3VuZXMiLCJhIjoiY21oNG9hazRhMXU3ZDJtcjQ3dHRuc294eCJ9.HxS1sq3AKWkeq4r_Yx73MA" >> .env.local
+echo "NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=your_mapbox_access_token_here" >> .env.local
 ```
 
 ### 3️⃣ **OpenAI (يحتاج إعداد)**

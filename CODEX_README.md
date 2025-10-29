@@ -40,7 +40,8 @@ curl -s "https://www.adham-agritech.com" | grep "Adham AgriTech"
 
 ### ✅ **مفاتيح تعمل حالياً:**
 - `OPENWEATHER_API_KEY=bf14cf140dd3f8ddfd62b4fd9f6f9795`
-- `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=sk.eyJ1IjoiYWRoYW15b3VuZXMiLCJhIjoiY21oNG9hazRhMXU3ZDJtcjQ3dHRuc294eCJ9.HxS1sq3AKWkeq4r_Yx73MA`
+- `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=your_mapbox_access_token_here`
+> ⚠️ **تذكير أمني:** يجب حفظ مفتاح Mapbox في ملفات البيئة (مثل `.env.local`) أو أسرار Vercel/GitHub وعدم إدراجه في المستودع.
 
 ### ⚠️ **مفاتيح تحتاج إعداد:**
 - `NEXT_PUBLIC_SUPABASE_URL` - قاعدة البيانات

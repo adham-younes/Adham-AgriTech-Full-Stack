@@ -16,7 +16,7 @@
 
 ### 🔑 **مفاتيح APIs المدمجة:**
 - ✅ **OpenWeather:** `bf14cf140dd3f8ddfd62b4fd9f6f9795` (يعمل)
-- ✅ **Mapbox:** `sk.eyJ1IjoiYWRoYW15b3VuZXMiLCJhIjoiY21oNG9hazRhMXU3ZDJtcjQ3dHRuc294eCJ9.HxS1sq3AKWkeq4r_Yx73MA` (يعمل)
+- ✅ **Mapbox:** `your_mapbox_access_token_here` (يعمل)
 - ✅ **جميع متغيرات البيئة** موثقة ومجهزة
 
 ### 🚀 **أوامر Codex الجاهزة:**
@@ -88,7 +88,7 @@ cd /workspace && git pull origin main && npm run build && npx vercel --prod
 
 ### 🔑 **مفاتيح APIs:**
 - **OpenWeather:** ✅ يعمل
-- **Mapbox:** ✅ يعمل
+- **Mapbox:** ✅ يعمل _(تأكد من حفظ المفتاح في `.env` أو أسرار Vercel/GitHub)_
 - **Supabase:** ⚠️ يحتاج إعداد
 - **OpenAI:** ⚠️ يحتاج إعداد
 - **Infura:** ⚠️ يحتاج إعداد
