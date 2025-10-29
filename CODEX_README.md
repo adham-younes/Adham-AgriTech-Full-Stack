@@ -12,7 +12,8 @@
 - 🌐 **Centralized i18n** - دعم كامل للعربية والإنجليزية  
 - 🛰️ **Satellite Integration** - خرائط الأقمار الصناعية و NDVI
 - 🤖 **AI Assistant** - مساعد ذكي للتوصيات الزراعية
-- ⛓️ **Blockchain Integration** - تكامل مع شبكة Ethereum
+- 🩺 **Plant Doctor** - تشخيص الأمراض بالذكاء الاصطناعي
+- 🐛 **Pest Intelligence** - تنبؤات المخاطر المبكرة
 - 📊 **Advanced Analytics** - تحليلات متقدمة ورسوم بيانية
 
 ---
@@ -39,15 +40,16 @@ curl -s "https://www.adham-agritech.com" | grep "Adham AgriTech"
 ## 🔑 **مفاتيح APIs المطلوبة**
 
 ### ✅ **مفاتيح تعمل حالياً:**
-- `OPENWEATHER_API_KEY=bf14cf140dd3f8ddfd62b4fd9f6f9795`
-- `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=sk.eyJ1IjoiYWRoYW15b3VuZXMiLCJhIjoiY21oNG9hazRhMXU3ZDJtcjQ3dHRuc294eCJ9.HxS1sq3AKWkeq4r_Yx73MA`
+- `OPENWEATHER_API_KEY=your-openweather-api-key`
+- `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=your-mapbox-access-token`
 
 ### ⚠️ **مفاتيح تحتاج إعداد:**
 - `NEXT_PUBLIC_SUPABASE_URL` - قاعدة البيانات
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` - مفتاح Supabase
 - `OPENAI_API_KEY` - الذكاء الاصطناعي
-- `INFURA_PROJECT_ID` - Blockchain
-- `ETHERSCAN_API_KEY` - Blockchain
+- `GOOGLE_EARTHENGINE_SERVICE_ACCOUNT` - خدمة الاستشعار عن بعد
+- `GOOGLE_EARTHENGINE_PRIVATE_KEY` - خدمة الاستشعار عن بعد
+- `AGRI_PEST_MODEL_API_KEY` - ذكاء الآفات
 
 ---
 
@@ -99,10 +101,10 @@ cd /workspace && git pull origin main && npm run build && npx vercel --prod
 |--------|--------|--------|
 | **Supabase** | ✅ يعمل | 100% |
 | **OpenAI** | ✅ يعمل | 100% |
-| **Infura** | ✅ يعمل | 100% |
 | **Mapbox** | ✅ يعمل | 100% |
 | **OpenWeather** | ✅ يعمل | 100% |
-| **Etherscan** | ⚠️ V1 | 80% |
+| **Google Earth Engine** | ⚠️ مفاتيح خدمة مطلوبة | 60% |
+| **Adham Pest Intelligence** | ⚠️ مفتاح إنتاجي قيد الإعداد | 60% |
 
 **إجمالي:** 83% (5/6 APIs تعمل بالكامل)
 
@@ -121,7 +123,8 @@ cd /workspace && git pull origin main && npm run build && npx vercel --prod
 ### 🧪 **Beta Testing:**
 - 🛰️ **Satellite Maps** - خرائط الأقمار الصناعية
 - 🤖 **AI Assistant** - المساعد الذكي
-- ⛓️ **Blockchain Integration** - تكامل البلوك تشين
+- 🩺 **Plant Doctor** - طبيب المحاصيل الذكي
+- 🐛 **Pest Intelligence** - شبكة الإنذار المبكر للآفات
 
 ### 🚧 **In Development:**
 - 🛒 **Marketplace** - السوق الإلكتروني

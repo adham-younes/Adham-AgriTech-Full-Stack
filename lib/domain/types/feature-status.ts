@@ -205,17 +205,29 @@ export const PLATFORM_FEATURES: Record<string, FeatureInfo> = {
     limitations: ['Limited to certain crops'],
     supportLevel: 'limited'
   },
-  'blockchain-integration': {
-    id: 'blockchain-integration',
-    name: 'Blockchain Integration',
-    description: 'Blockchain-based data verification',
-    status: 'alpha',
-    category: 'experimental',
-    version: '0.5.0',
-    lastUpdated: '2025-01-21',
-    requirements: ['Infura API', 'Etherscan API'],
-    limitations: ['Testnet only', 'High gas fees'],
-    supportLevel: 'community'
+  'plant-doctor': {
+    id: 'plant-doctor',
+    name: 'Plant Doctor',
+    description: 'AI-powered crop disease diagnostics',
+    status: 'beta',
+    category: 'advanced',
+    version: '0.9.0',
+    lastUpdated: '2025-03-01',
+    requirements: ['OpenAI API key', 'Field imagery uploads'],
+    limitations: ['Escalation required for low confidence cases'],
+    supportLevel: 'limited'
+  },
+  'pest-intelligence': {
+    id: 'pest-intelligence',
+    name: 'Pest Intelligence',
+    description: 'Hyperlocal pest forecasting and lifecycle monitoring',
+    status: 'beta',
+    category: 'advanced',
+    version: '0.8.0',
+    lastUpdated: '2025-03-01',
+    requirements: ['OpenWeather API', 'Adham pest model key'],
+    limitations: ['Regional coverage expanding', 'Needs sensor calibration'],
+    supportLevel: 'limited'
   },
   'marketplace': {
     id: 'marketplace',

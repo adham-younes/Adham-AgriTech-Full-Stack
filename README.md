@@ -1,6 +1,6 @@
 # 🌱 Adham AgriTech - Smart Agriculture Platform
 
-> *منصة الزراعة الذكية للمزارعين المصريين باستخدام الذكاء الاصطناعي والأقمار الصناعية والبلوكتشين*
+> *منصة الزراعة الذكية للمزارعين المصريين باستخدام الذكاء الاصطناعي والأقمار الصناعية وإنذارات الآفات المبكرة*
 
 [![Next.js](https://img.shields.io/badge/Next.js-14-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
@@ -23,7 +23,7 @@
 ### 🛰️ التكنولوجيا المتقدمة
 - **الأقمار الصناعية:** صور عالية الدقة من Sentinel-2 وGoogle Earth Engine
 - **مؤشرات النباتات:** NDVI, EVI, NDWI, SAVI
-- **البلوكتشين:** NFTs لملكية الأراضي وسلسلة التوريد
+- **ذكاء الآفات:** إنذارات مبكرة ومراقبة دورة حياة الآفات إقليمياً
 
 ### 📊 التقارير والتحليلات
 - **تقارير شاملة:** تقارير مفصلة عن المزرعة والمحاصيل
@@ -49,8 +49,8 @@
 - **OpenAI** - الذكاء الاصطناعي
 - **Google Earth Engine** - الأقمار الصناعية
 - **Copernicus** - صور الأقمار الصناعية
-- **Infura** - شبكة Ethereum
-- **Etherscan** - مستكشف البلوكشين
+- **Pest Risk Models** - ذكاء الآفات
+- **Agrio Knowledge Base** - مكتبة الأمراض العالمية
 
 ## 🚀 البدء السريع
 
@@ -129,7 +129,7 @@ adham-agritech/
 │   ├── dashboard/         # مكونات لوحة التحكم
 │   └── ui/               # مكونات الواجهة
 ├── lib/                   # مكتبات مساعدة
-│   ├── blockchain/        # خدمات البلوكشين
+│   ├── domain/            # منطق الأعمال (الفوترة، الصلاحيات، الخ)
 │   ├── satellite/         # خدمات الأقمار الصناعية
 │   ├── services/          # خدمات عامة
 │   └── supabase/          # إعدادات Supabase

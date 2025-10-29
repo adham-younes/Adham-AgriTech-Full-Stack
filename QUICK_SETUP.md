@@ -18,15 +18,17 @@
   - URL: `https://xxxxxxxxxxxxxxxx.supabase.co`
   - ANON KEY: `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...`
 
-### ⛓️ **Infura**
-- **الرابط:** https://infura.io/dashboard
-- **الخطوات:** Create New Key → Web3 API → Copy Project ID
-- **المفتاح:** `xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
+### 🛰️ **Google Earth Engine**
+- **الرابط:** https://earthengine.google.com/
+- **الخطوات:** Apply for access → Create service account → Generate JSON key
+- **المتغيرات:**
+  - Service Account: `earth-engine-service-account@project-id.iam.gserviceaccount.com`
+  - Private Key: `-----BEGIN PRIVATE KEY-----...`
 
-### ⛓️ **Etherscan**
-- **الرابط:** https://etherscan.io/apis
-- **الخطوات:** Create Account → API-KEYs → Add → Copy key
-- **المفتاح:** `xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
+### 🐛 **Adham Pest Intelligence API**
+- **التواصل:** راسل فريق الشراكات عبر البريد integrations@adham-agritech.com لطلب الوصول.
+- **الخطوات:** قدم طلب دمج → احصل على موافقة الفريق → أنشئ مفتاح API جديد
+- **المفتاح:** `pest-prod-xxxxxxxxxxxxxxxxxxxxxxxxxxxx`
 
 ### 🚀 **Vercel**
 - **الرابط:** https://vercel.com/dashboard
@@ -53,13 +55,12 @@ NEXT_PUBLIC_SUPABASE_URL=https://xxxxxxxxxxxxxxxx.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 
-# Infura
-INFURA_PROJECT_ID=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-INFURA_ENDPOINT=https://sepolia.infura.io/v3/
+# Remote sensing
+GOOGLE_EARTHENGINE_SERVICE_ACCOUNT=earth-engine-service-account@project-id.iam.gserviceaccount.com
+GOOGLE_EARTHENGINE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nMIIEvAIBADANBgkqh...\n-----END PRIVATE KEY-----\n"
 
-# Etherscan
-ETHERSCAN_API_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-ETHERSCAN_BASE_URL=https://api-sepolia.etherscan.io/api
+# Pest intelligence
+AGRI_PEST_MODEL_API_KEY=pest-prod-xxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 # Vercel
 VERCEL_PROJECT_ID=adham-agritech
@@ -84,8 +85,9 @@ echo "OPENAI_API_KEY=your_key_here" >> .env.local
 echo "NEXT_PUBLIC_SUPABASE_URL=your_url_here" >> .env.local
 echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=your_key_here" >> .env.local
 echo "SUPABASE_SERVICE_ROLE_KEY=your_key_here" >> .env.local
-echo "INFURA_PROJECT_ID=your_key_here" >> .env.local
-echo "ETHERSCAN_API_KEY=your_key_here" >> .env.local
+echo "GOOGLE_EARTHENGINE_SERVICE_ACCOUNT=your_service_account_here" >> .env.local
+echo "GOOGLE_EARTHENGINE_PRIVATE_KEY=\"-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\n\"" >> .env.local
+echo "AGRI_PEST_MODEL_API_KEY=your_pest_api_key_here" >> .env.local
 echo "VERCEL_PROJECT_ID=adham-agritech" >> .env.local
 echo "VERCEL_ORG_ID=your_team_id_here" >> .env.local
 echo "VERCEL_TOKEN=your_token_here" >> .env.local

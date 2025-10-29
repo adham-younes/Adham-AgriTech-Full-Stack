@@ -1,3 +1,5 @@
+import { areRemoteServicesDisabled } from "@/lib/utils"
+
 interface CopernicusToken {
   access_token: string
   expires_in: number
@@ -62,6 +64,10 @@ async function getCopernicusToken(): Promise<string> {
 
 export async function getSatelliteData(latitude: number, longitude: number): Promise<SatelliteData> {
   try {
+    if (areRemoteServicesDisabled()) {
+      return generateMockSatelliteData()
+    }
+
     const token = await getCopernicusToken()
 
     // Query Sentinel-2 data for the location
@@ -112,6 +118,13 @@ function generateMockSatelliteData(): SatelliteData {
 
 export async function testCopernicusConnection(): Promise<{ status: string; message: string }> {
   try {
+    if (areRemoteServicesDisabled()) {
+      return {
+        status: "skipped",
+        message: "Remote services disabled during build",
+      }
+    }
+
     const token = await getCopernicusToken()
     return {
       status: "success",

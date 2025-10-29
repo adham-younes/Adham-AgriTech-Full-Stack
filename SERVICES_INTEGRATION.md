@@ -36,14 +36,21 @@
   - `app/api/ai-assistant/route.ts` - نقطة نهاية المساعد الذكي
   - `app/dashboard/ai-assistant/page.tsx` - صفحة المساعد الذكي
 
-### 5. Ethereum Blockchain (البلوكتشين)
-- **الحالة**: ✅ يعمل على Sepolia Testnet
-- **الاستخدام**: العقود الذكية والـ NFTs
+### 5. Plant Doctor AI (تشخيص الأمراض)
+- **الحالة**: ⚙️ يتطلب مفتاح OpenAI
+- **الاستخدام**: تشخيص أمراض المحاصيل وتوليد التوصيات الثنائية اللغة
 - **الملفات**:
-  - `lib/blockchain/contract.ts` - تفاعل العقود الذكية
-  - `app/dashboard/blockchain/page.tsx` - صفحة البلوكتشين
+  - `lib/services/crop-diagnosis.ts` - فحوصات الاتصال بنموذج التشخيص
+  - `app/dashboard/plant-doctor/page.tsx` - تجربة طبيب المحاصيل
 
-### 6. Stripe (المدفوعات)
+### 6. Pest Intelligence (ذكاء الآفات)
+- **الحالة**: ⚙️ يتطلب مفاتيح OpenWeather وAGRI_PEST_MODEL_API_KEY
+- **الاستخدام**: التنبؤ بدورة حياة الآفات وإطلاق التنبيهات الوقائية
+- **الملفات**:
+  - `lib/services/pest-monitoring.ts` - فحوصات تكامل نماذج الآفات
+  - `app/dashboard/pest-monitoring/page.tsx` - لوحة مراقبة المخاطر
+
+### 7. Stripe (المدفوعات)
 - **الحالة**: ✅ مُكوّن
 - **الاستخدام**: معالجة الدفع والاشتراكات
 - **الملفات**:
@@ -66,13 +73,21 @@ curl http://localhost:3003/api/services/health
       "status": "success",
       "message": "OpenWeather connection successful"
     },
-    "blockchain": {
-      "status": "success",
-      "message": "Blockchain connection successful"
-    },
     "copernicus": {
       "status": "success",
       "message": "Copernicus connection successful"
+    },
+    "remoteSensing": {
+      "status": "success",
+      "message": "Google Earth Engine credentials configured"
+    },
+    "cropDiagnosis": {
+      "status": "success",
+      "message": "Crop diagnosis AI credentials configured"
+    },
+    "pestModels": {
+      "status": "success",
+      "message": "Pest risk modeling credentials configured"
     },
     "supabase": {
       "status": "success",
@@ -94,14 +109,9 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 \`\`\`env
 OPENWEATHER_API_KEY=your-key-here
 OPENAI_API_KEY=your-key-here
-COPERNICUS_CLIENT_ID=your-id-here
-COPERNICUS_CLIENT_SECRET=your-secret-here
-\`\`\`
-
-### مكشوفة (تحتاج تجديد) - Exposed (Need Renewal)
-\`\`\`env
-NEXT_PUBLIC_INFURA_API_KEY=c39b028e09be4c268110c1dcc81b3ebc
-NEXT_PUBLIC_ETHERSCAN_API_KEY=RKVSW4VI28GAW1VNZHQEC538Q1M9P2M49S
+AGRI_PEST_MODEL_API_KEY=your-key-here
+GOOGLE_EARTHENGINE_SERVICE_ACCOUNT=your-service-account
+GOOGLE_EARTHENGINE_PRIVATE_KEY=your-private-key
 \`\`\`
 
 ## الصفحات المتاحة - Available Pages
@@ -112,7 +122,8 @@ NEXT_PUBLIC_ETHERSCAN_API_KEY=RKVSW4VI28GAW1VNZHQEC538Q1M9P2M49S
 | الطقس | `/dashboard/weather` | OpenWeather |
 | المساعد الذكي | `/dashboard/ai-assistant` | Groq |
 | مراقبة المحاصيل | `/dashboard/crop-monitoring` | Copernicus, Supabase |
-| البلوكتشين | `/dashboard/blockchain` | Ethereum, Infura |
+| طبيب المحاصيل | `/dashboard/plant-doctor` | OpenAI |
+| ذكاء الآفات | `/dashboard/pest-monitoring` | OpenWeather, Pest Models |
 | حالة الخدمات | `/dashboard/services` | جميع الخدمات |
 | الشركاء | `/partners` | - |
 
@@ -127,13 +138,14 @@ echo $OPENWEATHER_API_KEY
 curl "https://api.openweathermap.org/data/2.5/weather?q=Cairo,EG&appid=YOUR_KEY&units=metric"
 \`\`\`
 
-### البلوكتشين لا يعمل
+### تنبيهات الآفات لا تصل
 \`\`\`bash
-# تحقق من RPC URL
-curl https://sepolia.infura.io/v3/YOUR_KEY \
-  -X POST \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}'
+# تأكد من توفر المفاتيح
+echo $OPENWEATHER_API_KEY
+echo $AGRI_PEST_MODEL_API_KEY
+
+# اختبر استجابة خدمة الحالة
+curl http://localhost:3003/api/services/health | jq '.services.pestModels'
 \`\`\`
 
 ### الأقمار الصناعية لا تعمل
@@ -164,4 +176,4 @@ curl https://sepolia.infura.io/v3/YOUR_KEY \
 - [OpenWeather API](https://openweathermap.org/api)
 - [Copernicus Dataspace](https://dataspace.copernicus.eu)
 - [Groq API](https://console.groq.com)
-- [Ethereum Docs](https://ethereum.org/developers)
+- [FAO Plant Health](https://www.fao.org/plant-health)

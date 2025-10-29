@@ -35,6 +35,22 @@ print_status() {
     echo -e "${2}${1}${NC}"
 }
 
+# دالة تتحقق من تهيئة المتغير (ليست قيمة افتراضية)
+is_configured() {
+    local value="$1"
+    shift
+    if [ -z "$value" ]; then
+        return 1
+    fi
+    local lowered=$(echo "$value" | tr '[:upper:]' '[:lower:]')
+    for token in "$@"; do
+        if [[ "$lowered" == *"$token"* ]]; then
+            return 1
+        fi
+    done
+    return 0
+}
+
 # دالة التحقق من وجود ملف
 check_file() {
     if [ -f "$1" ]; then
@@ -130,40 +146,28 @@ create_env_if_not_exists() {
 # Adham AgriTech - Environment Variables
 # ===========================================
 
-# ✅ Supabase (يعمل)
-NEXT_PUBLIC_SUPABASE_URL=https://mxnkwudqxtgduhenrgvm.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14bmt3dWRxeHRnZHVoZW5yZ3ZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMzODkwMDUsImV4cCI6MjA2ODk2NTAwNX0.yVugFF3oc0aRry4UddG8pGdarX0iNUq6g_ZrZJdz3gc
+# 🌐 Supabase
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_url_here
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key_here
+SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key_here
 
-# ❌ OpenWeather (مطلوب!)
-OPENWEATHER_API_KEY=your-openweather-api-key-here
+# 🤖 OpenAI
+OPENAI_API_KEY=your_openai_api_key_here
 
-# ❌ OpenAI (مطلوب!)
-OPENAI_API_KEY=your-openai-api-key-here
+# 🌤️ OpenWeather
+OPENWEATHER_API_KEY=your_openweather_api_key_here
 
-# ❌ Google Earth Engine (مطلوب!)
-GOOGLE_EARTH_ENGINE_API_KEY=your-google-earth-engine-api-key-here
+# 🛰️ Google Earth Engine
+GOOGLE_EARTHENGINE_SERVICE_ACCOUNT=your_google_earth_engine_service_account_here
+GOOGLE_EARTHENGINE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
 
-# ✅ Copernicus (مُكوّن)
-COPERNICUS_CLIENT_ID=74fafc7f-e08c-4683-8497-1e4ae9ed03e5
-COPERNICUS_CLIENT_SECRET=dcf68544-20e4-453f-ash-79597e4c-b1bf-467b-98d6-0ccab5a6ac54
-COPERNICUS_USERNAME=adhamlouxor@gmail.com
+# 🐛 Adham Pest Intelligence
+AGRI_PEST_MODEL_API_KEY=your_pest_intelligence_api_key_here
 
-# ⚠ Infura (يعمل لكن مكشوف)
-NEXT_PUBLIC_INFURA_API_KEY=c39b028e09be4c268110c1dcc81b3ebc
-NEXT_PUBLIC_SEPOLIA_RPC_URL=https://sepolia.infura.io/v3/c39b028e09be4c268110c1dcc81b3ebc
-NEXT_PUBLIC_MAINNET_RPC_URL=https://mainnet.infura.io/v3/c39b028e09be4c268110c1dcc81b3ebc
-
-# ⚠ Etherscan (يعمل لكن مكشوف)
-NEXT_PUBLIC_ETHERSCAN_API_KEY=RKVSW4VI28GAW1VNZHQEC538Q1M9P2M49S
-
-# ✅ Blockchain (مُكوّن)
-NEXT_PUBLIC_CONTRACT_ADDRESS=0xda22c4a3691D42A8989822BC49Ec36CE3D577DfA
-NEXT_PUBLIC_WALLET_ADDRESS=0xAff150d1F86D37c13b6b764f3F62569f4fE27c89
-NEXT_PUBLIC_NETWORK=sepolia
-NEXT_PUBLIC_CHAIN_ID=11155111
+# 🗺️ Mapbox
+NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=your_mapbox_token_here
 
 # General
-EMAIL=adhamlouxor@gmail.com
 NODE_ENV=development
 NEXT_PUBLIC_APP_URL=http://localhost:3003
 EOF
@@ -222,53 +226,66 @@ install_dependencies() {
 # دالة اختبار جميع APIs
 test_all_apis() {
     print_status "${INFO} اختبار جميع APIs..." "$BLUE"
-    
+
     local results=()
-    
-    # اختبار Supabase
-    if test_api_with_headers "Supabase" "https://mxnkwudqxtgduhenrgvm.supabase.co/rest/v1/" "apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14bmt3dWRxeHRnZHVoZW5yZ3ZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMzODkwMDUsImV4cCI6MjA2ODk2NTAwNX0.yVugFF3oc0aRry4UddG8pGdarX0iNUq6g_ZrZJdz3gc"; then
-        results+=("Supabase: ✅")
+
+    if is_configured "$NEXT_PUBLIC_SUPABASE_URL" "your_supabase_url"; then
+        results+=("Supabase URL: ✅ مهيأ")
     else
-        results+=("Supabase: ❌")
+        results+=("Supabase URL: ⚠️ أضف NEXT_PUBLIC_SUPABASE_URL")
     fi
-    
-    # اختبار Infura
-    if test_api_with_body "Infura" "https://sepolia.infura.io/v3/c39b028e09be4c268110c1dcc81b3ebc" '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' "Content-Type: application/json"; then
-        results+=("Infura: ✅")
+
+    if is_configured "$NEXT_PUBLIC_SUPABASE_ANON_KEY" "your_supabase_anon_key"; then
+        results+=("Supabase Anon Key: ✅")
     else
-        results+=("Infura: ❌")
+        results+=("Supabase Anon Key: ⚠️ أضف NEXT_PUBLIC_SUPABASE_ANON_KEY")
     fi
-    
-    # اختبار Etherscan
-    if test_api "Etherscan" "https://api-sepolia.etherscan.io/api?module=account&action=balance&address=0xAff150d1F86D37c13b6b764f3F62569f4fE27c89&apikey=RKVSW4VI28GAW1VNZHQEC538Q1M9P2M49S"; then
-        results+=("Etherscan: ✅")
+
+    if is_configured "$SUPABASE_SERVICE_ROLE_KEY" "your_supabase_service_role_key"; then
+        results+=("Supabase Service Role: ✅")
     else
-        results+=("Etherscan: ❌")
+        results+=("Supabase Service Role: ⚠️ أضف SUPABASE_SERVICE_ROLE_KEY")
     fi
-    
-    # اختبار OpenWeather (إذا كان موجوداً)
-    if [ -n "$OPENWEATHER_API_KEY" ] && [ "$OPENWEATHER_API_KEY" != "your-openweather-api-key-here" ]; then
+
+    if is_configured "$OPENAI_API_KEY" "your_openai_api_key"; then
+        if test_api_with_body "OpenAI" "https://api.openai.com/v1/chat/completions" '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"Hello from Adham AgriTech"}],"max_tokens":10}' "Content-Type: application/json" "Authorization: Bearer $OPENAI_API_KEY"; then
+            results+=("OpenAI: ✅ اتصال ناجح")
+        else
+            results+=("OpenAI: ❌ تحقق من الصلاحيات")
+        fi
+    else
+        results+=("OpenAI: ⚠️ أضف OPENAI_API_KEY")
+    fi
+
+    if is_configured "$OPENWEATHER_API_KEY" "your_openweather_api_key"; then
         if test_api "OpenWeather" "https://api.openweathermap.org/data/2.5/weather?q=Luxor,EG&appid=$OPENWEATHER_API_KEY&units=metric&lang=ar"; then
-            results+=("OpenWeather: ✅")
+            results+=("OpenWeather: ✅ اتصال ناجح")
         else
-            results+=("OpenWeather: ❌")
+            results+=("OpenWeather: ❌ تحقق من المفتاح أو الحصة")
         fi
     else
-        results+=("OpenWeather: ⚠️ (غير مُعرّف)")
+        results+=("OpenWeather: ⚠️ أضف OPENWEATHER_API_KEY")
     fi
-    
-    # اختبار OpenAI (إذا كان موجوداً)
-    if [ -n "$OPENAI_API_KEY" ] && [ "$OPENAI_API_KEY" != "your-openai-api-key-here" ]; then
-        if test_api_with_body "OpenAI" "https://api.openai.com/v1/chat/completions" '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"مرحباً"}],"max_tokens":10}' "Content-Type: application/json" "Authorization: Bearer $OPENAI_API_KEY"; then
-            results+=("OpenAI: ✅")
-        else
-            results+=("OpenAI: ❌")
-        fi
+
+    if is_configured "$GOOGLE_EARTHENGINE_SERVICE_ACCOUNT" "your_google_earth_engine_service_account" && \
+       is_configured "$GOOGLE_EARTHENGINE_PRIVATE_KEY" "-----begin private key-----"; then
+        results+=("Google Earth Engine: ✅ بيانات الخدمة متوفرة")
     else
-        results+=("OpenAI: ⚠️ (غير مُعرّف)")
+        results+=("Google Earth Engine: ⚠️ أضف حساب الخدمة + المفتاح")
     fi
-    
-    # عرض النتائج
+
+    if is_configured "$AGRI_PEST_MODEL_API_KEY" "your_pest_intelligence_api_key"; then
+        results+=("Pest Intelligence: ✅ مفتاح مهيأ")
+    else
+        results+=("Pest Intelligence: ⚠️ أضف AGRI_PEST_MODEL_API_KEY")
+    fi
+
+    if is_configured "$NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN" "your_mapbox_token"; then
+        results+=("Mapbox: ✅ مفتاح مهيأ")
+    else
+        results+=("Mapbox: ⚠️ أضف NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN")
+    fi
+
     print_status "${INFO} نتائج اختبار APIs:" "$BLUE"
     for result in "${results[@]}"; do
         echo "  $result"
@@ -316,7 +333,7 @@ main() {
     print_status "${INFO} تعليمات إضافية:" "$BLUE"
     print_color "1. احصل على OpenWeather API Key من: https://openweathermap.org/api" "$YELLOW"
     print_color "2. احصل على OpenAI API Key من: https://platform.openai.com/api-keys" "$YELLOW"
-    print_color "3. احصل على Google Earth Engine API Key من: https://earthengine.google.com" "$YELLOW"
+    print_color "3. احصل على Google Earth Engine Service Account من: https://earthengine.google.com" "$YELLOW"
     print_color "4. أضف المفاتيح إلى .env.local" "$YELLOW"
     print_color "5. شغّل: ./scripts/activate-services.sh start" "$YELLOW"
     

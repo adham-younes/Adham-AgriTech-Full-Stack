@@ -16,11 +16,12 @@ import {
   ShoppingCart,
   Users,
   Settings,
-  Wallet,
   Handshake,
   Activity,
   Menu,
   X,
+  Stethoscope,
+  Bug,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
@@ -38,7 +39,8 @@ const navigation = [
   { name: "الطقس", nameEn: "Weather", href: "/dashboard/weather", icon: Cloud },
   { name: "الري", nameEn: "Irrigation", href: "/dashboard/irrigation", icon: Droplets },
   { name: "المساعد الذكي", nameEn: "AI Assistant", href: "/dashboard/ai-assistant", icon: MessageSquare },
-  { name: "البلوكتشين", nameEn: "Blockchain", href: "/dashboard/blockchain", icon: Wallet },
+  { name: "طبيب المحاصيل", nameEn: "Plant Doctor", href: "/dashboard/plant-doctor", icon: Stethoscope },
+  { name: "ذكاء الآفات", nameEn: "Pest Intelligence", href: "/dashboard/pest-monitoring", icon: Bug },
   { name: "التقارير", nameEn: "Reports", href: "/dashboard/reports", icon: FileText },
   { name: "الإشعارات", nameEn: "Notifications", href: "/dashboard/notifications", icon: Bell },
   { name: "السوق", nameEn: "Marketplace", href: "/dashboard/marketplace", icon: ShoppingCart },

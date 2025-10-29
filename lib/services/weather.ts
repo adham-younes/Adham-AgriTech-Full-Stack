@@ -1,5 +1,14 @@
+import { areRemoteServicesDisabled } from "@/lib/utils"
+
 export async function testWeatherConnection(): Promise<{ status: string; message: string }> {
   try {
+    if (areRemoteServicesDisabled()) {
+      return {
+        status: "skipped",
+        message: "Remote services disabled during build",
+      }
+    }
+
     const apiKey = process.env.OPENWEATHER_API_KEY
 
     if (!apiKey) {

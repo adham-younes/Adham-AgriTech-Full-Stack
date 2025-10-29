@@ -15,12 +15,13 @@ import {
   ShoppingCart,
   Users,
   Settings,
-  Wallet,
   Handshake,
   Activity,
   Satellite,
   Code,
   Lock,
+  Stethoscope,
+  Bug,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { ROUTE_FEATURE_MAP } from "@/lib/domain/types/billing"
@@ -40,7 +41,8 @@ const navigation = [
   { name: "Weather", href: "/dashboard/weather", icon: Cloud },
   { name: "Irrigation", href: "/dashboard/irrigation", icon: Droplets },
   { name: "AI Assistant", href: "/dashboard/ai-assistant", icon: MessageSquare },
-  { name: "Blockchain", href: "/dashboard/blockchain", icon: Wallet },
+  { name: "Plant Doctor", href: "/dashboard/plant-doctor", icon: Stethoscope },
+  { name: "Pest Intelligence", href: "/dashboard/pest-monitoring", icon: Bug },
   { name: "Reports", href: "/dashboard/reports", icon: FileText },
   { name: "Notifications", href: "/dashboard/notifications", icon: Bell },
   { name: "Marketplace", href: "/dashboard/marketplace", icon: ShoppingCart },

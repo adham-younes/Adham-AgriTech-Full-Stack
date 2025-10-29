@@ -8,7 +8,7 @@ This guide outlines the commercial plans, add-on services, and billing automatio
 | --- | --- | --- | --- | --- |
 | **Freemium** | $0 | $0 | Smallholder farmers exploring digital tools | Farm & field management basics, 3 active fields, core weather dashboard, community forum access, limited AI assistant prompts, standard email support |
 | **Pro** | $79 | $790 (17% savings) | Commercial farms that need automation & collaboration | All Freemium features, unlimited fields, irrigation optimization, AI assistant (advanced models), crop & soil analytics, satellite snapshots (4/mo), priority chat support |
-| **Enterprise** | Custom (starting at $499) | Custom | Cooperatives & agribusinesses with compliance needs | All Pro features, real-time satellite feeds, multi-farm governance, blockchain traceability, advanced analytics exports, dedicated success manager, 99.9% uptime SLA |
+| **Enterprise** | Custom (starting at $499) | Custom | Cooperatives & agribusinesses with compliance needs | All Pro features, real-time satellite feeds, multi-farm governance, AI plant doctor escalations, pest intelligence automation, advanced analytics exports, dedicated success manager, 99.9% uptime SLA |
 
 ### Feature Entitlements by Tier
 
@@ -18,7 +18,8 @@ This guide outlines the commercial plans, add-on services, and billing automatio
 | AI Assistant daily prompts | 5 | 100 | Unlimited |
 | Satellite imagery refresh | Snapshot archive | 4 per month | Hourly NDVI refresh |
 | Irrigation automation recipes | Limited templates | Full library | Custom ML models |
-| Blockchain supply chain logs | — | Read-only | Full write/read + audits |
+| Plant Doctor AI | Insights only | Full diagnostics | Diagnostics + agronomist escalation |
+| Pest intelligence network | — | Regional alerts | Global lifecycle automation |
 | Team seats | 1 | 10 | Unlimited |
 | API access | — | Standard | Enterprise SLA + regional shards |
 
@@ -29,7 +30,8 @@ This guide outlines the commercial plans, add-on services, and billing automatio
 | **AI Insight Packs** | Pro (20/mo) · Enterprise (Unlimited) | 20 insights | $2 per extra insight | Packs deliver seasonal recommendations & economic forecasting |
 | **Satellite Tasking** | Enterprise | 50 ha per task | $12 per additional 10 ha | Includes orthomosaic export & vegetation indices |
 | **Irrigation Controller Integration** | Pro/Enterprise | 5 controllers | $15 per controller | Hardware activation + remote diagnostics |
-| **Blockchain Traceability Certificates** | Enterprise | 200 certificates | $0.30 per certificate | Digitally signed & stored on the consortium ledger |
+| **Plant Doctor Expert Reviews** | Pro/Enterprise | 10 cases | $15 per additional case | Agronomist validation with bilingual management actions |
+| **Pest Risk Intelligence** | Enterprise | 100 monitored zones | $8 per additional zone | Lifecycle modeling, hotspot detection, and compliance-ready reports |
 | **SMS Alerts Bundle** | Any plan | 250 SMS | $0.05 per SMS | Multilingual notifications routed through local carriers |
 
 ## Billing & Payment Rails

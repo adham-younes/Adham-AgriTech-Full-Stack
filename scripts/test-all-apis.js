@@ -66,8 +66,14 @@ function makeRequest(url, options = {}) {
 async function testExternalAPIs() {
   log('\n🌐 Testing External APIs...', 'cyan');
   log('============================', 'cyan');
-  
+
   const results = {};
+
+  const isUnset = (value, tokens = []) => {
+    if (!value || !value.trim()) return true;
+    const normalized = value.trim().toLowerCase();
+    return tokens.some(token => normalized.includes(token));
+  };
   
   // Test Supabase
   try {
@@ -120,56 +126,33 @@ async function testExternalAPIs() {
     results.openai = false;
   }
 
-  // Test Infura
-  try {
-    log('\n⛓️  Testing Infura...', 'blue');
-    const response = await makeRequest('https://sepolia.infura.io/v3/c39b028e09be4c268110c1dcc81b3ebc', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        method: 'eth_blockNumber',
-        params: [],
-        id: 1
-      })
-    });
-    
-    if (response.status === 200 && response.data.result) {
-      log('✅ Infura: Working perfectly!', 'green');
-      log(`   Latest block: ${parseInt(response.data.result, 16)}`, 'green');
-      results.infura = true;
-    } else {
-      log(`❌ Infura: Error ${response.status}`, 'red');
-      results.infura = false;
-    }
-  } catch (error) {
-    log(`❌ Infura: ${error.message}`, 'red');
-    results.infura = false;
+  // Test Google Earth Engine configuration
+  log('\n🛰️  Checking Google Earth Engine credentials...', 'blue');
+  const geeAccount = process.env.GOOGLE_EARTHENGINE_SERVICE_ACCOUNT;
+  const geeKey = process.env.GOOGLE_EARTHENGINE_PRIVATE_KEY;
+  const geeMissing = [];
+  if (isUnset(geeAccount, ['your_google_earth_engine_service_account'])) {
+    geeMissing.push('service account email');
+  }
+  if (isUnset(geeKey, ['your_google_earth_engine_private_key'])) {
+    geeMissing.push('private key');
+  }
+  if (geeMissing.length === 0) {
+    log('✅ Google Earth Engine: credentials detected (skipped live call).', 'green');
+    results.googleEarthEngine = true;
+  } else {
+    log(`⚠️  Google Earth Engine: missing ${geeMissing.join(' & ')}`, 'yellow');
+    results.googleEarthEngine = false;
   }
 
-  // Test Etherscan
-  try {
-    log('\n🔍 Testing Etherscan...', 'blue');
-    const response = await makeRequest(`https://api-sepolia.etherscan.io/api?module=account&action=balance&address=0xAff150d1F86D37c13b6b764f3F62569f4fE27c89&apikey=${process.env.NEXT_PUBLIC_ETHERSCAN_API_KEY}`);
-    
-    if (response.status === 200) {
-      if (response.data.status === '1') {
-        log('✅ Etherscan: Working perfectly!', 'green');
-        log(`   Balance: ${response.data.result} wei`, 'green');
-        results.etherscan = true;
-      } else {
-        log(`⚠️  Etherscan: ${response.data.message}`, 'yellow');
-        results.etherscan = false;
-      }
-    } else {
-      log(`❌ Etherscan: Error ${response.status}`, 'red');
-      results.etherscan = false;
-    }
-  } catch (error) {
-    log(`❌ Etherscan: ${error.message}`, 'red');
-    results.etherscan = false;
+  // Test Adham Pest Intelligence configuration
+  log('\n🐛 Checking Adham Pest Intelligence key...', 'blue');
+  if (!isUnset(process.env.AGRI_PEST_MODEL_API_KEY, ['your_pest_intelligence_api_key', 'pest-test-'])) {
+    log('✅ Adham Pest Intelligence: API key detected.', 'green');
+    results.pestIntelligence = true;
+  } else {
+    log('⚠️  Adham Pest Intelligence: API key missing.', 'yellow');
+    results.pestIntelligence = false;
   }
 
   // Test OpenWeather
@@ -384,11 +367,14 @@ async function main() {
     if (!externalResults.openweather) {
       log('1. Get OpenWeather API key: https://openweathermap.org/api', 'yellow');
     }
-    if (!externalResults.etherscan) {
-      log('2. Update Etherscan to V2 API', 'yellow');
+    if (!externalResults.googleEarthEngine) {
+      log('2. Configure Google Earth Engine service account JSON', 'yellow');
+    }
+    if (!externalResults.pestIntelligence) {
+      log('3. Provision Adham Pest Intelligence production API key', 'yellow');
     }
     if (!localResults.health) {
-      log('3. Check if local server is running: pnpm run dev', 'yellow');
+      log('4. Check if local server is running: pnpm run dev', 'yellow');
     }
   }
   

@@ -148,9 +148,9 @@ const techPartners = [
     description: "الحوسبة السحابية والبنية التحتية",
   },
   {
-    name: "Ethereum",
-    logo: "https://ethereum.org/favicon.ico",
-    description: "تقنية البلوكتشين والعقود الذكية",
+    name: "Agrio",
+    logo: "https://agrio.app/favicon.ico",
+    description: "ذكاء الآفات والتشخيص الزراعي",
   },
 ]
 

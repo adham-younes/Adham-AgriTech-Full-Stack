@@ -136,8 +136,11 @@ pnpm run dev
 # Test Satellite Imagery
 # Visit: http://localhost:3003/dashboard/crop-monitoring
 
-# Test Blockchain
-# Visit: http://localhost:3003/dashboard/blockchain
+# Test Plant Doctor
+# Visit: http://localhost:3003/dashboard/plant-doctor
+
+# Test Pest Intelligence
+# Visit: http://localhost:3003/dashboard/pest-monitoring
 \`\`\`
 
 ---

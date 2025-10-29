@@ -52,49 +52,43 @@ SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 
 ---
 
-## ⛓️ **3. Infura (Blockchain)**
+## 🛰️ **3. Google Earth Engine (Remote Sensing)**
 
 ### 📝 **الخطوات:**
-1. اذهب إلى: https://infura.io/dashboard
-2. اضغط على "Create New Key"
-3. اختر "Web3 API"
-4. أدخل اسم المشروع: "Adham AgriTech"
-5. اختر الشبكة: "Ethereum"
-6. اضغط على "Create"
-7. انسخ Project ID
+1. أنشئ حساب خدمة Google Cloud مرتبطًا بـ Earth Engine
+2. فعّل Earth Engine API من Google Cloud Console
+3. نزّل ملف JSON لمفتاح حساب الخدمة
+4. استخرج البريد الإلكتروني للحساب والقيمة المشفرة للمفتاح الخاص
+5. أضف القيم إلى `.env.local` وVercel Secrets
 
-### 🔑 **المفتاح:**
+### 🔑 **المفاتيح:**
 ```bash
-INFURA_PROJECT_ID=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-INFURA_ENDPOINT=https://sepolia.infura.io/v3/
+GOOGLE_EARTHENGINE_SERVICE_ACCOUNT=service-account@project.iam.gserviceaccount.com
+GOOGLE_EARTHENGINE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
 ```
 
 ### 💰 **التسعير:**
-- **الخطة المجانية:** 100K requests/يوم
-- **Growth:** $50/شهر
+- **مجاني للأبحاث والاستخدام غير التجاري** (مع حدود يومية)
+- للاستخدام التجاري يلزم التواصل مع Google Earth Engine Enterprise
 
 ---
 
-## ⛓️ **4. Etherscan (Blockchain)**
+## 🐛 **4. Pest Intelligence API**
 
 ### 📝 **الخطوات:**
-1. اذهب إلى: https://etherscan.io/apis
-2. اضغط على "Create Account"
-3. سجل دخول أو أنشئ حساب
-4. اذهب إلى "API-KEYs"
-5. اضغط على "Add"
-6. أدخل اسم المفتاح: "Adham AgriTech"
-7. انسخ API Key
+1. تواصل مع مزود نماذج الآفات (Agrio أو مزود محلي)
+2. اطلب مفتاح API مخصص لمنصة Adham AgriTech
+3. حدّث ملف `.env.local` بالقيمة الجديدة
+4. أضف نفس المفتاح في إعدادات Vercel > Environment Variables
 
 ### 🔑 **المفتاح:**
 ```bash
-ETHERSCAN_API_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-ETHERSCAN_BASE_URL=https://api-sepolia.etherscan.io/api
+AGRI_PEST_MODEL_API_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ```
 
 ### 💰 **التسعير:**
-- **الخطة المجانية:** 5 calls/second
-- **Standard:** $9/شهر
+- **الخطة التجريبية:** تنبيهات محدودة مجانًا
+- **Enterprise:** تسعير مخصص حسب عدد الحقول والمناطق
 
 ---
 
@@ -166,13 +160,12 @@ NEXT_PUBLIC_SUPABASE_URL=https://xxxxxxxxxxxxxxxx.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 
-# Infura
-INFURA_PROJECT_ID=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-INFURA_ENDPOINT=https://sepolia.infura.io/v3/
+# Remote sensing
+GOOGLE_EARTHENGINE_SERVICE_ACCOUNT=service-account@project.iam.gserviceaccount.com
+GOOGLE_EARTHENGINE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
 
-# Etherscan
-ETHERSCAN_API_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-ETHERSCAN_BASE_URL=https://api-sepolia.etherscan.io/api
+# Pest intelligence
+AGRI_PEST_MODEL_API_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 # Vercel
 VERCEL_PROJECT_ID=adham-agritech
@@ -236,8 +229,8 @@ cd /workspace && npx vercel --prod
 |--------|----------------|-----------------|
 | **OpenAI** | $5/شهر | $20+/شهر |
 | **Supabase** | مجاني | $25/شهر |
-| **Infura** | مجاني | $50/شهر |
-| **Etherscan** | مجاني | $9/شهر |
+| **Google Earth Engine** | مجاني | خطة Enterprise |
+| **Pest Intelligence** | تجريبي محدود | تسعير مخصص |
 | **Vercel** | مجاني | $20/شهر |
 | **GitHub** | مجاني | $4/شهر/مستخدم |
 

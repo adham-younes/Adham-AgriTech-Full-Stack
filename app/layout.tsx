@@ -8,7 +8,8 @@ import "./globals.css"
 
 export const metadata: Metadata = {
   title: "Adham AgriTech - Smart Agriculture Platform",
-  description: "Smart Agriculture Platform for Farmers - Comprehensive farm management using AI, satellite technology, and blockchain",
+  description:
+    "Smart Agriculture Platform for Farmers - Comprehensive farm management using AI, satellite technology, and pest intelligence",
   generator: "v0.app",
 }
 

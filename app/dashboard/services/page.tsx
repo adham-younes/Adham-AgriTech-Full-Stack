@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { CheckCircle2, AlertCircle, Loader2, RefreshCw } from "lucide-react"
 
 interface ServiceStatus {
-  status: "success" | "error"
+  status: "success" | "error" | "skipped"
   message: string
 }
 
@@ -16,8 +16,10 @@ interface HealthResponse {
   timestamp: string
   services: {
     weather: ServiceStatus
-    blockchain: ServiceStatus
     copernicus: ServiceStatus
+    remoteSensing: ServiceStatus
+    cropDiagnosis: ServiceStatus
+    pestModels: ServiceStatus
     supabase: ServiceStatus
   }
 }
@@ -55,8 +57,10 @@ export default function ServicesPage() {
       degraded: "متدهورة",
       error: "خطأ",
       weather: "خدمة الطقس",
-      blockchain: "خدمة البلوكتشين",
       copernicus: "خدمة الأقمار الصناعية",
+      remoteSensing: "الاستشعار عن بعد",
+      cropDiagnosis: "تشخيص المحاصيل",
+      pestModels: "نماذج الآفات",
       supabase: "قاعدة البيانات",
       lastUpdate: "آخر تحديث",
     },
@@ -70,8 +74,10 @@ export default function ServicesPage() {
       degraded: "Limited",
       error: "Offline",
       weather: "Weather Service",
-      blockchain: "Blockchain Service",
       copernicus: "Satellite Service",
+      remoteSensing: "Remote Sensing",
+      cropDiagnosis: "Plant Doctor",
+      pestModels: "Pest Intelligence",
       supabase: "Database",
       lastUpdate: "Last Update",
     },
@@ -83,6 +89,8 @@ export default function ServicesPage() {
         return "bg-green-500/20 border-green-500/50 text-green-400"
       case "error":
         return "bg-red-500/20 border-red-500/50 text-red-400"
+      case "skipped":
+        return "bg-slate-500/20 border-slate-500/50 text-slate-200"
       default:
         return "bg-yellow-500/20 border-yellow-500/50 text-yellow-400"
     }
@@ -91,6 +99,9 @@ export default function ServicesPage() {
   const getStatusIcon = (status: string) => {
     if (status === "success") {
       return <CheckCircle2 className="h-5 w-5 text-green-400" />
+    }
+    if (status === "skipped") {
+      return <RefreshCw className="h-5 w-5 text-slate-300" />
     }
     return <AlertCircle className="h-5 w-5 text-red-400" />
   }

@@ -111,58 +111,49 @@ async function testOpenAI() {
   }
 }
 
-async function testInfura() {
-  try {
-    log('\n⛓️  Testing Infura...', 'blue');
-    const response = await makeRequest('https://sepolia.infura.io/v3/c39b028e09be4c268110c1dcc81b3ebc', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        method: 'eth_blockNumber',
-        params: [],
-        id: 1
-      })
-    });
-    
-    if (response.status === 200 && response.data.result) {
-      log('✅ Infura: Working perfectly!', 'green');
-      log(`   Latest block: ${parseInt(response.data.result, 16)}`, 'green');
-      return true;
-    } else {
-      log(`❌ Infura: Error ${response.status}`, 'red');
-      return false;
-    }
-  } catch (error) {
-    log(`❌ Infura: ${error.message}`, 'red');
-    return false;
+function isUnset(value, tokens = []) {
+  if (!value || !value.trim()) {
+    return true;
   }
+  const normalized = value.trim().toLowerCase();
+  return tokens.some(token => normalized.includes(token));
 }
 
-async function testEtherscan() {
-  try {
-    log('\n🔍 Testing Etherscan...', 'blue');
-    const response = await makeRequest(`https://api-sepolia.etherscan.io/api?module=account&action=balance&address=0xAff150d1F86D37c13b6b764f3F62569f4fE27c89&apikey=${process.env.NEXT_PUBLIC_ETHERSCAN_API_KEY}`);
-    
-    if (response.status === 200) {
-      if (response.data.status === '1') {
-        log('✅ Etherscan: Working perfectly!', 'green');
-        log(`   Balance: ${response.data.result} wei`, 'green');
-        return true;
-      } else {
-        log(`⚠️  Etherscan: ${response.data.message}`, 'yellow');
-        return false;
-      }
-    } else {
-      log(`❌ Etherscan: Error ${response.status}`, 'red');
-      return false;
-    }
-  } catch (error) {
-    log(`❌ Etherscan: ${error.message}`, 'red');
-    return false;
+async function testGoogleEarthEngine() {
+  log('\n🛰️  Testing Google Earth Engine config...', 'blue');
+  const serviceAccount = process.env.GOOGLE_EARTHENGINE_SERVICE_ACCOUNT;
+  const privateKey = process.env.GOOGLE_EARTHENGINE_PRIVATE_KEY;
+
+  const missing = [];
+  if (isUnset(serviceAccount, ['your_google_earth_engine_service_account'])) {
+    missing.push('service account email');
   }
+  if (isUnset(privateKey, ['your_google_earth_engine_private_key'])) {
+    missing.push('private key');
+  }
+
+  if (missing.length === 0) {
+    log('✅ Google Earth Engine: credentials detected (skipping live API call).', 'green');
+    return true;
+  }
+
+  log(`⚠️  Google Earth Engine: missing ${missing.join(' & ')}`, 'yellow');
+  log('   Add the JSON key from Google Cloud → Service Accounts.', 'yellow');
+  return false;
+}
+
+async function testPestIntelligence() {
+  log('\n🐛 Testing Adham Pest Intelligence config...', 'blue');
+  const apiKey = process.env.AGRI_PEST_MODEL_API_KEY;
+
+  if (!isUnset(apiKey, ['your_pest_intelligence_api_key', 'pest-test-'])) {
+    log('✅ Adham Pest Intelligence: API key detected.', 'green');
+    return true;
+  }
+
+  log('⚠️  Adham Pest Intelligence: API key missing.', 'yellow');
+  log('   Request a production key from the Adham partner portal.', 'yellow');
+  return false;
 }
 
 async function testOpenWeather() {
@@ -197,9 +188,9 @@ async function main() {
   const results = {
     supabase: await testSupabase(),
     openai: await testOpenAI(),
-    infura: await testInfura(),
-    etherscan: await testEtherscan(),
-    openweather: await testOpenWeather()
+    openweather: await testOpenWeather(),
+    googleEarthEngine: await testGoogleEarthEngine(),
+    pestIntelligence: await testPestIntelligence()
   };
   
   const working = Object.values(results).filter(Boolean).length;
@@ -214,8 +205,11 @@ async function main() {
     if (!results.openweather) {
       log('1. Get OpenWeather API key: https://openweathermap.org/api', 'yellow');
     }
-    if (!results.etherscan) {
-      log('2. Update Etherscan to V2 API', 'yellow');
+    if (!results.googleEarthEngine) {
+      log('2. Configure Google Earth Engine service account JSON', 'yellow');
+    }
+    if (!results.pestIntelligence) {
+      log('3. Provision Adham Pest Intelligence production API key', 'yellow');
     }
   }
   

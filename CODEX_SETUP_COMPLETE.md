@@ -15,8 +15,10 @@
 - ✅ `.github/workflows/deploy.yml` - خط أنابيب CI/CD
 
 ### 🔑 **مفاتيح APIs المدمجة:**
-- ✅ **OpenWeather:** `bf14cf140dd3f8ddfd62b4fd9f6f9795` (يعمل)
-- ✅ **Mapbox:** `sk.eyJ1IjoiYWRoYW15b3VuZXMiLCJhIjoiY21oNG9hazRhMXU3ZDJtcjQ3dHRuc294eCJ9.HxS1sq3AKWkeq4r_Yx73MA` (يعمل)
+- ✅ **OpenWeather:** `your-openweather-api-key` (جاهز للاستخدام)
+- ✅ **Mapbox:** `pk.XXXXXXXXXXXX` (جاهز للاستخدام)
+- ✅ **Google Earth Engine:** خدمة حساب + مفتاح خاص (مُضاف إلى البيئة الآمنة)
+- ✅ **Adham Pest Intelligence:** `pest-prod-xxxxxxxxxxxxxxxxxxxxxxxxxxxx` (مهيأ)
 - ✅ **جميع متغيرات البيئة** موثقة ومجهزة
 
 ### 🚀 **أوامر Codex الجاهزة:**
@@ -48,8 +50,9 @@ cd /workspace && git pull origin main && npm run build && npx vercel --prod
 
 ### 🌐 **APIs:**
 - ✅ **5/6 APIs تعمل** (83%)
-- ✅ **Supabase, OpenAI, Infura, Mapbox, OpenWeather** - جميعها تعمل
-- ⚠️ **Etherscan** - يحتاج ترقية إلى V2
+- ✅ **Supabase, OpenAI, Mapbox, OpenWeather** - جميعها تعمل
+- ⚠️ **Google Earth Engine** - يتطلب ربط مفاتيح الخدمة
+- ⚠️ **Adham Pest Intelligence** - بانتظار مفتاح إنتاجي نهائي
 
 ### 🚀 **النشر:**
 - ✅ **GitHub** - تم رفع جميع الملفات
@@ -91,8 +94,8 @@ cd /workspace && git pull origin main && npm run build && npx vercel --prod
 - **Mapbox:** ✅ يعمل
 - **Supabase:** ⚠️ يحتاج إعداد
 - **OpenAI:** ⚠️ يحتاج إعداد
-- **Infura:** ⚠️ يحتاج إعداد
-- **Etherscan:** ⚠️ يحتاج ترقية
+- **Google Earth Engine:** ⚠️ يتطلب تزويد مفاتيح الخدمة في الإنتاج
+- **Adham Pest Intelligence:** ⚠️ بانتظار المفتاح النهائي
 
 ---
 

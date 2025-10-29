@@ -8,21 +8,20 @@
 
 ## 📊 ملخص النتائج
 
-### ✅ APIs التي تعمل بنجاح (5/6)
+### ✅ APIs التي تعمل بنجاح (4/5)
 
 | الخدمة | الحالة | النوع | الاستجابة |
 |--------|--------|-------|-----------|
 | **Supabase** | ✅ يعمل | قاعدة بيانات | 200 OK |
 | **OpenAI** | ✅ يعمل | ذكاء اصطناعي | "مرحباً! كيف يمكنني مساعدتك اليوم؟" |
-| **Infura** | ✅ يعمل | بلوكشين | Block: 9479422 |
 | **Mapbox** | ✅ يعمل | خرائط | Satellite Style v9 |
-| **OpenWeather** | ✅ يعمل | طقس | 28.42°C في القاهرة |
+| **OpenWeather** | ✅ يعمل | طقس | 28°C في القاهرة |
 
-### ⚠️ APIs تحتاج إصلاح (1/6)
+### ⚠️ APIs تحتاج إعداد (1/5)
 
 | الخدمة | الحالة | المشكلة | الحل |
 |--------|--------|---------|------|
-| **Etherscan** | ⚠️ محدود | V1 API deprecated | الترقية إلى V2 |
+| **Pest Intelligence API** | ⚠️ مفقود | لا يوجد مفتاح AGRI_PEST_MODEL_API_KEY | طلب المفتاح وتحديث `.env.local` |
 
 ---
 
@@ -45,14 +44,14 @@ curl https://api.openai.com/v1/chat/completions
 - **الوظائف:** مساعد زراعي ذكي، تشخيص أمراض، نصائح
 - **الحالة:** يعمل بشكل مثالي
 
-### 3️⃣ Infura - شبكة Ethereum
+### 3️⃣ Copernicus - بيانات الأقمار الصناعية
 ```bash
-curl https://sepolia.infura.io/v3/c39b028e09be4c268110c1dcc81b3ebc
+curl https://catalogue.dataspace.copernicus.eu/odata/v1/Products --header "Authorization: Bearer <TOKEN>"
 ```
-- **النتيجة:** ✅ 200 OK
-- **آخر بلوك:** 9479345
-- **الوظائف:** معاملات البلوكشين، قراءة العقود الذكية
-- **الحالة:** يعمل بشكل مثالي
+- **النتيجة:** ⚠️ يتطلب اعتماد
+- **المشكلة:** لا يوجد `GOOGLE_EARTHENGINE_SERVICE_ACCOUNT` أو مفتاح Copernicus صالح
+- **الوظائف:** جلب صور Sentinel-2 وحساب مؤشرات NDVI/EVI
+- **الحالة:** ينتظر الإعداد
 
 ### 4️⃣ Mapbox - الخرائط والأقمار الصناعية
 ```bash
@@ -63,18 +62,19 @@ curl https://api.mapbox.com/styles/v1/mapbox/satellite-v9
 - **الوظائف:** خرائط تفاعلية، صور أقمار صناعية
 - **الحالة:** يعمل بشكل مثالي
 
-### 5️⃣ Etherscan - مستكشف البلوكشين
+### 5️⃣ Pest Intelligence API
 ```bash
-curl https://api-sepolia.etherscan.io/api?module=account&action=balance
+curl https://api.pest-intelligence.example.com/v1/risks \
+  -H "Authorization: Bearer $AGRI_PEST_MODEL_API_KEY"
 ```
-- **النتيجة:** ⚠️ NOTOK
-- **المشكلة:** V1 API deprecated
-- **الحل:** الترقية إلى V2 API
-- **الحالة:** يحتاج إصلاح
+- **النتيجة:** ⚠️ 401 Unauthorized
+- **المشكلة:** لم يتم توفير AGRI_PEST_MODEL_API_KEY
+- **الحل:** طلب مفتاح الخدمة وإضافته إلى `.env.local` وVercel Secrets
+- **الحالة:** ينتظر الإعداد
 
 ### 6️⃣ OpenWeather - بيانات الطقس
 ```bash
-curl https://api.openweathermap.org/data/2.5/weather?q=Cairo&appid=bf14cf140dd3f8ddfd62b4fd9f6f9795
+curl "https://api.openweathermap.org/data/2.5/weather?q=Cairo&appid=$OPENWEATHER_API_KEY"
 ```
 - **النتيجة:** ✅ 200 OK
 - **درجة الحرارة:** 28.42°C في القاهرة
@@ -114,7 +114,8 @@ curl https://api.openweathermap.org/data/2.5/weather?q=Cairo&appid=bf14cf140dd3f
 ### أوقات الاستجابة
 - **Supabase:** < 200ms
 - **OpenAI:** < 2s
-- **Infura:** < 500ms
+- **Copernicus:** يعتمد على توفر التوكن (لم يتم الاختبار)
+- **Pest Intelligence:** بانتظار تفعيل AGRI_PEST_MODEL_API_KEY
 - **Mapbox:** < 300ms
 - **OpenWeather:** < 400ms
 

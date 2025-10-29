@@ -38,7 +38,7 @@ export default function HomePage() {
             Smart Agriculture Platform
           </p>
           <p className="mx-auto mb-8 sm:mb-12 max-w-2xl text-base sm:text-lg text-gray-400 leading-relaxed">
-            Comprehensive farm management system using AI, satellite technology, and blockchain to improve productivity and optimize resources
+            Comprehensive farm management system using AI, satellite technology, and hyperlocal pest intelligence to improve productivity and optimize resources
           </p>
 
           <div className="flex flex-col gap-3 sm:gap-4 sm:flex-row sm:justify-center">
@@ -101,8 +101,13 @@ export default function HomePage() {
             />
             <FeatureCard
               icon={<Shield className="h-6 w-6 sm:h-8 sm:w-8" />}
-              title="Blockchain"
-              description="Smart contracts and NFTs for land ownership and complete transparency"
+              title="Plant Doctor"
+              description="AI-powered crop disease diagnosis with bilingual management playbooks"
+            />
+            <FeatureCard
+              icon={<Sparkles className="h-6 w-6 sm:h-8 sm:w-8" />}
+              title="Pest Intelligence"
+              description="Early warnings for pest outbreaks by combining weather, satellite, and lifecycle models"
             />
           </div>
         </div>

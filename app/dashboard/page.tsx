@@ -1,7 +1,7 @@
 import type React from "react"
 import { createClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Sprout, MapPin, Droplets, TrendingUp, AlertTriangle, Cloud } from "lucide-react"
+import { Sprout, MapPin, Droplets, TrendingUp, AlertTriangle, Cloud, Bug, Stethoscope } from "lucide-react"
 
 export default async function DashboardPage() {
   const supabase = await createClient()
@@ -39,9 +39,22 @@ export default async function DashboardPage() {
         <p className="text-gray-400 mt-2">Monitor your farms with AI-powered insights and satellite technology</p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatsCard title="المزارع" value={farmsCount || 0} icon={<Sprout className="h-5 w-5" />} trend="+2 هذا الشهر" />
         <StatsCard title="الحقول" value={fieldsCount || 0} icon={<MapPin className="h-5 w-5" />} trend="+5 هذا الشهر" />
+        <StatsCard
+          title="متوسط NDVI"
+          value="0.82"
+          icon={<TrendingUp className="h-5 w-5" />}
+          trend="+0.05 خلال أسبوع"
+          trendPositive
+        />
+        <StatsCard
+          title="تشخيصات حديثة"
+          value="8"
+          icon={<Stethoscope className="h-5 w-5" />}
+          trend="3 تحتاج مراجعة"
+        />
         <StatsCard
           title="استهلاك المياه"
           value="1,234 م³"
@@ -50,11 +63,10 @@ export default async function DashboardPage() {
           trendPositive
         />
         <StatsCard
-          title="الإنتاجية"
-          value="87%"
-          icon={<TrendingUp className="h-5 w-5" />}
-          trend="+5% عن الشهر الماضي"
-          trendPositive
+          title="تنبيهات الآفات"
+          value="4"
+          icon={<Bug className="h-5 w-5" />}
+          trend="تم احتواء 2"
         />
       </div>
 
@@ -135,10 +147,12 @@ export default async function DashboardPage() {
           <CardTitle>إجراءات سريعة</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <QuickActionButton title="إضافة مزرعة" href="/dashboard/farms/new" />
             <QuickActionButton title="إضافة حقل" href="/dashboard/fields/new" />
             <QuickActionButton title="تحليل التربة" href="/dashboard/soil-analysis/new" />
+            <QuickActionButton title="طبيب المحاصيل" href="/dashboard/plant-doctor" />
+            <QuickActionButton title="ذكاء الآفات" href="/dashboard/pest-monitoring" />
             <QuickActionButton title="جدولة الري" href="/dashboard/irrigation/new" />
           </div>
         </CardContent>
