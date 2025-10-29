@@ -73,10 +73,11 @@ OPENWEATHER_LANG="ar"
 
 ### 🗺️ **Mapbox API**
 ```bash
-MAPBOX_ACCESS_TOKEN="sk.eyJ1IjoiYWRoYW15b3VuZXMiLCJhIjoiY21oNG9hazRhMXU3ZDJtcjQ3dHRuc294eCJ9.HxS1sq3AKWkeq4r_Yx73MA"
+MAPBOX_ACCESS_TOKEN="your_mapbox_access_token_here"
 MAPBOX_STYLE_URL="mapbox://styles/mapbox/satellite-v9"
 MAPBOX_ZOOM_LEVEL="15"
 ```
+> ⚠️ **تذكير:** خزّن مفتاح Mapbox في ملفات `.env` أو أسرار Vercel/GitHub، ولا تشاركه داخل المستودع العام.
 
 ### 🤖 **OpenAI API**
 ```bash

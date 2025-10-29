@@ -13,8 +13,9 @@ OPENWEATHER_API_KEY=bf14cf140dd3f8ddfd62b4fd9f6f9795
 
 ### 🗺️ **Mapbox**
 ```bash
-NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=sk.eyJ1IjoiYWRoYW15b3VuZXMiLCJhIjoiY21oNG9hazRhMXU3ZDJtcjQ3dHRuc294eCJ9.HxS1sq3AKWkeq4r_Yx73MA
+NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=your_mapbox_access_token_here
 ```
+> ⚠️ **ملاحظة:** احفظ مفتاح Mapbox داخل ملفات البيئة مثل `.env.local` أو أسرار Vercel/GitHub ولا تضفه مباشرة في المستودع.
 
 ---
 
@@ -62,7 +63,7 @@ GITHUB_TOKEN=your_github_token_here
 OPENWEATHER_API_KEY=bf14cf140dd3f8ddfd62b4fd9f6f9795
 
 # Mapbox (يعمل)
-NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=sk.eyJ1IjoiYWRoYW15b3VuZXMiLCJhIjoiY21oNG9hazRhMXU3ZDJtcjQ3dHRuc294eCJ9.HxS1sq3AKWkeq4r_Yx73MA
+NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=your_mapbox_access_token_here
 
 # OpenAI (يحتاج إعداد)
 OPENAI_API_KEY=your_openai_api_key_here
@@ -93,7 +94,7 @@ GITHUB_TOKEN=your_github_token_here
 ```bash
 # المفاتيح التي تعمل
 OPENWEATHER_API_KEY=bf14cf140dd3f8ddfd62b4fd9f6f9795
-NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=sk.eyJ1IjoiYWRoYW15b3VuZXMiLCJhIjoiY21oNG9hazRhMXU3ZDJtcjQ3dHRuc294eCJ9.HxS1sq3AKWkeq4r_Yx73MA
+NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=your_mapbox_access_token_here
 ```
 
 ---
