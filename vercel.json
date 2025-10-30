@@ -1,15 +1,6 @@
 {
   "version": 2,
   "builds": [{ "src": "package.json", "use": "@vercel/next" }],
-  "env": {
-    "NEXT_PUBLIC_SUPABASE_URL": "https://mxnkwudqxtgduhenrgvm.supabase.co",
-    "NEXT_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-    "OPENAI_API_KEY": "sk-svcacct-A4jhfM7ndtGSh3IrZ-QNkverjxWVRIeZ2ZfqlERxOeRqOytfZcAkc2...",
-    "OPENWEATHER_API_KEY": "bf14cf140dd3f8ddfd9f6f9795",
-    "NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN": "sk.eyJ1IjoiYWRoYW15b3VuZXMiLCJhIjoiY21oNG9hazRhMXU3ZDJtcjQ3dHRuc294eCJ9...",
-    "COPERNICUS_CLIENT_ID": "74fafc7f-e08c-4683-8497-1e4ae9ed03e5",
-    "COPERNICUS_SECRET": "dcf68544-20e4-453f-ash-79597e4c-b1bf-467b-98d6-0ccab5a6ac54"
-  },
   "headers": [
     {
       "source": "/(.*)",

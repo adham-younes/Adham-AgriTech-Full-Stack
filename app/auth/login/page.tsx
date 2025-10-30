@@ -26,12 +26,18 @@ export default function LoginPage() {
     setError(null)
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
       })
       if (error) throw error
-      router.push("/dashboard")
+      await supabase.auth.getSession()
+      const { data: userData } = await supabase.auth.getUser()
+      if (!userData?.user) {
+        throw new Error("تعذر إنشاء الجلسة. حاول مرة أخرى.")
+      }
+      router.replace("/dashboard")
+      router.refresh()
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "حدث خطأ أثناء تسجيل الدخول")
     } finally {
