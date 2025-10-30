@@ -109,8 +109,8 @@ export const PLATFORM_FEATURES: Record<string, FeatureInfo> = {
   // الميزات الأساسية
   'dashboard': {
     id: 'dashboard',
-    name: 'Dashboard',
-    description: 'Main dashboard with overview and statistics',
+    name: 'Field-Data Hub Overview',
+    description: 'Central command center aggregating data ingestion, analytics, and collaboration signals',
     status: 'production',
     category: 'core',
     version: '1.0.0',
@@ -205,17 +205,41 @@ export const PLATFORM_FEATURES: Record<string, FeatureInfo> = {
     limitations: ['Limited to certain crops'],
     supportLevel: 'limited'
   },
-  'blockchain-integration': {
-    id: 'blockchain-integration',
-    name: 'Blockchain Integration',
-    description: 'Blockchain-based data verification',
-    status: 'alpha',
-    category: 'experimental',
-    version: '0.5.0',
-    lastUpdated: '2025-01-21',
-    requirements: ['Infura API', 'Etherscan API'],
-    limitations: ['Testnet only', 'High gas fees'],
-    supportLevel: 'community'
+  'field-data-hub': {
+    id: 'field-data-hub',
+    name: 'Field-Data Hub',
+    description: 'Unified ingestion, analytics, and alerting services for smart farming',
+    status: 'production',
+    category: 'core',
+    version: '1.1.0',
+    lastUpdated: '2025-03-01',
+    requirements: ['Weather APIs', 'IoT sensors', 'Satellite feeds'],
+    limitations: ['Demo environment limited to sample data'],
+    supportLevel: 'full'
+  },
+  'collaboration-suite': {
+    id: 'collaboration-suite',
+    name: 'Collaboration Suite',
+    description: 'Agronomist notes, imagery review, and task workflows connected to hub insights',
+    status: 'beta',
+    category: 'advanced',
+    version: '0.9.0',
+    lastUpdated: '2025-03-01',
+    requirements: ['Field-Data Hub'],
+    limitations: ['Attachments stored for 30 days in demo mode'],
+    supportLevel: 'limited'
+  },
+  'farmer-alerts': {
+    id: 'farmer-alerts',
+    name: 'Farmer Alerts',
+    description: 'Push notifications for irrigation urgency, anomalies, and weather risk',
+    status: 'production',
+    category: 'advanced',
+    version: '1.0.0',
+    lastUpdated: '2025-03-01',
+    requirements: ['SMS gateway', 'Mobile app'],
+    limitations: ['Demo limited to English/Arabic templates'],
+    supportLevel: 'full'
   },
   'marketplace': {
     id: 'marketplace',

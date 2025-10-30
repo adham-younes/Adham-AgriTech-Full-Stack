@@ -29,10 +29,10 @@ export const BILLING_PLANS: Record<BillingPlanId, BillingPlan> = {
     name: "Freemium",
     monthlyPrice: 0,
     annualPrice: 0,
-    description: "Get started with digital agronomy tools and community support.",
+    description: "Get started with the Field-Data Hub, essential dashboards, and community support.",
     highlights: [
       "Core farm & field management",
-      "Community forum access",
+      "Field-Data Hub overview & alert feed",
       "Daily AI assistant prompts",
     ],
     includedSeats: 1,
@@ -48,7 +48,7 @@ export const BILLING_PLANS: Record<BillingPlanId, BillingPlan> = {
     description: "Automation, collaboration, and premium analytics for growing farms.",
     highlights: [
       "Unlimited fields & collaborative workspace",
-      "Irrigation optimization & soil analytics",
+      "Field-Data Hub automations & irrigation intelligence",
       "Satellite snapshots (4 per month)",
     ],
     includedSeats: 10,
@@ -67,7 +67,7 @@ export const BILLING_PLANS: Record<BillingPlanId, BillingPlan> = {
     description: "Mission-critical operations, compliance, and dedicated success management.",
     highlights: [
       "Real-time satellite feeds & NDVI refresh",
-      "Blockchain traceability & governance controls",
+      "Enterprise Field-Data Hub federation & audit trails",
       "Dedicated success manager & 99.9% SLA",
     ],
     includedSeats: "unlimited",
@@ -126,14 +126,14 @@ export const SERVICE_PRICING: ServicePricing[] = [
     currency: "USD",
   },
   {
-    id: "blockchain-certificates",
-    name: "Blockchain Traceability Certificates",
-    includedIn: ["enterprise"],
-    baseAllowance: "200 certificates",
+    id: "field-data-hub-streams",
+    name: "Field-Data Hub Stream Expansion",
+    includedIn: ["pro", "enterprise"],
+    baseAllowance: "10 fields",
     basePrice: 0,
-    overagePrice: 0.3,
-    unit: "certificate",
-    description: "Digitally signed produce provenance stored on the consortium ledger.",
+    overagePrice: 18,
+    unit: "field",
+    description: "Add-on sensor, satellite, and weather ingestion slots with analytics processing included.",
     currency: "USD",
   },
   {
@@ -211,6 +211,28 @@ export const FEATURE_ENTITLEMENTS: Record<string, FeatureEntitlement> = {
     },
     upgradeHint: "Satellite tasking requires a Pro subscription. Enterprise unlocks live refresh.",
   },
+  "field-data-hub": {
+    featureId: "field-data-hub",
+    availableOn: ["freemium", "pro", "enterprise"],
+    description: "Unified ingestion, analytics, and alerting workspace.",
+  },
+  "collaboration-suite": {
+    featureId: "collaboration-suite",
+    availableOn: ["pro", "enterprise"],
+    description: "Agronomist collaboration, image uploads, and task management.",
+    upgradeHint: "Upgrade to Pro to unlock shared workspaces and collaboration tools.",
+  },
+  "farmer-alerts": {
+    featureId: "farmer-alerts",
+    availableOn: ["pro", "enterprise"],
+    description: "Real-time irrigation and anomaly alerts delivered to farmers.",
+  },
+  "ndvi-analytics": {
+    featureId: "ndvi-analytics",
+    availableOn: ["pro", "enterprise"],
+    description: "Advanced NDVI/NDWI analytics, anomaly detection, and irrigation urgency modelling.",
+    upgradeHint: "Subscribe to Pro for advanced vegetation analytics refreshed multiple times per day.",
+  },
   "irrigation-optimization": {
     featureId: "irrigation-optimization",
     availableOn: ["pro", "enterprise"],
@@ -222,11 +244,6 @@ export const FEATURE_ENTITLEMENTS: Record<string, FeatureEntitlement> = {
   "soil-analysis": {
     featureId: "soil-analysis",
     availableOn: ["pro", "enterprise"],
-  },
-  "blockchain-traceability": {
-    featureId: "blockchain-traceability",
-    availableOn: ["enterprise"],
-    upgradeHint: "Upgrade to Enterprise for blockchain-backed traceability and compliance exports.",
   },
   "marketplace": {
     featureId: "marketplace",
@@ -265,7 +282,7 @@ export type PaymentProvider = "stripe" | "paytabs"
 export const DEFAULT_PLAN_ID: BillingPlanId = "freemium"
 
 export const ROUTE_FEATURE_MAP: Record<string, string> = {
-  "/dashboard": "dashboard",
+  "/dashboard": "field-data-hub",
   "/dashboard/farms": "farms-management",
   "/dashboard/fields": "fields-management",
   "/dashboard/weather": "weather-data",
@@ -273,12 +290,12 @@ export const ROUTE_FEATURE_MAP: Record<string, string> = {
   "/dashboard/satellite": "satellite-imagery",
   "/dashboard/irrigation": "irrigation-optimization",
   "/dashboard/soil-analysis": "soil-analysis",
-  "/dashboard/blockchain": "blockchain-traceability",
   "/dashboard/marketplace": "marketplace",
   "/dashboard/forum": "forum",
   "/dashboard/services": "services",
   "/dashboard/reports": "reports",
   "/dashboard/reports/revenue": "revenue-analytics",
+  "/dashboard/collaboration": "collaboration-suite",
 }
 
 export interface InvoiceLineItem {

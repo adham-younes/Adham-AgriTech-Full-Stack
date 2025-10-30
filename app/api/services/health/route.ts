@@ -1,34 +1,32 @@
-import { testWeatherConnection } from "@/lib/services/weather"
-import { testBlockchainConnection } from "@/lib/services/blockchain"
-import { testCopernicusConnection } from "@/lib/services/copernicus"
+import { fieldDataHub } from "@/lib/field-data/hub"
 
 export async function GET() {
   try {
-    const [weather, blockchain, copernicus] = await Promise.all([
-      testWeatherConnection(),
-      testBlockchainConnection(),
-      testCopernicusConnection(),
-    ])
-
-    const allHealthy =
-      weather.status === "success" && blockchain.status === "success" && copernicus.status === "success"
+    const services = fieldDataHub.getServiceHealth()
+    const hasError = services.some((service) => service.status === "error")
+    const hasWarning = services.some((service) => service.status === "warning")
+    const status = hasError ? "error" : hasWarning ? "degraded" : "healthy"
 
     return Response.json(
       {
-        status: allHealthy ? "healthy" : "degraded",
+        status,
         timestamp: new Date().toISOString(),
-        services: {
-          weather,
-          blockchain,
-          copernicus,
-          supabase: {
-            status: "success",
-            message: "Supabase configured",
+        services: services.reduce(
+          (acc, service) => {
+            acc[service.id] = {
+              status: service.status,
+              message: service.message,
+              latencyMs: service.latencyMs,
+              lastIngestedAt: service.lastIngestedAt,
+              coverage: service.coverage,
+            }
+            return acc
           },
-        },
+          {} as Record<string, any>,
+        ),
       },
       {
-        status: allHealthy ? 200 : 503,
+        status: hasError ? 500 : hasWarning ? 503 : 200,
       },
     )
   } catch (error) {

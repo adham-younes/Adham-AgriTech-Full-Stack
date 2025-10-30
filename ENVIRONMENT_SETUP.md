@@ -136,8 +136,8 @@ pnpm run dev
 # Test Satellite Imagery
 # Visit: http://localhost:3003/dashboard/crop-monitoring
 
-# Test Blockchain
-# Visit: http://localhost:3003/dashboard/blockchain
+# Test Collaboration Studio
+# Visit: http://localhost:3003/dashboard/collaboration
 \`\`\`
 
 ---

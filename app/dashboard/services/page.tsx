@@ -4,28 +4,57 @@ import { useState, useEffect } from "react"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { CheckCircle2, AlertCircle, Loader2, RefreshCw } from "lucide-react"
-
-interface ServiceStatus {
-  status: "success" | "error"
-  message: string
-}
+import { CheckCircle2, AlertTriangle, Loader2, RefreshCw, Satellite, Cpu, Users, Layers } from "lucide-react"
 
 interface HealthResponse {
   status: "healthy" | "degraded" | "error"
   timestamp: string
-  services: {
-    weather: ServiceStatus
-    blockchain: ServiceStatus
-    copernicus: ServiceStatus
-    supabase: ServiceStatus
-  }
+  services: Record<
+    string,
+    {
+      status: "success" | "warning" | "error"
+      message: string
+      latencyMs: number
+      lastIngestedAt: string
+      coverage: number
+    }
+  >
 }
+
+const facetConfig = [
+  {
+    id: "data-ingestion",
+    title: "Data Ingestion",
+    description: "Sensor mesh, weather APIs, and satellite imagery consolidated into the Field-Data Hub",
+    icon: Layers,
+    services: ["sensors", "weather", "satellite"],
+  },
+  {
+    id: "models",
+    title: "Models & Intelligence",
+    description: "Analytics pipeline transforming raw signals into NDVI, NDWI, irrigation, and anomaly metrics",
+    icon: Cpu,
+    services: ["analytics"],
+  },
+  {
+    id: "service-layer",
+    title: "Service Layer",
+    description: "APIs exposing hub outputs to alerts, collaboration tools, and partner integrations",
+    icon: Satellite,
+    services: ["sensors", "analytics"],
+  },
+  {
+    id: "frontend",
+    title: "Frontend & UX",
+    description: "Dashboards, maps, and collaboration panels powered by Field-Data Hub streams",
+    icon: Users,
+    services: ["weather", "analytics", "satellite"],
+  },
+]
 
 export default function ServicesPage() {
   const [health, setHealth] = useState<HealthResponse | null>(null)
   const [loading, setLoading] = useState(true)
-  const [lang, setLang] = useState<"ar" | "en">("ar")
 
   useEffect(() => {
     checkHealth()
@@ -38,142 +67,121 @@ export default function ServicesPage() {
       const data: HealthResponse = await response.json()
       setHealth(data)
     } catch (error) {
-      console.error("[v0] Error checking services health:", error)
+      console.error("Error checking services health:", error)
     } finally {
       setLoading(false)
     }
   }
 
-  const t = {
-    ar: {
-      title: "حالة الخدمات",
-      subtitle: "مراقبة حالة جميع الخدمات الخارجية",
-      refresh: "تحديث",
-      status: "الحالة",
-      message: "الرسالة",
-      healthy: "سليمة",
-      degraded: "متدهورة",
-      error: "خطأ",
-      weather: "خدمة الطقس",
-      blockchain: "خدمة البلوكتشين",
-      copernicus: "خدمة الأقمار الصناعية",
-      supabase: "قاعدة البيانات",
-      lastUpdate: "آخر تحديث",
-    },
-    en: {
-      title: "Services Status",
-      subtitle: "Monitor the health and performance of all integrated services",
-      refresh: "Refresh All",
-      status: "Overall Status",
-      message: "Message",
-      healthy: "Online",
-      degraded: "Limited",
-      error: "Offline",
-      weather: "Weather Service",
-      blockchain: "Blockchain Service",
-      copernicus: "Satellite Service",
-      supabase: "Database",
-      lastUpdate: "Last Update",
-    },
-  }
-
-  const getStatusColor = (status: string) => {
+  const getStatusStyling = (status: string) => {
     switch (status) {
       case "success":
-        return "bg-green-500/20 border-green-500/50 text-green-400"
-      case "error":
-        return "bg-red-500/20 border-red-500/50 text-red-400"
+        return {
+          badge: "bg-emerald-500/20 border-emerald-500/40 text-emerald-200",
+          icon: <CheckCircle2 className="h-5 w-5 text-emerald-400" />,
+          label: "Operational",
+        }
+      case "warning":
+        return {
+          badge: "bg-amber-500/20 border-amber-500/40 text-amber-200",
+          icon: <AlertTriangle className="h-5 w-5 text-amber-400" />,
+          label: "Attention",
+        }
       default:
-        return "bg-yellow-500/20 border-yellow-500/50 text-yellow-400"
+        return {
+          badge: "bg-rose-500/20 border-rose-500/40 text-rose-200",
+          icon: <AlertTriangle className="h-5 w-5 text-rose-400" />,
+          label: "Issue",
+        }
     }
-  }
-
-  const getStatusIcon = (status: string) => {
-    if (status === "success") {
-      return <CheckCircle2 className="h-5 w-5 text-green-400" />
-    }
-    return <AlertCircle className="h-5 w-5 text-red-400" />
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="text-4xl font-bold bg-gradient-to-r from-green-400 to-emerald-500 bg-clip-text text-transparent">
-            {t[lang].title}
-          </h1>
-          <p className="text-gray-400 mt-2">{t[lang].subtitle}</p>
+          <h1 className="text-4xl font-bold text-white">Field-Data Hub services</h1>
+          <p className="text-sm text-muted-foreground">
+            Monitor the health of ingestion pipelines, analytics engines, and collaboration surfaces that power the platform.
+          </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setLang(lang === "ar" ? "en" : "ar")}
-            className="glass-card border-white/10 hover:border-green-500/50"
-          >
-            {lang === "ar" ? "EN" : "ع"}
-          </Button>
-          <Button
-            onClick={checkHealth}
-            disabled={loading}
-            className="gap-2 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700"
-          >
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-            {t[lang].refresh}
-          </Button>
-        </div>
+        <Button
+          onClick={checkHealth}
+          disabled={loading}
+          className="gap-2 bg-primary/80 hover:bg-primary"
+        >
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+          Refresh probes
+        </Button>
       </div>
 
       {health && (
-        <>
-          <Card className="glass-card p-6 border-white/10">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-400">{t[lang].status}</p>
-                <div className="flex items-center gap-2 mt-2">
-                  <Badge
-                    className={`${
-                      health.status === "healthy"
-                        ? "bg-green-500/20 border-green-500/50 text-green-400"
-                        : health.status === "degraded"
-                          ? "bg-yellow-500/20 border-yellow-500/50 text-yellow-400"
-                          : "bg-red-500/20 border-red-500/50 text-red-400"
-                    } border`}
-                  >
-                    {t[lang][health.status as keyof typeof t.ar]}
-                  </Badge>
-                </div>
-              </div>
-              <div className="text-right">
-                <p className="text-sm text-gray-400">{t[lang].lastUpdate}</p>
-                <p className="text-sm font-mono text-green-400 mt-1">
-                  {new Date(health.timestamp).toLocaleTimeString(lang === "ar" ? "ar-EG" : "en-US")}
-                </p>
-              </div>
+        <Card className="glass-card border-white/10 p-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Overall status</p>
+              <Badge
+                className={`mt-2 border px-3 py-1 text-sm ${
+                  health.status === "healthy"
+                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
+                    : health.status === "degraded"
+                      ? "border-amber-500/40 bg-amber-500/10 text-amber-200"
+                      : "border-rose-500/40 bg-rose-500/10 text-rose-200"
+                }`}
+              >
+                {health.status === "healthy" ? "Healthy" : health.status === "degraded" ? "Degraded" : "Outage"}
+              </Badge>
             </div>
-          </Card>
-
-          <div className="grid gap-6 md:grid-cols-2">
-            {Object.entries(health.services).map(([key, service]) => (
-              <Card key={key} className={`glass-card p-6 border ${getStatusColor(service.status)}`}>
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-2">
-                      {getStatusIcon(service.status)}
-                      <h3 className="text-lg font-semibold">{t[lang][key as keyof typeof t.ar] || key}</h3>
-                    </div>
-                    <p className="text-sm opacity-90">{service.message}</p>
-                  </div>
-                </div>
-              </Card>
-            ))}
+            <div className="text-sm text-muted-foreground">
+              Last checked {new Date(health.timestamp).toLocaleTimeString()}
+            </div>
           </div>
-        </>
+        </Card>
       )}
 
       {loading && (
         <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-8 w-8 animate-spin text-green-500" />
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      )}
+
+      {health && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          {facetConfig.map((facet) => (
+            <Card key={facet.id} className="glass-card border-white/10 p-6">
+              <div className="flex items-center gap-3">
+                <facet.icon className="h-6 w-6 text-primary" />
+                <div>
+                  <h2 className="text-xl font-semibold text-white">{facet.title}</h2>
+                  <p className="text-sm text-muted-foreground">{facet.description}</p>
+                </div>
+              </div>
+
+              <div className="mt-5 space-y-3">
+                {facet.services.map((serviceId) => {
+                  const service = health.services[serviceId]
+                  if (!service) return null
+                  const style = getStatusStyling(service.status)
+                  return (
+                    <div key={`${facet.id}-${serviceId}`} className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 text-white">
+                          {style.icon}
+                          <p className="font-medium capitalize">{serviceId.replace(/-/g, " ")}</p>
+                        </div>
+                        <Badge className={`border ${style.badge}`}>{style.label}</Badge>
+                      </div>
+                      <p className="mt-2 text-sm text-muted-foreground">{service.message}</p>
+                      <p className="mt-1 text-xs text-muted-foreground/80">
+                        {(service.latencyMs / 1000).toFixed(1)}s latency · {service.coverage}% coverage ·
+                        refreshed {new Date(service.lastIngestedAt).toLocaleTimeString()}
+                      </p>
+                    </div>
+                  )
+                })}
+              </div>
+            </Card>
+          ))}
         </div>
       )}
     </div>

@@ -352,7 +352,7 @@ http://localhost:3003
 # - http://localhost:3003/dashboard/weather (يحتاج OpenWeather)
 # - http://localhost:3003/dashboard/ai-assistant (يعمل مع OpenAI)
 # - http://localhost:3003/dashboard/satellite (Copernicus)
-# - http://localhost:3003/dashboard/blockchain (Infura + Etherscan)
+# - http://localhost:3003/dashboard/collaboration (Field-Data Hub collaboration)
 ```
 
 ---

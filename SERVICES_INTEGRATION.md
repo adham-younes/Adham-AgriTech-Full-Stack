@@ -36,12 +36,13 @@
   - `app/api/ai-assistant/route.ts` - نقطة نهاية المساعد الذكي
   - `app/dashboard/ai-assistant/page.tsx` - صفحة المساعد الذكي
 
-### 5. Ethereum Blockchain (البلوكتشين)
-- **الحالة**: ✅ يعمل على Sepolia Testnet
-- **الاستخدام**: العقود الذكية والـ NFTs
+### 5. Field-Data Hub (محور بيانات الحقول)
+- **الحالة**: ✅ يعمل بنجاح
+- **الاستخدام**: تجميع بيانات الطقس والمستشعرات والأقمار الصناعية وتحويلها إلى مؤشرات NDVI/NDWI وتنبيهات الري
 - **الملفات**:
-  - `lib/blockchain/contract.ts` - تفاعل العقود الذكية
-  - `app/dashboard/blockchain/page.tsx` - صفحة البلوكتشين
+  - `lib/field-data/hub.ts` - منطق المحور ومخزن التعاون
+  - `app/dashboard/page.tsx` - لوحة محاور البيانات
+  - `app/dashboard/collaboration/page.tsx` - استوديو التعاون الميداني
 
 ### 6. Stripe (المدفوعات)
 - **الحالة**: ✅ مُكوّن
@@ -62,21 +63,21 @@ curl http://localhost:3003/api/services/health
   "status": "healthy",
   "timestamp": "2025-10-21T04:30:00Z",
   "services": {
+    "sensors": {
+      "status": "success",
+      "message": "Telemetry streaming from IoT mesh"
+    },
     "weather": {
       "status": "success",
-      "message": "OpenWeather connection successful"
+      "message": "OpenWeather blend refreshed"
     },
-    "blockchain": {
-      "status": "success",
-      "message": "Blockchain connection successful"
+    "satellite": {
+      "status": "warning",
+      "message": "Optical capture delayed by cloud cover"
     },
-    "copernicus": {
+    "analytics": {
       "status": "success",
-      "message": "Copernicus connection successful"
-    },
-    "supabase": {
-      "status": "success",
-      "message": "Supabase configured"
+      "message": "NDVI/NDWI and anomaly models refreshed"
     }
   }
 }
@@ -98,10 +99,11 @@ COPERNICUS_CLIENT_ID=your-id-here
 COPERNICUS_CLIENT_SECRET=your-secret-here
 \`\`\`
 
-### مكشوفة (تحتاج تجديد) - Exposed (Need Renewal)
+### تكاملات الاستشعار والذكاء - Sensor & Analytics Integrations
 \`\`\`env
-NEXT_PUBLIC_INFURA_API_KEY=c39b028e09be4c268110c1dcc81b3ebc
-NEXT_PUBLIC_ETHERSCAN_API_KEY=RKVSW4VI28GAW1VNZHQEC538Q1M9P2M49S
+SENSOR_BROKER_URL=mqtt://broker.example.com:1883
+SATELLITE_FALLBACK_API=https://synthetic-imagery.example.com
+FIELD_DATA_HUB_WEBHOOK=https://api.example.com/hub/webhook
 \`\`\`
 
 ## الصفحات المتاحة - Available Pages
@@ -112,7 +114,7 @@ NEXT_PUBLIC_ETHERSCAN_API_KEY=RKVSW4VI28GAW1VNZHQEC538Q1M9P2M49S
 | الطقس | `/dashboard/weather` | OpenWeather |
 | المساعد الذكي | `/dashboard/ai-assistant` | Groq |
 | مراقبة المحاصيل | `/dashboard/crop-monitoring` | Copernicus, Supabase |
-| البلوكتشين | `/dashboard/blockchain` | Ethereum, Infura |
+| استوديو التعاون | `/dashboard/collaboration` | Field-Data Hub |
 | حالة الخدمات | `/dashboard/services` | جميع الخدمات |
 | الشركاء | `/partners` | - |
 
@@ -127,13 +129,13 @@ echo $OPENWEATHER_API_KEY
 curl "https://api.openweathermap.org/data/2.5/weather?q=Cairo,EG&appid=YOUR_KEY&units=metric"
 \`\`\`
 
-### البلوكتشين لا يعمل
+### بيانات المستشعرات لا تصل للمحور
 \`\`\`bash
-# تحقق من RPC URL
-curl https://sepolia.infura.io/v3/YOUR_KEY \
-  -X POST \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}'
+# تحقق من اتصال MQTT أو بروكر الرسائل
+nc -vz broker.example.com 1883
+
+# راقب آخر رسالة مستلمة
+curl http://localhost:3003/api/hub/overview | jq '.ingestion | map(select(.id == "sensors"))'
 \`\`\`
 
 ### الأقمار الصناعية لا تعمل
