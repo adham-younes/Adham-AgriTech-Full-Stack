@@ -1,7 +1,7 @@
 {
   "name": "adham-agritech",
   "version": "1.0.0",
-  "description": "Smart Agriculture Platform for Egyptian Farmers using AI, Satellite Technology, and Blockchain",
+  "description": "Smart Agriculture Platform for Egyptian Farmers using AI, Satellite Technology, and Sensor Intelligence",
   "private": true,
   "author": "Adham Louxor <adhamlouxor@gmail.com>",
   "license": "MIT",
@@ -15,7 +15,7 @@
     "farming",
     "ai",
     "satellite",
-    "blockchain",
+    "agronomy",
     "egypt",
     "nextjs",
     "typescript",

@@ -137,7 +137,7 @@ pnpm run dev
 # Visit: http://localhost:3003/dashboard/crop-monitoring
 
 # Test Blockchain
-# Visit: http://localhost:3003/dashboard/blockchain
+# Visit: http://localhost:3003/dashboard/agronomy-insights
 \`\`\`
 
 ---

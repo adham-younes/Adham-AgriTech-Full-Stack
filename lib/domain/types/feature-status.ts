@@ -205,17 +205,17 @@ export const PLATFORM_FEATURES: Record<string, FeatureInfo> = {
     limitations: ['Limited to certain crops'],
     supportLevel: 'limited'
   },
-  'blockchain-integration': {
-    id: 'blockchain-integration',
-    name: 'Blockchain Integration',
-    description: 'Blockchain-based data verification',
-    status: 'alpha',
-    category: 'experimental',
-    version: '0.5.0',
-    lastUpdated: '2025-01-21',
-    requirements: ['Infura API', 'Etherscan API'],
-    limitations: ['Testnet only', 'High gas fees'],
-    supportLevel: 'community'
+  'agronomy-intelligence': {
+    id: 'agronomy-intelligence',
+    name: 'Agronomy Intelligence',
+    description: 'Predictive insights from sensors, satellite, and AI models',
+    status: 'beta',
+    category: 'advanced',
+    version: '0.9.0',
+    lastUpdated: '2025-02-10',
+    requirements: ['Sensor telemetry', 'Weather service', 'Copernicus API'],
+    limitations: ['Requires calibrated devices', 'Satellite refresh subject to cloud cover'],
+    supportLevel: 'priority'
   },
   'marketplace': {
     id: 'marketplace',
