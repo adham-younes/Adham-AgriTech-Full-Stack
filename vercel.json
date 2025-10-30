@@ -1,7 +1,5 @@
 {
   "version": 2,
-  "comment": "Forcing Vercel to re-evaluate configuration",
-  "name": "adham-agritech",
   "alias": ["adham-agritech.com", "www.adham-agritech.com"],
   "builds": [
     {
