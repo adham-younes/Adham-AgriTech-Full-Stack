@@ -2,10 +2,7 @@
   "version": 2,
   "alias": ["adham-agritech.com", "www.adham-agritech.com"],
   "builds": [
-    {
-      "src": "package.json",
-      "use": "@vercel/next"
-    }
+    { "src": "package.json", "use": "@vercel/next" }
   ],
   "env": {
     "NEXT_PUBLIC_SUPABASE_URL": "https://mxnkwudqxtgduhenrgvm.supabase.co",
@@ -24,13 +21,6 @@
         { "key": "X-Frame-Options", "value": "DENY" },
         { "key": "X-XSS-Protection", "value": "1; mode=block" }
       ]
-    }
-  ],
-  "redirects": [
-    {
-      "source": "/dashboard",
-      "destination": "/dashboard/",
-      "permanent": true
     }
   ],
   "rewrites": [
