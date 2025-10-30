@@ -1,3 +1,4 @@
+import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 
 const PUBLIC_PATH_PREFIXES = ["/marketplace", "/partners", "/docs"]
@@ -14,28 +15,62 @@ function isPublicPath(pathname: string) {
   return PUBLIC_PATH_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
 }
 
-function hasSupabaseSessionCookie(request: NextRequest) {
-  return request.cookies
+export async function updateSession(request: NextRequest) {
+  const pathname = request.nextUrl.pathname
+  const isAuthRoute = isAuthPath(pathname)
+  const isPublicRoute = isPublicPath(pathname)
+
+  let supabaseResponse = NextResponse.next({
+    request,
+  })
+
+  let user = null
+
+  const hasSessionCookie = request.cookies
     .getAll()
     .some((cookie) => cookie.name === "sb-access-token" || cookie.name.endsWith("-auth-token"))
-}
 
-export async function updateSession(request: NextRequest) {
-  const isAuthenticated = hasSupabaseSessionCookie(request)
-  const pathname = request.nextUrl.pathname
+  if (hasSessionCookie) {
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll()
+          },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
+            supabaseResponse = NextResponse.next({
+              request,
+            })
+            cookiesToSet.forEach(({ name, value, options }) =>
+              supabaseResponse.cookies.set(name, value, options),
+            )
+          },
+        },
+      },
+    )
 
-  if (!isAuthenticated && !isAuthPath(pathname) && !isPublicPath(pathname)) {
+    const {
+      data: { user: supabaseUser },
+    } = await supabase.auth.getUser()
+
+    user = supabaseUser
+  }
+
+  if (!user && !isAuthRoute && !isPublicRoute) {
     const url = request.nextUrl.clone()
     url.pathname = "/auth/login"
     url.searchParams.set("redirectedFrom", pathname)
     return NextResponse.redirect(url)
   }
 
-  if (isAuthenticated && isAuthPath(pathname)) {
+  if (user && isAuthRoute) {
     const url = request.nextUrl.clone()
     url.pathname = "/dashboard"
     return NextResponse.redirect(url)
   }
 
-  return NextResponse.next()
+  return supabaseResponse
 }
