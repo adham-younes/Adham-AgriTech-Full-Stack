@@ -67,7 +67,7 @@ export const BILLING_PLANS: Record<BillingPlanId, BillingPlan> = {
     description: "Mission-critical operations, compliance, and dedicated success management.",
     highlights: [
       "Real-time satellite feeds & NDVI refresh",
-      "Blockchain traceability & governance controls",
+      "Predictive agronomy alerts & compliance analytics",
       "Dedicated success manager & 99.9% SLA",
     ],
     includedSeats: "unlimited",
@@ -126,14 +126,14 @@ export const SERVICE_PRICING: ServicePricing[] = [
     currency: "USD",
   },
   {
-    id: "blockchain-certificates",
-    name: "Blockchain Traceability Certificates",
+    id: "agronomy-alerts",
+    name: "Agronomy Alert Packs",
     includedIn: ["enterprise"],
-    baseAllowance: "200 certificates",
+    baseAllowance: "200 alerts",
     basePrice: 0,
     overagePrice: 0.3,
-    unit: "certificate",
-    description: "Digitally signed produce provenance stored on the consortium ledger.",
+    unit: "alert",
+    description: "High-priority sensor and satellite anomaly notifications with escalation workflows.",
     currency: "USD",
   },
   {
@@ -223,10 +223,10 @@ export const FEATURE_ENTITLEMENTS: Record<string, FeatureEntitlement> = {
     featureId: "soil-analysis",
     availableOn: ["pro", "enterprise"],
   },
-  "blockchain-traceability": {
-    featureId: "blockchain-traceability",
-    availableOn: ["enterprise"],
-    upgradeHint: "Upgrade to Enterprise for blockchain-backed traceability and compliance exports.",
+  "agronomy-intelligence": {
+    featureId: "agronomy-intelligence",
+    availableOn: ["pro", "enterprise"],
+    upgradeHint: "Unlock predictive agronomy alerts and AI recommendations with Pro or Enterprise.",
   },
   "marketplace": {
     featureId: "marketplace",
@@ -273,7 +273,7 @@ export const ROUTE_FEATURE_MAP: Record<string, string> = {
   "/dashboard/satellite": "satellite-imagery",
   "/dashboard/irrigation": "irrigation-optimization",
   "/dashboard/soil-analysis": "soil-analysis",
-  "/dashboard/blockchain": "blockchain-traceability",
+  "/dashboard/agronomy-insights": "agronomy-intelligence",
   "/dashboard/marketplace": "marketplace",
   "/dashboard/forum": "forum",
   "/dashboard/services": "services",

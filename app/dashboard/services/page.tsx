@@ -16,7 +16,7 @@ interface HealthResponse {
   timestamp: string
   services: {
     weather: ServiceStatus
-    blockchain: ServiceStatus
+    sensors: ServiceStatus
     copernicus: ServiceStatus
     supabase: ServiceStatus
   }
@@ -55,7 +55,7 @@ export default function ServicesPage() {
       degraded: "متدهورة",
       error: "خطأ",
       weather: "خدمة الطقس",
-      blockchain: "خدمة البلوكتشين",
+      sensors: "شبكة الحساسات",
       copernicus: "خدمة الأقمار الصناعية",
       supabase: "قاعدة البيانات",
       lastUpdate: "آخر تحديث",
@@ -70,7 +70,7 @@ export default function ServicesPage() {
       degraded: "Limited",
       error: "Offline",
       weather: "Weather Service",
-      blockchain: "Blockchain Service",
+      sensors: "Sensor Network",
       copernicus: "Satellite Service",
       supabase: "Database",
       lastUpdate: "Last Update",

@@ -36,12 +36,13 @@
   - `app/api/ai-assistant/route.ts` - نقطة نهاية المساعد الذكي
   - `app/dashboard/ai-assistant/page.tsx` - صفحة المساعد الذكي
 
-### 5. Ethereum Blockchain (البلوكتشين)
-- **الحالة**: ✅ يعمل على Sepolia Testnet
-- **الاستخدام**: العقود الذكية والـ NFTs
+### 5. SensorHub API (شبكة الحساسات)
+- **الحالة**: ✅ يعمل (يتطلب نقطة نهاية صحية)
+- **الاستخدام**: جمع بيانات الحساسات الأرضية لتغذية التحليلات الذكية
 - **الملفات**:
-  - `lib/blockchain/contract.ts` - تفاعل العقود الذكية
-  - `app/dashboard/blockchain/page.tsx` - صفحة البلوكتشين
+  - `lib/services/sensors.ts` - فحص صحة شبكة الحساسات
+  - `app/dashboard/agronomy-insights/page.tsx` - لوحة تحليلات المحاصيل
+  - `app/api/services/health/route.ts` - تكامل حالة الخدمات
 
 ### 6. Stripe (المدفوعات)
 - **الحالة**: ✅ مُكوّن
@@ -66,9 +67,9 @@ curl http://localhost:3003/api/services/health
       "status": "success",
       "message": "OpenWeather connection successful"
     },
-    "blockchain": {
+    "sensors": {
       "status": "success",
-      "message": "Blockchain connection successful"
+      "message": "Sensor network reachable"
     },
     "copernicus": {
       "status": "success",
@@ -96,12 +97,13 @@ OPENWEATHER_API_KEY=your-key-here
 OPENAI_API_KEY=your-key-here
 COPERNICUS_CLIENT_ID=your-id-here
 COPERNICUS_CLIENT_SECRET=your-secret-here
+NEXT_PUBLIC_SENSORHUB_API_URL=https://sensorhub.example.com
+SENSORHUB_API_KEY=optional-key
 \`\`\`
 
 ### مكشوفة (تحتاج تجديد) - Exposed (Need Renewal)
 \`\`\`env
-NEXT_PUBLIC_INFURA_API_KEY=c39b028e09be4c268110c1dcc81b3ebc
-NEXT_PUBLIC_ETHERSCAN_API_KEY=RKVSW4VI28GAW1VNZHQEC538Q1M9P2M49S
+NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=pk.eyJ1IjoidGVzdCIsImEiOiJja2YyZ3hqazIwMWpwMnJtMnN5b3B5Z3g0In0.example
 \`\`\`
 
 ## الصفحات المتاحة - Available Pages
@@ -112,7 +114,7 @@ NEXT_PUBLIC_ETHERSCAN_API_KEY=RKVSW4VI28GAW1VNZHQEC538Q1M9P2M49S
 | الطقس | `/dashboard/weather` | OpenWeather |
 | المساعد الذكي | `/dashboard/ai-assistant` | Groq |
 | مراقبة المحاصيل | `/dashboard/crop-monitoring` | Copernicus, Supabase |
-| البلوكتشين | `/dashboard/blockchain` | Ethereum, Infura |
+| تحليلات المحاصيل | `/dashboard/agronomy-insights` | SensorHub API, Copernicus |
 | حالة الخدمات | `/dashboard/services` | جميع الخدمات |
 | الشركاء | `/partners` | - |
 
@@ -127,13 +129,15 @@ echo $OPENWEATHER_API_KEY
 curl "https://api.openweathermap.org/data/2.5/weather?q=Cairo,EG&appid=YOUR_KEY&units=metric"
 \`\`\`
 
-### البلوكتشين لا يعمل
+### شبكة الحساسات لا تعمل
 \`\`\`bash
-# تحقق من RPC URL
-curl https://sepolia.infura.io/v3/YOUR_KEY \
-  -X POST \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}'
+# تحقق من نقطة النهاية الصحية
+curl "$NEXT_PUBLIC_SENSORHUB_API_URL/health" \\
+  -H "X-API-Key: $SENSORHUB_API_KEY"
+
+# استرجع آخر قراءات للتأكد من تدفق البيانات
+curl "$NEXT_PUBLIC_SENSORHUB_API_URL/telemetry/latest" \\
+  -H "X-API-Key: $SENSORHUB_API_KEY"
 \`\`\`
 
 ### الأقمار الصناعية لا تعمل
@@ -164,4 +168,4 @@ curl https://sepolia.infura.io/v3/YOUR_KEY \
 - [OpenWeather API](https://openweathermap.org/api)
 - [Copernicus Dataspace](https://dataspace.copernicus.eu)
 - [Groq API](https://console.groq.com)
-- [Ethereum Docs](https://ethereum.org/developers)
+- [SensorHub API Docs](https://example.com/sensorhub/docs)

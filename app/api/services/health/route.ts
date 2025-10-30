@@ -1,17 +1,17 @@
 import { testWeatherConnection } from "@/lib/services/weather"
-import { testBlockchainConnection } from "@/lib/services/blockchain"
+import { testSensorNetworkConnection } from "@/lib/services/sensors"
 import { testCopernicusConnection } from "@/lib/services/copernicus"
 
 export async function GET() {
   try {
-    const [weather, blockchain, copernicus] = await Promise.all([
+    const [weather, sensors, copernicus] = await Promise.all([
       testWeatherConnection(),
-      testBlockchainConnection(),
+      testSensorNetworkConnection(),
       testCopernicusConnection(),
     ])
 
     const allHealthy =
-      weather.status === "success" && blockchain.status === "success" && copernicus.status === "success"
+      weather.status === "success" && sensors.status === "success" && copernicus.status === "success"
 
     return Response.json(
       {
@@ -19,7 +19,7 @@ export async function GET() {
         timestamp: new Date().toISOString(),
         services: {
           weather,
-          blockchain,
+          sensors,
           copernicus,
           supabase: {
             status: "success",

@@ -129,7 +129,7 @@ adham-agritech/
 │   ├── dashboard/         # مكونات لوحة التحكم
 │   └── ui/               # مكونات الواجهة
 ├── lib/                   # مكتبات مساعدة
-│   ├── blockchain/        # خدمات البلوكشين
+│   ├── agronomy-insights/ # تحليلات المحاصيل بالذكاء الاصطناعي
 │   ├── satellite/         # خدمات الأقمار الصناعية
 │   ├── services/          # خدمات عامة
 │   └── supabase/          # إعدادات Supabase
