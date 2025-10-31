@@ -1,4 +1,5 @@
 name: codex
+
 on:
   workflow_dispatch:
 
@@ -8,6 +9,7 @@ permissions:
 jobs:
   validate-vision:
     name: Validate Architectural Vision
+
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repo
