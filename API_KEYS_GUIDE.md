@@ -42,12 +42,12 @@
 *الحالة:* ✅ *يعمل بنجاح 100%*
 
 ```env
-NEXT_PUBLIC_SUPABASE_URL=https://mxnkwudqxtgduhenrgvm.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14bmt3dWRxeHRnZHVoZW5yZ3ZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMzODkwMDUsImV4cCI6MjA2ODk2NTAwNX0.yVugFF3oc0aRry4UddG8pGdarX0iNUq6g_ZrZJdz3gc
+NEXT_PUBLIC_SUPABASE_URL=YOUR_SUPABASE_URL
+NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
 ```
 
 *التفاصيل:*
-- *المشروع:* mxnkwudqxtgduhenrgvm.supabase.co
+- *المشروع:* YOUR_SUPABASE_PROJECT_REFERENCE
 - *الصلاحية:* حتى 2068 (43+ سنة)
 - *الحد المجاني:* 500MB قاعدة + 1GB تخزين + 2GB نقل
 
@@ -58,9 +58,9 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzd
 - ✅ تحديثات الوقت الفعلي
 
 *الروابط:*
-- Dashboard: https://supabase.com/dashboard/project/mxnkwudqxtgduhenrgvm
-- Database: https://supabase.com/dashboard/project/mxnkwudqxtgduhenrgvm/editor
-- Auth: https://supabase.com/dashboard/project/mxnkwudqxtgduhenrgvm/auth/users
+- Dashboard: https://supabase.com/dashboard/project/YOUR_SUPABASE_PROJECT_REFERENCE
+- Database: https://supabase.com/dashboard/project/YOUR_SUPABASE_PROJECT_REFERENCE/editor
+- Auth: https://supabase.com/dashboard/project/YOUR_SUPABASE_PROJECT_REFERENCE/auth/users
 
 *الأمان:* ✅ آمن للنشر (Public Anon Key)
 
@@ -71,9 +71,9 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzd
 *الحالة:* ✅ *يعمل بنجاح 100%*
 
 ```env
-COPERNICUS_CLIENT_ID=74fafc7f-e08c-4683-8497-1e4ae9ed03e5
-COPERNICUS_CLIENT_SECRET=dcf68544-20e4-453f-ash-79597e4c-b1bf-467b-98d6-0ccab5a6ac54
-COPERNICUS_USERNAME=adhamlouxor@gmail.com
+COPERNICUS_CLIENT_ID=YOUR_COPERNICUS_CLIENT_ID
+COPERNICUS_CLIENT_SECRET=YOUR_COPERNICUS_CLIENT_SECRET
+COPERNICUS_USERNAME=YOUR_COPERNICUS_USERNAME
 ```
 
 *التفاصيل:*
@@ -108,7 +108,7 @@ COPERNICUS_USERNAME=adhamlouxor@gmail.com
 *الحالة:* ✅ *يعمل بنجاح 100%*
 
 ```env
-OPENAI_API_KEY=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
+OPENAI_API_KEY=YOUR_OPENAI_API_KEY
 ```
 
 *التفاصيل:*
@@ -136,9 +136,9 @@ OPENAI_API_KEY=sk-svcacct-A4jhfM7ndtGSh3IrZ-QNkverjxWVRIeZ2ZfqlERxOeRqOytfZcAkc2
 *الحالة:* ⚠ *يعمل لكن مكشوف - يحتاج تجديد*
 
 ```env
-NEXT_PUBLIC_INFURA_API_KEY=c39b028e09be4c268110c1dcc81b3ebc
-NEXT_PUBLIC_SEPOLIA_RPC_URL=https://sepolia.infura.io/v3/c39b028e09be4c268110c1dcc81b3ebc
-NEXT_PUBLIC_MAINNET_RPC_URL=https://mainnet.infura.io/v3/c39b028e09be4c268110c1dcc81b3ebc
+NEXT_PUBLIC_INFURA_API_KEY=YOUR_INFURA_API_KEY
+NEXT_PUBLIC_SEPOLIA_RPC_URL=https://sepolia.infura.io/v3/YOUR_INFURA_PROJECT_ID
+NEXT_PUBLIC_MAINNET_RPC_URL=https://mainnet.infura.io/v3/YOUR_INFURA_PROJECT_ID
 ```
 
 *التفاصيل:*
@@ -164,7 +164,7 @@ NEXT_PUBLIC_MAINNET_RPC_URL=https://mainnet.infura.io/v3/c39b028e09be4c268110c1d
 *الحالة:* ⚠ *يعمل لكن مكشوف - يحتاج تجديد*
 
 ```env
-NEXT_PUBLIC_ETHERSCAN_API_KEY=RKVSW4VI28GAW1VNZHQEC538Q1M9P2M49S
+NEXT_PUBLIC_ETHERSCAN_API_KEY=YOUR_ETHERSCAN_API_KEY
 ```
 
 *التفاصيل:*
@@ -282,12 +282,12 @@ NEXT_PUBLIC_CHAIN_ID=11155111
 
 ```bash
 # تحقق من Supabase
-curl https://mxnkwudqxtgduhenrgvm.supabase.co/rest/v1/
+curl https://YOUR_SUPABASE_URL/rest/v1/
 
 # تحقق من OpenAI
 curl https://api.openai.com/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer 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" \
+  -H "Authorization: Bearer YOUR_OPENAI_API_KEY" \
   -d '{
     "model": "gpt-4o-mini",
     "messages": [{"role": "user", "content": "مرحباً"}],
@@ -295,13 +295,13 @@ curl https://api.openai.com/v1/chat/completions \
   }'
 
 # تحقق من Infura
-curl https://sepolia.infura.io/v3/c39b028e09be4c268110c1dcc81b3ebc \
+curl https://sepolia.infura.io/v3/YOUR_INFURA_PROJECT_ID \
   -X POST \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}'
 
 # تحقق من Etherscan
-curl "https://api-sepolia.etherscan.io/api?module=account&action=balance&address=0xAff150d1F86D37c13b6b764f3F62569f4fE27c89&apikey=RKVSW4VI28GAW1VNZHQEC538Q1M9P2M49S"
+curl "https://api-sepolia.etherscan.io/api?module=account&action=balance&address=0xAff150d1F86D37c13b6b764f3F62569f4fE27c89&apikey=YOUR_ETHERSCAN_API_KEY"
 ```
 
 ### 🔴 الخطوة 2: الحصول على OpenWeather API (5 دقائق)
@@ -408,7 +408,7 @@ http://localhost:3003
 
 *إذا واجهت مشاكل:*
 
-1. *Supabase:* https://supabase.com/dashboard/project/mxnkwudqxtgduhenrgvm/settings/support
+1. *Supabase:* https://supabase.com/dashboard/project/YOUR_SUPABASE_PROJECT_REFERENCE/settings/support
 2. *OpenWeather:* https://openweathermap.org/faq
 3. *OpenAI:* https://help.openai.com/
 4. *Copernicus:* https://forum.dataspace.copernicus.eu/

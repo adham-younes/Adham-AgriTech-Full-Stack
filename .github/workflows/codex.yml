@@ -1,0 +1,29 @@
+name: codex
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-vision:
+    name: Validate Architectural Vision
+
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Validate vision document exists
+        run: |
+          if [ -f "docs/architecture/adham-agritech-vision.md" ]; then
+            echo " Vision document found"
+            echo "Document size: $(wc -l < docs/architecture/adham-agritech-vision.md) lines"
+            echo ""
+            echo "First 10 lines:"
+            head -n 10 docs/architecture/adham-agritech-vision.md
+          else
+            echo " Vision document not found"
+            exit 1
+          fi

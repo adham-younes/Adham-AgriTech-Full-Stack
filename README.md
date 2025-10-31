@@ -204,9 +204,9 @@ npm run start
 ## 📊 المراقبة
 
 ### Supabase Dashboard
-- [Database](https://supabase.com/dashboard/project/mxnkwudqxtgduhenrgvm/editor)
-- [Auth](https://supabase.com/dashboard/project/mxnkwudqxtgduhenrgvm/auth/users)
-- [API](https://supabase.com/dashboard/project/mxnkwudqxtgduhenrgvm/api)
+- [Database](https://supabase.com/dashboard/project/YOUR_SUPABASE_PROJECT_REFERENCE/editor)
+- [Auth](https://supabase.com/dashboard/project/YOUR_SUPABASE_PROJECT_REFERENCE/auth/users)
+- [API](https://supabase.com/dashboard/project/YOUR_SUPABASE_PROJECT_REFERENCE/api)
 
 ### Vercel Dashboard
 - [Deployments](https://vercel.com/dashboard)

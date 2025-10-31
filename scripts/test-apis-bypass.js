@@ -72,19 +72,28 @@ async function testExternalAPIs() {
   // Test Supabase
   try {
     log('\n🔍 Testing Supabase...', 'blue');
-    const response = await makeRequest('https://mxnkwudqxtgduhenrgvm.supabase.co/rest/v1/', {
-      headers: {
-        'apikey': process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-        'Authorization': `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`
-      }
-    });
-    
-    if (response.status === 200) {
-      log('✅ Supabase: Working perfectly!', 'green');
-      results.supabase = true;
-    } else {
-      log(`❌ Supabase: Error ${response.status}`, 'red');
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    if (!supabaseUrl || !supabaseKey) {
+      log('⚠️  Supabase: URL or anon key not configured.', 'yellow');
       results.supabase = false;
+    } else {
+      const baseUrl = supabaseUrl.endsWith('/') ? supabaseUrl.slice(0, -1) : supabaseUrl;
+      const response = await makeRequest(`${baseUrl}/rest/v1/`, {
+        headers: {
+          apikey: supabaseKey,
+          Authorization: `Bearer ${supabaseKey}`
+        }
+      });
+
+      if (response.status === 200) {
+        log('✅ Supabase: Working perfectly!', 'green');
+        results.supabase = true;
+      } else {
+        log(`❌ Supabase: Error ${response.status}`, 'red');
+        results.supabase = false;
+      }
     }
   } catch (error) {
     log(`❌ Supabase: ${error.message}`, 'red');
@@ -123,26 +132,34 @@ async function testExternalAPIs() {
   // Test Infura
   try {
     log('\n⛓️  Testing Infura...', 'blue');
-    const response = await makeRequest('https://sepolia.infura.io/v3/c39b028e09be4c268110c1dcc81b3ebc', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        method: 'eth_blockNumber',
-        params: [],
-        id: 1
-      })
-    });
-    
-    if (response.status === 200 && response.data.result) {
-      log('✅ Infura: Working perfectly!', 'green');
-      log(`   Latest block: ${parseInt(response.data.result, 16)}`, 'green');
-      results.infura = true;
-    } else {
-      log(`❌ Infura: Error ${response.status}`, 'red');
+    const projectId = process.env.NEXT_PUBLIC_INFURA_API_KEY || process.env.INFURA_PROJECT_ID;
+    const rpcUrl = process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || (projectId ? `https://sepolia.infura.io/v3/${projectId}` : null);
+
+    if (!rpcUrl) {
+      log('⚠️  Infura: Project ID or RPC URL not configured.', 'yellow');
       results.infura = false;
+    } else {
+      const response = await makeRequest(rpcUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          method: 'eth_blockNumber',
+          params: [],
+          id: 1
+        })
+      });
+
+      if (response.status === 200 && response.data.result) {
+        log('✅ Infura: Working perfectly!', 'green');
+        log(`   Latest block: ${parseInt(response.data.result, 16)}`, 'green');
+        results.infura = true;
+      } else {
+        log(`❌ Infura: Error ${response.status}`, 'red');
+        results.infura = false;
+      }
     }
   } catch (error) {
     log(`❌ Infura: ${error.message}`, 'red');
