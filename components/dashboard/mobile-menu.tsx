@@ -21,6 +21,7 @@ import {
   Activity,
   Menu,
   X,
+  BookOpen,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
@@ -44,6 +45,7 @@ const navigation = [
   { name: "السوق", nameEn: "Marketplace", href: "/dashboard/marketplace", icon: ShoppingCart },
   { name: "المنتدى", nameEn: "Forum", href: "/dashboard/forum", icon: Users },
   { name: "حالة الخدمات", nameEn: "Services", href: "/dashboard/services", icon: Activity },
+  { name: "مكتبة المعرفة", nameEn: "Knowledge Hub", href: "/knowledge", icon: BookOpen },
   { name: "الشركاء", nameEn: "Partners", href: "/partners", icon: Handshake },
 ]
 

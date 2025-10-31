@@ -1,0 +1,5 @@
+"Field","Anomaly","Index","Deviation","Priority","Assigned To","Next Action (EN)","Next Action (AR)","Next Action (FR)"
+"North Pivot","Biomass Drop","NDVI","-0.18","High","A. Rahman","Schedule drone flyover within 24h","جدولة تصوير بالطائرة خلال 24 ساعة","Programmer un survol drone sous 24h"
+"West Block","Moisture Spike","SAR","+0.12","Medium","S. Kader","Validate with soil probe and capture photos","التحقق بواسطة مجس التربة والتقاط صور","Valider par sonde et photos"
+"South Ridge","Thermal Stress","LST","+4°C","High","M. Karim","Trigger irrigation crew with cooling set","إرسال فريق الري مع إعداد التبريد","Déclencher l'équipe d'irrigation avec un cycle rafraîchissant"
+"Central Flats","Weed Pressure","NDVI texture","+15%","Low","J. Benali","Plan herbicide spot treatment","التخطيط لمعالجة موضعية بالمبيد","Planifier un traitement herbicide localisé"

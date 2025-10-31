@@ -1,0 +1,6 @@
+"Module","Parameter","Week","Stage","Target","Observed","Action (EN)","Action (AR)","Action (FR)"
+"Climate","VPD","Week 14","Vegetative","0.7","0.55","Reduce fogging cycles","تقليل دورات الضباب","Réduire les cycles de brumisation"
+"Climate","CO2","Week 14","Vegetative","950","780","Increase CO2 injection during daylight","زيادة حقن ثاني أكسيد الكربون خلال النهار","Augmenter l'apport de CO2 en journée"
+"Irrigation","Drain Ratio","Week 14","Vegetative","25%","18%","Extend irrigation duration by 30 seconds","إطالة مدة الري بمقدار 30 ثانية","Allonger l'irrigation de 30 secondes"
+"Energy","Heating Load","Week 14","Vegetative","--","+12%","Audit heat curtains for leaks","مراجعة ستائر التدفئة بحثًا عن التسرب","Vérifier les écrans thermiques pour les fuites"
+"Labor","Scouting Hours","Week 14","Vegetative","45","38","Add afternoon pest scouting shift","إضافة وردية تفقد آفات بعد الظهر","Ajouter une ronde de dépistage l'après-midi"

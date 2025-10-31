@@ -21,6 +21,7 @@ import {
   Satellite,
   Code,
   Lock,
+  BookOpen,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { ROUTE_FEATURE_MAP } from "@/lib/domain/types/billing"
@@ -48,6 +49,7 @@ const navigation = [
   { name: "Services", href: "/dashboard/services", icon: Activity },
   { name: "Satellite", href: "/dashboard/satellite", icon: Satellite },
   { name: "Features", href: "/dashboard/features", icon: Code },
+  { name: "Knowledge Hub", href: "/knowledge", icon: BookOpen },
   { name: "Partners", href: "/partners", icon: Handshake },
 ]
 

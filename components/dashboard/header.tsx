@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -10,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Bell, LogOut, User, Settings } from "lucide-react"
+import { Bell, LogOut, User, Settings, BookOpen } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
 import { MobileMenu } from "./mobile-menu"
@@ -50,6 +51,16 @@ export function DashboardHeader({ user, profile }: HeaderProps) {
       </div>
 
       <div className="flex items-center gap-2 sm:gap-3">
+        <Button
+          asChild
+          variant="outline"
+          className="hidden border-primary/40 bg-primary/10 text-xs font-semibold uppercase tracking-wide text-primary hover:border-primary hover:bg-primary/20 sm:inline-flex"
+        >
+          <Link href="/knowledge" className="flex items-center gap-2">
+            <BookOpen className="h-4 w-4" />
+            Knowledge Hub
+          </Link>
+        </Button>
         {/* Notifications */}
         <Button
           variant="ghost"

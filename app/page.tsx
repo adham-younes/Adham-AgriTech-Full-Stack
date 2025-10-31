@@ -1,10 +1,25 @@
 "use client"
 
 import type React from "react"
+import { useMemo } from "react"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
-import { Sprout, Leaf, Droplets, Cloud, BarChart3, MessageSquare, Sparkles, Shield, Zap } from "lucide-react"
+import {
+  Sprout,
+  Leaf,
+  Droplets,
+  Cloud,
+  BarChart3,
+  MessageSquare,
+  Sparkles,
+  Shield,
+  Zap,
+  BookOpen,
+  FileText,
+  ArrowRight,
+} from "lucide-react"
 import LanguageToggle from "@/components/language-toggle"
+import { knowledgeCategories } from "@/lib/knowledge-data"
 
 // Force redeploy trigger for DNS update
 export default function HomePage() {
@@ -12,9 +27,39 @@ export default function HomePage() {
     <div className="flex min-h-screen flex-col bg-background">
       {/* Header with language toggle */}
       <header className="sticky top-0 z-50 border-b border-primary/20 bg-background/80 backdrop-blur-xl px-4 sm:px-6 py-4">
-        <div className="mx-auto max-w-7xl flex items-center justify-between">
-          <div className="text-xl sm:text-2xl font-bold text-primary">Adham AgriTech</div>
-          <LanguageToggle />
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-6">
+          <Link href="/" className="flex items-center gap-3 text-primary">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/20 text-primary shadow-inner">
+              <Sprout className="h-5 w-5" />
+            </span>
+            <div className="text-left">
+              <p className="text-lg font-semibold">Adham AgriTech</p>
+              <p className="text-xs uppercase tracking-wide text-primary/80">Knowledge-first farming</p>
+            </div>
+          </Link>
+          <nav className="hidden items-center gap-6 text-sm font-medium text-muted-foreground md:flex">
+            <Link href="/knowledge" className="transition hover:text-primary">
+              Knowledge Hub
+            </Link>
+            <Link href="/knowledge/reports" className="transition hover:text-primary">
+              Report Templates
+            </Link>
+            <Link href="/partners" className="transition hover:text-primary">
+              Partners
+            </Link>
+            <Link href="/dashboard" className="transition hover:text-primary">
+              Workspace Login
+            </Link>
+          </nav>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/knowledge"
+              className="hidden rounded-full border border-primary/30 px-4 py-2 text-sm font-semibold text-primary transition hover:border-primary hover:bg-primary/10 sm:inline-flex"
+            >
+              Explore knowledge
+            </Link>
+            <LanguageToggle />
+          </div>
         </div>
       </header>
 
@@ -34,13 +79,13 @@ export default function HomePage() {
           </div>
 
           <h1 className="mb-4 sm:mb-6 text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-bold tracking-tight bg-gradient-to-b from-white via-white to-white/60 bg-clip-text text-transparent drop-shadow-2xl">
-            Adham AgriTech
+            Knowledge-powered agronomy for every grower
           </h1>
           <p className="mb-3 sm:mb-4 text-xl sm:text-3xl font-bold text-primary drop-shadow-glow">
-            Smart Agriculture Platform
+            Learn, experiment, then activate the Adham workspace
           </p>
           <p className="mx-auto mb-8 sm:mb-12 max-w-2xl text-base sm:text-lg text-gray-400 leading-relaxed">
-            Comprehensive farm management platform fusing AI, satellite intelligence, and sensor telemetry to maximize yield, reduce inputs, and protect every hectare in real time
+            Dive into multilingual guides on smart farming, precision agriculture, greenhouse climate control, and satellite monitoring before connecting live telemetry. Our public knowledge hub brings AI insights and field checklists to your team without a subscription.
           </p>
 
           <div className="flex flex-col gap-3 sm:gap-4 sm:flex-row sm:justify-center">
@@ -49,9 +94,9 @@ export default function HomePage() {
               size="lg"
               className="text-base sm:text-lg shadow-3d shadow-primary/50 hover:shadow-primary/70 hover:scale-105 transition-all duration-300"
             >
-              <Link href="/dashboard">
-                <Sparkles className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
-                Explore Platform
+              <Link href="/knowledge">
+                <BookOpen className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
+                Explore Knowledge Hub
               </Link>
             </Button>
             <Button
@@ -60,11 +105,27 @@ export default function HomePage() {
               variant="outline"
               className="text-base sm:text-lg glass-card border-primary/30 hover:border-primary/60 hover:scale-105 transition-all duration-300 bg-transparent"
             >
-              <Link href="/dashboard/satellite">View Satellite Map</Link>
+              <Link href="/knowledge/reports">
+                <FileText className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
+                Download Sample Reports
+              </Link>
+            </Button>
+            <Button
+              asChild
+              size="lg"
+              variant="secondary"
+              className="text-base sm:text-lg glass-card border border-primary/30 bg-primary/10 text-primary hover:bg-primary/20 hover:text-primary"
+            >
+              <Link href="/dashboard">
+                <Sparkles className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
+                Enter Workspace
+              </Link>
             </Button>
           </div>
         </div>
       </section>
+
+      <EducationPreview />
 
       <section className="px-4 sm:px-6 py-12 sm:py-20 relative">
         <div className="absolute inset-0 bg-gradient-to-b from-background via-primary/5 to-background" />
@@ -73,7 +134,9 @@ export default function HomePage() {
             <h2 className="mb-3 sm:mb-4 text-3xl sm:text-4xl md:text-5xl font-bold bg-gradient-to-b from-white to-gray-400 bg-clip-text text-transparent">
               Platform Features
             </h2>
-            <p className="text-base sm:text-lg text-gray-400">Advanced solutions for efficient farm management</p>
+            <p className="text-base sm:text-lg text-gray-400">
+              Apply what you learn in the knowledge hub inside the Adham workspace when you are ready for automation.
+            </p>
           </div>
           <div className="grid gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3">
             <FeatureCard
@@ -127,36 +190,121 @@ export default function HomePage() {
           <div className="glass-card p-8 sm:p-12 rounded-3xl shadow-3d">
             <Zap className="h-12 w-12 sm:h-16 sm:w-16 text-primary mx-auto mb-4 sm:mb-6 drop-shadow-glow" />
             <h2 className="mb-4 sm:mb-6 text-3xl sm:text-4xl md:text-5xl font-bold bg-gradient-to-b from-white to-gray-400 bg-clip-text text-transparent">
-              Ready to Improve Your Farm's Productivity?
+              Learn first. Automate next.
             </h2>
             <p className="mb-6 sm:mb-8 text-base sm:text-lg text-gray-400">
-              Join thousands of farmers using Adham AgriTech to manage their farms
+              Start in the knowledge hub, practice with downloadable reports, and upgrade to the workspace when you need live data automation.
             </p>
-            <Button
-              asChild
-              size="lg"
-              className="text-base sm:text-lg shadow-3d shadow-primary/50 hover:shadow-primary/70 hover:scale-105 transition-all duration-300"
-            >
-              <Link href="/dashboard">
-                <Sparkles className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
-                Get Started
-              </Link>
-            </Button>
+            <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
+              <Button
+                asChild
+                size="lg"
+                className="text-base sm:text-lg shadow-3d shadow-primary/50 hover:shadow-primary/70 hover:scale-105 transition-all duration-300"
+              >
+                <Link href="/knowledge">
+                  <BookOpen className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
+                  Visit Knowledge Hub
+                </Link>
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="text-base sm:text-lg glass-card border-primary/30 hover:border-primary/60 hover:scale-105 transition-all duration-300 bg-transparent"
+              >
+                <Link href="/dashboard">
+                  <Sparkles className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
+                  Activate Workspace
+                </Link>
+              </Button>
+            </div>
           </div>
         </div>
       </section>
 
       <footer className="border-t border-primary/20 bg-background/50 backdrop-blur-xl px-4 sm:px-6 py-6 sm:py-8">
         <div className="mx-auto max-w-6xl">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4">
-            <p className="text-xs sm:text-sm text-gray-400">© 2025 Adham AgriTech. All rights reserved.</p>
-            <Link href="/partners" className="text-xs sm:text-sm text-primary hover:text-primary/80 transition-colors">
-              Our Partners
-            </Link>
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 text-xs sm:text-sm text-gray-400">
+            <p>© {new Date().getFullYear()} Adham AgriTech. Empowering resilient agriculture.</p>
+            <div className="flex flex-wrap items-center gap-4 text-primary">
+              <Link href="/knowledge" className="hover:text-primary/80 transition-colors">
+                Knowledge Hub
+              </Link>
+              <Link href="/knowledge/reports" className="hover:text-primary/80 transition-colors">
+                Report Templates
+              </Link>
+              <Link href="/dashboard" className="hover:text-primary/80 transition-colors">
+                Workspace Login
+              </Link>
+              <Link href="/partners" className="hover:text-primary/80 transition-colors">
+                Our Partners
+              </Link>
+            </div>
           </div>
         </div>
       </footer>
     </div>
+  )
+}
+
+function EducationPreview() {
+  const spotlight = useMemo(() => knowledgeCategories.slice(0, 3), [])
+
+  return (
+    <section className="px-4 sm:px-6 py-12 sm:py-20 bg-background">
+      <div className="mx-auto max-w-6xl">
+        <div className="mb-10 text-center">
+          <span className="inline-flex items-center gap-2 rounded-full bg-primary/15 px-4 py-1 text-xs font-semibold uppercase tracking-wide text-primary">
+            <BookOpen className="h-4 w-4" />
+            Knowledge pathways
+          </span>
+          <h2 className="mt-4 text-3xl font-bold sm:text-5xl">Start with our most requested guides</h2>
+          <p className="mt-3 text-base text-gray-400 sm:text-lg">
+            Understand smart farming foundations, precision agriculture workflows, and greenhouse climate operations in Arabic, English, and French.
+          </p>
+        </div>
+        <div className="grid gap-6 lg:grid-cols-3">
+          {spotlight.map((category) => (
+            <div
+              key={category.slug}
+              className="group rounded-3xl border border-primary/20 bg-background/70 p-6 shadow-3d transition hover:-translate-y-1 hover:border-primary/50"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-xl font-semibold text-white">{category.title}</h3>
+                <span className="rounded-full border border-primary/30 px-3 py-1 text-xs uppercase tracking-wide text-primary">
+                  {Object.keys(category.languages).length} languages
+                </span>
+              </div>
+              <p className="mt-3 text-sm text-gray-400">{category.tagline}</p>
+              <ul className="mt-4 space-y-2 text-xs text-gray-400">
+                {category.focusAreas.slice(0, 3).map((focus) => (
+                  <li key={focus} className="flex items-center gap-2">
+                    <span className="h-1.5 w-1.5 rounded-full bg-primary shadow-glow" />
+                    {focus}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-6 flex flex-col gap-3">
+                <Link
+                  href={`/knowledge/${category.slug}`}
+                  className="inline-flex items-center gap-2 text-sm font-semibold text-primary transition hover:text-primary/80"
+                >
+                  Dive into pathway
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link
+                  href={{ pathname: "/knowledge/reports", query: { focus: category.slug } }}
+                  className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-gray-400 transition hover:text-primary"
+                >
+                  Preview sample reports
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
   )
 }
 

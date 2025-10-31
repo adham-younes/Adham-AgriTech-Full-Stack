@@ -133,7 +133,9 @@ dist
 
 # Gatsby files
 .cache/
-public
+public/*
+!public/reports/
+!public/reports/*
 
 # Storybook build outputs
 .out

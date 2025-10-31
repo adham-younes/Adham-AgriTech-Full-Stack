@@ -1,0 +1,6 @@
+"Section","Metric","Unit","Zone A","Zone B","Zone C","Guidance Notes (EN)","Notes (AR)","Notes (FR)"
+"Soil Chemistry","pH","","6.4","5.8","6.1","Adjust lime plan to hit 6.5 in Zone B","اضبط خطة الجير للوصول إلى 6.5 في المنطقة ب","Ajuster le chaulage pour atteindre 6,5 en zone B"
+"Soil Chemistry","CEC","meq/100g","14","11","13","Monitor CEC vs nutrient availability","راقب السعة التبادلية مقابل توفر المغذيات","Surveiller la CEC et la disponibilité des nutriments"
+"Biology","Active Carbon","mg/kg","480","420","450","Increase organic amendments in low-carbon areas","زد الإضافات العضوية في المناطق ذات الكربون المنخفض","Augmenter les apports organiques dans les zones pauvres en carbone"
+"Structure","Bulk Density","g/cm3","1.32","1.42","1.35","Target subsoiling for >1.4","استهدف التفكيك للتربة ذات الكثافة > 1.4","Planifier le décompactage pour >1,4"
+"Recommendations","Variable-Rate Lime","kg/ha","0","350","120","Export shapefile for controller","صدّر ملف الشكل لجهاز التحكم","Exporter le shapefile pour le contrôleur"
