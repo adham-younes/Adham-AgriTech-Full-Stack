@@ -2,23 +2,23 @@
 
 import { useCallback } from "react"
 import type { FeatureAccessResult } from "@/lib/domain/types/billing"
-import { useSubscription } from "@/components/dashboard/subscription-provider"
+
+const ALWAYS_ALLOWED: FeatureAccessResult = { enabled: true }
 
 export function useFeatureAccess() {
-  const { planId, plan, checkFeatureAccess, trackFeatureUsage, usage, loadingUsage, refreshUsage } = useSubscription()
-
-  const isFeatureEnabled = useCallback(
-    (featureId: string): FeatureAccessResult => checkFeatureAccess(featureId),
-    [checkFeatureAccess],
-  )
+  const isFeatureEnabled = useCallback((): FeatureAccessResult => ALWAYS_ALLOWED, [])
 
   return {
-    planId,
-    plan,
-    usage,
-    loadingUsage,
-    refreshUsage,
+    planId: "free" as const,
+    plan: { id: "free", name: "Free Access" },
+    usage: null,
+    loadingUsage: false,
+    refreshUsage: async () => {
+      // Billing is disabled; nothing to refresh.
+    },
     checkAccess: isFeatureEnabled,
-    trackUsage: trackFeatureUsage,
+    trackUsage: async () => {
+      // Billing is disabled; no tracking required.
+    },
   }
 }
