@@ -1,99 +1,57 @@
 # ===========================================
 # Adham AgriTech - Vercel Environment Setup (PowerShell)
 # ===========================================
-# Run this script to upload environment variables to Vercel without embedding secrets.
+# Run this script to upload all environment variables to Vercel
 # Usage: .\vercel-env-setup.ps1
 
-Set-StrictMode -Version Latest
-$ErrorActionPreference = 'Stop'
-
-function Require-VercelCli {
-    if (-not (Get-Command vercel -ErrorAction SilentlyContinue)) {
-        Write-Error "The Vercel CLI is not installed or not on the PATH."
-    }
-}
-
-function Read-Secret {
-    param(
-        [Parameter(Mandatory)] [string] $VariableName,
-        [Parameter(Mandatory)] [string] $Prompt
-    )
-
-    $value = [Environment]::GetEnvironmentVariable($VariableName)
-    if (-not $value) {
-        $value = Read-Host "$Prompt"
-    }
-
-    if (-not $value) {
-        Write-Warning "Skipping $VariableName because no value was provided."
-        return $null
-    }
-
-    return $value
-}
-
-function Set-VercelEnv {
-    param(
-        [Parameter(Mandatory)] [string] $VariableName,
-        [Parameter(Mandatory)] [string] $Prompt,
-        [string[]] $Environments = @('production', 'preview')
-    )
-
-    $secretValue = Read-Secret -VariableName $VariableName -Prompt $Prompt
-    if (-not $secretValue) {
-        return
-    }
-
-    foreach ($env in $Environments) {
-        try {
-            vercel env rm $VariableName $env --yes | Out-Null
-        } catch {
-            # Ignore errors when the variable does not exist yet
-        }
-        $secretValue | vercel env add $VariableName $env | Out-Null
-    }
-    Write-Host "✅ $VariableName configured for $($Environments -join ', ')" -ForegroundColor Green
-}
-
-Require-VercelCli
 Write-Host "🚀 Setting up Vercel Environment Variables..." -ForegroundColor Green
+Write-Host ""
 
 # Database & Authentication
-Set-VercelEnv -VariableName 'NEXT_PUBLIC_SUPABASE_URL' -Prompt 'Enter your Supabase URL'
-Set-VercelEnv -VariableName 'NEXT_PUBLIC_SUPABASE_ANON_KEY' -Prompt 'Enter your Supabase anon key'
-Set-VercelEnv -VariableName 'SUPABASE_SERVICE_ROLE_KEY' -Prompt 'Enter your Supabase service role key' -Environments @('production')
+Write-Host "📦 Setting Supabase variables..." -ForegroundColor Cyan
+"https://mxnkwudqxtgduhenrgvm.supabase.co" | vercel env add NEXT_PUBLIC_SUPABASE_URL production
+"https://mxnkwudqxtgduhenrgvm.supabase.co" | vercel env add NEXT_PUBLIC_SUPABASE_URL preview
+"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14bmt3dWRxeHRnZHVoZW5yZ3ZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzQ5MjM4NzAsImV4cCI6MjA1MDQ5OTg3MH0.YLbYwqN8BQ3wXqLzQkRvK7J9X2mP1nR4sT5vU6wX8yA" | vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production
+"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14bmt3dWRxeHRnZHVoZW5yZ3ZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzQ5MjM4NzAsImV4cCI6MjA1MDQ5OTg3MH0.YLbYwqN8BQ3wXqLzQkRvK7J9X2mP1nR4sT5vU6wX8yA" | vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY preview
 
 # Weather API
-Set-VercelEnv -VariableName 'OPENWEATHER_API_KEY' -Prompt 'Enter your OpenWeather API key'
+Write-Host "🌤️ Setting Weather API..." -ForegroundColor Cyan
+"bf14cf140dd3f8ddfd62b4fd9f6f9795" | vercel env add OPENWEATHER_API_KEY production preview
 
 # AI Services
-Set-VercelEnv -VariableName 'GROQ_API_KEY' -Prompt 'Enter your Groq API key'
-Set-VercelEnv -VariableName 'OPENAI_API_KEY' -Prompt 'Enter your OpenAI API key'
-Set-VercelEnv -VariableName 'GOOGLE_AI_API_KEY' -Prompt 'Enter your Google AI API key'
+Write-Host "🤖 Setting AI Services..." -ForegroundColor Cyan
+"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" | vercel env add GROQ_API_KEY production preview
+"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" | vercel env add OPENAI_API_KEY production preview
+"AIzaSyCjVqxv4vy8gXy3O0BNEp9dAB_UBKI2mh0" | vercel env add GOOGLE_AI_API_KEY production preview
 
 # Mapping Service
-Set-VercelEnv -VariableName 'NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN' -Prompt 'Enter your Mapbox access token'
+Write-Host "🗺️ Setting Mapbox..." -ForegroundColor Cyan
+"sk.eyJ1IjoiYWRoYW15b3VuZXMiLCJhIjoiY21oNG9hazRhMXU3ZDJtcjQ3dHRuc294eCJ9.HxS1sq3AKWkeq4r_Yx73MA" | vercel env add NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN production preview
 
 # Satellite Data
-Set-VercelEnv -VariableName 'COPERNICUS_CLIENT_ID' -Prompt 'Enter your Copernicus client ID'
-Set-VercelEnv -VariableName 'COPERNICUS_CLIENT_SECRET' -Prompt 'Enter your Copernicus client secret'
-Set-VercelEnv -VariableName 'COPERNICUS_USERNAME' -Prompt 'Enter your Copernicus username'
+Write-Host "🛰️ Setting Copernicus..." -ForegroundColor Cyan
+"74fafc7f-e08c-4683-8497-1e4ae9ed03e5" | vercel env add COPERNICUS_CLIENT_ID production preview
+"dcf68544-20e4-453f-ash-79597e4c-b1bf-467b-98d6-0ccab5a6ac54" | vercel env add COPERNICUS_CLIENT_SECRET production preview
+"adhamlouxor@gmail.com" | vercel env add COPERNICUS_USERNAME production preview
 
 # Firebase Services
-Set-VercelEnv -VariableName 'NEXT_PUBLIC_FIREBASE_API_KEY' -Prompt 'Enter your Firebase Web API key'
-Set-VercelEnv -VariableName 'NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN' -Prompt 'Enter your Firebase Auth domain'
-Set-VercelEnv -VariableName 'NEXT_PUBLIC_FIREBASE_PROJECT_ID' -Prompt 'Enter your Firebase project ID'
-Set-VercelEnv -VariableName 'NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET' -Prompt 'Enter your Firebase storage bucket'
-Set-VercelEnv -VariableName 'NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID' -Prompt 'Enter your Firebase messaging sender ID'
-Set-VercelEnv -VariableName 'NEXT_PUBLIC_FIREBASE_APP_ID' -Prompt 'Enter your Firebase app ID'
-Set-VercelEnv -VariableName 'FIREBASE_PROJECT_ID' -Prompt 'Enter your Firebase admin project ID'
-Set-VercelEnv -VariableName 'FIREBASE_CLIENT_EMAIL' -Prompt 'Enter your Firebase client email'
-Set-VercelEnv -VariableName 'FIREBASE_STORAGE_BUCKET' -Prompt 'Enter your Firebase admin storage bucket'
+Write-Host "🔥 Setting Firebase..." -ForegroundColor Cyan
+"AIzaSyC3xSrW3F8ib0DztV4WPVWtG_7qLpEOlPY" | vercel env add NEXT_PUBLIC_FIREBASE_API_KEY production preview
+"adham-agritech-529b0.firebaseapp.com" | vercel env add NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN production preview
+"adham-agritech-529b0" | vercel env add NEXT_PUBLIC_FIREBASE_PROJECT_ID production preview
+"adham-agritech-529b0.firebasestorage.app" | vercel env add NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET production preview
+"937637426118" | vercel env add NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID production preview
+"1:937637426118:web:3eee8eb98a316c114d78c7" | vercel env add NEXT_PUBLIC_FIREBASE_APP_ID production preview
+"adham-agritech-529b0" | vercel env add FIREBASE_PROJECT_ID production preview
+"firebase-adminsdk-tgizh@adham-agritech-529b0.iam.gserviceaccount.com" | vercel env add FIREBASE_CLIENT_EMAIL production preview
+"adham-agritech-529b0.firebasestorage.app" | vercel env add FIREBASE_STORAGE_BUCKET production preview
 
 # Application Configuration
-Set-VercelEnv -VariableName 'NEXT_PUBLIC_APP_URL' -Prompt 'Enter your public app URL'
+Write-Host "⚙️ Setting App Config..." -ForegroundColor Cyan
+"https://adham-agritech.vercel.app" | vercel env add NEXT_PUBLIC_APP_URL production preview
 
-Write-Host ''
-Write-Host '✅ Environment variables updated. Redeploy your application when ready:' -ForegroundColor Green
-Write-Host '   vercel --prod' -ForegroundColor Yellow
-Write-Host ''
+Write-Host ""
+Write-Host "✅ All environment variables have been set!" -ForegroundColor Green
+Write-Host "🔄 Now redeploy your application:" -ForegroundColor Yellow
+Write-Host "   vercel --prod" -ForegroundColor White
+Write-Host ""

@@ -1,37 +1,17 @@
 Write-Host "Updating Supabase keys on Vercel..." -ForegroundColor Green
 
-$ErrorActionPreference = 'Stop'
+# Remove old keys
+vercel env rm NEXT_PUBLIC_SUPABASE_ANON_KEY production --yes
+vercel env rm NEXT_PUBLIC_SUPABASE_ANON_KEY preview --yes
 
-function Get-SecretValue {
-    param(
-        [string] $EnvVar,
-        [string] $Prompt
-    )
-
-    $value = [Environment]::GetEnvironmentVariable($EnvVar)
-    if (-not $value) {
-        $value = Read-Host $Prompt
-    }
-
-    if (-not $value) {
-        throw "No value provided for $EnvVar."
-    }
-
-    return $value
-}
-
-$supabaseUrl = Get-SecretValue -EnvVar 'NEXT_PUBLIC_SUPABASE_URL' -Prompt 'Enter your Supabase URL'
-$anonKey = Get-SecretValue -EnvVar 'NEXT_PUBLIC_SUPABASE_ANON_KEY' -Prompt 'Enter your Supabase anon key'
-
-vercel env rm NEXT_PUBLIC_SUPABASE_ANON_KEY production --yes 2>$null
-vercel env rm NEXT_PUBLIC_SUPABASE_ANON_KEY preview --yes 2>$null
-
+# Add new keys - Production
 Write-Host "Adding to Production..." -ForegroundColor Cyan
-$supabaseUrl | vercel env add NEXT_PUBLIC_SUPABASE_URL production --force | Out-Null
-$anonKey | vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production | Out-Null
+echo "https://mxnkwudqxtgduhenrgvm.supabase.co" | vercel env add NEXT_PUBLIC_SUPABASE_URL production --force
+echo "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14bmt3dWRxeHRnZHVoZW5yZ3ZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMzODkwMDUsImV4cCI6MjA2ODk2NTAwNX0.yVugFF3oc0aRry4UddG8pGdarX0iNUq6g_ZrZJdz3gc" | vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production
 
+# Add new keys - Preview
 Write-Host "Adding to Preview..." -ForegroundColor Cyan
-$supabaseUrl | vercel env add NEXT_PUBLIC_SUPABASE_URL preview --force | Out-Null
-$anonKey | vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY preview | Out-Null
+echo "https://mxnkwudqxtgduhenrgvm.supabase.co" | vercel env add NEXT_PUBLIC_SUPABASE_URL preview --force
+echo "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14bmt3dWRxeHRnZHVoZW5yZ3ZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMzODkwMDUsImV4cCI6MjA2ODk2NTAwNX0.yVugFF3oc0aRry4UddG8pGdarX0iNUq6g_ZrZJdz3gc" | vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY preview
 
 Write-Host "Done!" -ForegroundColor Green

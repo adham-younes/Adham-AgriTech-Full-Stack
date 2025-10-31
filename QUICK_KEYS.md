@@ -8,7 +8,7 @@
 
 ### 🌤️ **OpenWeather**
 ```bash
-OPENWEATHER_API_KEY=YOUR_OPENWEATHER_API_KEY
+OPENWEATHER_API_KEY=bf14cf140dd3f8ddfd62b4fd9f6f9795
 ```
 
 ### 🗺️ **Mapbox**
@@ -60,7 +60,7 @@ GITHUB_TOKEN=your_github_token_here
 
 ```bash
 # OpenWeather (يعمل)
-OPENWEATHER_API_KEY=YOUR_OPENWEATHER_API_KEY
+OPENWEATHER_API_KEY=bf14cf140dd3f8ddfd62b4fd9f6f9795
 
 # Mapbox (يعمل)
 NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=your_mapbox_access_token_here
@@ -93,7 +93,7 @@ GITHUB_TOKEN=your_github_token_here
 
 ```bash
 # المفاتيح التي تعمل
-OPENWEATHER_API_KEY=YOUR_OPENWEATHER_API_KEY
+OPENWEATHER_API_KEY=bf14cf140dd3f8ddfd62b4fd9f6f9795
 NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=your_mapbox_access_token_here
 ```
 

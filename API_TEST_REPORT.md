@@ -30,7 +30,7 @@
 
 ### 1️⃣ Supabase - قاعدة البيانات
 ```bash
-curl https://YOUR_SUPABASE_URL/rest/v1/
+curl https://mxnkwudqxtgduhenrgvm.supabase.co/rest/v1/
 ```
 - **النتيجة:** ✅ 200 OK
 - **الوظائف:** قاعدة بيانات، مصادقة، تخزين
@@ -47,7 +47,7 @@ curl https://api.openai.com/v1/chat/completions
 
 ### 3️⃣ Infura - شبكة Ethereum
 ```bash
-curl https://sepolia.infura.io/v3/YOUR_INFURA_PROJECT_ID
+curl https://sepolia.infura.io/v3/c39b028e09be4c268110c1dcc81b3ebc
 ```
 - **النتيجة:** ✅ 200 OK
 - **آخر بلوك:** 9479345
@@ -74,7 +74,7 @@ curl https://api-sepolia.etherscan.io/api?module=account&action=balance
 
 ### 6️⃣ OpenWeather - بيانات الطقس
 ```bash
-curl https://api.openweathermap.org/data/2.5/weather?q=Cairo&appid=YOUR_OPENWEATHER_API_KEY
+curl https://api.openweathermap.org/data/2.5/weather?q=Cairo&appid=bf14cf140dd3f8ddfd62b4fd9f6f9795
 ```
 - **النتيجة:** ✅ 200 OK
 - **درجة الحرارة:** 28.42°C في القاهرة
