@@ -1,4 +1,4 @@
-﻿name: codex
+name: codex
 on:
   workflow_dispatch:
 
@@ -20,19 +20,15 @@ jobs:
           mkdir -p docs/architecture
           mkdir -p .github/workflows
 
-      - name: Create/Update architecture file
+      - name: Create/Update architecture file (no-op if already present)
         env:
           VISION_FILE: docs/architecture/adham-agritech-vision.md
         run: |
-          # (Add the same heredoc content you want to write here)
-          echo "This is a placeholder for codex workflow content"
-      - name: Commit & Push changes
-        run: |
-          git add docs/architecture/adham-agritech-vision.md || true
-          git add .github/workflows/codex.yml || true
-          if ! git diff --staged --quiet; then
-            git commit -m "Fix: ensure workflow_dispatch trigger for codex workflow"
-            git push -u origin HEAD
+          # The vision file already exists in the repo. This step will show it exists.
+          if [ -f "$VISION_FILE" ]; then
+            echo "Vision file exists: $VISION_FILE"
+            echo "Contents preview:"
+            sed -n '1,60p' "$VISION_FILE" || true
           else
-            echo "No changes to commit"
+            echo "Vision file not found. You can update this job to write it."
           fi
