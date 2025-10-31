@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { createClient } from "@/lib/supabase/client"
+import { insforge } from "@/lib/insforge/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -26,7 +26,6 @@ export default function SignUpPage() {
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault()
-    const supabase = createClient()
     setIsLoading(true)
     setError(null)
 
@@ -36,29 +35,25 @@ export default function SignUpPage() {
       return
     }
 
-    if (password.length < 6) {
-      setError("يجب أن تكون كلمة المرور 6 أحرف على الأقل")
-      setIsLoading(false)
-      return
-    }
-
     try {
-      const { error } = await supabase.auth.signUp({
+      const { user, session, error } = await insforge.auth.signUp({
         email,
         password,
-        options: {
-          emailRedirectTo: process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL || `${window.location.origin}/dashboard`,
-          data: {
-            full_name: fullName,
-            phone: phone,
-            role: role,
-          },
-        },
+        name: fullName,
       })
-      if (error) throw error
-      router.push("/auth/signup-success")
+
+      if (error) throw new Error(error)
+      if (!user) throw new Error("فشل إنشاء الحساب")
+
+      // If session is returned, user is auto-confirmed
+      if (session) {
+        document.cookie = `insforge_session=${JSON.stringify(session)}; path=/; max-age=${60 * 60 * 24 * 7}`
+        router.push("/dashboard")
+      } else {
+        router.push("/auth/verify-email")
+      }
     } catch (error: unknown) {
-      setError(error instanceof Error ? error.message : "حدث خطأ أثناء إنشاء الحساب")
+      setError(error instanceof Error ? error.message : "حدث خطأ أثناء التسجيل")
     } finally {
       setIsLoading(false)
     }

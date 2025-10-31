@@ -1,6 +1,6 @@
 import type React from "react"
 import { redirect } from "next/navigation"
-import { createClient } from "@/lib/supabase/server"
+import { createServerInsForgeClient } from "@/lib/insforge/server"
 import { DashboardSidebar } from "@/components/dashboard/sidebar"
 import { DashboardHeader } from "@/components/dashboard/header"
 import { SubscriptionProvider } from "@/components/dashboard/subscription-provider"
@@ -8,17 +8,17 @@ import { FeatureAccessBoundary } from "@/components/dashboard/feature-access-bou
 import { DEFAULT_PLAN_ID, type BillingPlanId } from "@/lib/domain/types/billing"
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const supabase = await createClient()
+  const insforge = await createServerInsForgeClient()
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await insforge.auth.getUser()
 
   if (!user) {
     redirect("/auth/login")
   }
 
   // Fetch user profile
-  const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).single()
+  const { data: profile } = await insforge.from("profiles").select("*")
 
   const subscriptionPlan = (profile?.subscription_plan as BillingPlanId | null) ?? DEFAULT_PLAN_ID
   const featureOverrides = Array.isArray(profile?.feature_overrides) ? profile.feature_overrides : []
