@@ -14,6 +14,7 @@ import { Bell, LogOut, User, Settings } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
 import { MobileMenu } from "./mobile-menu"
+import { useTranslation } from "@/lib/i18n/use-language"
 
 interface HeaderProps {
   user: any
@@ -23,6 +24,7 @@ interface HeaderProps {
 export function DashboardHeader({ user, profile }: HeaderProps) {
   const router = useRouter()
   const supabase = createClient()
+  const { t } = useTranslation()
 
   const handleSignOut = async () => {
     await supabase.auth.signOut()
@@ -36,16 +38,26 @@ export function DashboardHeader({ user, profile }: HeaderProps) {
       .join("")
       .toUpperCase() || "U"
 
+  const greetingName = profile?.full_name || t("dashboard_header.fallback_name")
+  const roleKey =
+    profile?.role === "farmer"
+      ? "farmer"
+      : profile?.role === "engineer"
+        ? "engineer"
+        : profile?.role === "manager"
+          ? "manager"
+          : "default"
+
   return (
     <header className="flex h-14 sm:h-16 items-center justify-between border-b border-white/5 bg-background/40 backdrop-blur-xl px-3 sm:px-6 shadow-3d gap-3 sm:gap-4">
       <MobileMenu user={user} profile={profile} />
 
       <div className="flex items-center gap-2 sm:gap-4 flex-1 min-w-0">
         <h1 className="text-sm sm:text-xl font-bold bg-gradient-to-r from-white to-white/70 bg-clip-text text-transparent truncate">
-          مرحباً، {profile?.full_name || "مستخدم"}
+          {t("dashboard_header.welcome", { values: { name: greetingName } })}
         </h1>
         <span className="hidden sm:inline-block rounded-full bg-primary/20 px-2 sm:px-3 py-1 text-xs font-medium text-primary border border-primary/30 shadow-glow whitespace-nowrap">
-          {profile?.role === "farmer" ? "مزارع" : profile?.role === "engineer" ? "مهندس زراعي" : "مدير"}
+          {t(`dashboard_header.role.${roleKey}`)}
         </span>
       </div>
 
@@ -55,6 +67,7 @@ export function DashboardHeader({ user, profile }: HeaderProps) {
           variant="ghost"
           size="icon"
           className="relative hover:bg-white/5 transition-all duration-300 hover:shadow-glow h-9 w-9 sm:h-10 sm:w-10"
+          aria-label={t("dashboard_header.notifications")}
         >
           <Bell className="h-4 w-4 sm:h-5 sm:w-5" />
           <span className="absolute right-1 top-1 flex h-2 w-2">
@@ -76,20 +89,20 @@ export function DashboardHeader({ user, profile }: HeaderProps) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48 sm:w-56 glass-card border-white/10">
-            <DropdownMenuLabel>حسابي</DropdownMenuLabel>
+            <DropdownMenuLabel>{t("dashboard_header.menu.account")}</DropdownMenuLabel>
             <DropdownMenuSeparator className="bg-white/10" />
             <DropdownMenuItem className="hover:bg-white/5">
               <User className="ml-2 h-4 w-4" />
-              <span>الملف الشخصي</span>
+              <span>{t("dashboard_header.menu.profile")}</span>
             </DropdownMenuItem>
             <DropdownMenuItem className="hover:bg-white/5">
               <Settings className="ml-2 h-4 w-4" />
-              <span>الإعدادات</span>
+              <span>{t("dashboard_header.menu.settings")}</span>
             </DropdownMenuItem>
             <DropdownMenuSeparator className="bg-white/10" />
             <DropdownMenuItem onClick={handleSignOut} className="text-destructive hover:bg-destructive/10">
               <LogOut className="ml-2 h-4 w-4" />
-              <span>تسجيل الخروج</span>
+              <span>{t("dashboard_header.menu.sign_out")}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -39,7 +39,8 @@
     "start": "بدء",
     "stop": "إيقاف",
     "pause": "إيقاف مؤقت",
-    "resume": "استئناف"
+    "resume": "استئناف",
+    "all": "الكل"
   },
   "navigation": {
     "dashboard": "لوحة التحكم",
@@ -54,9 +55,83 @@
     "marketplace": "السوق",
     "ai_assistant": "المساعد الذكي",
     "satellite": "الأقمار الصناعية",
+    "agronomy_insights": "تحليلات المحاصيل",
+    "features": "الميزات",
+    "forum": "المنتدى",
+    "services": "الخدمات",
+    "partners": "الشركاء",
     "notifications": "الإشعارات",
     "profile": "الملف الشخصي",
     "settings": "الإعدادات"
+  },
+  "branding": {
+    "name": "Adham AgriTech",
+    "tagline": "منصة الزراعة الذكية"
+  },
+  "landing": {
+    "hero_title": "منصة الزراعة الذكية",
+    "hero_subtitle": "منصة متكاملة لإدارة المزارع توحد الذكاء الاصطناعي وصور الأقمار الصناعية وبيانات الحساسات لزيادة الإنتاجية وحماية كل فدان في الوقت الفعلي.",
+    "primary_cta": "استكشف المنصة",
+    "secondary_cta": "افتح خريطة المزرعة ثلاثية الأبعاد",
+    "features_title": "مميزات المنصة",
+    "features_subtitle": "حلول متقدمة لإدارة المزرعة بكفاءة",
+    "features": {
+      "crop_monitoring": {
+        "title": "مراقبة المحاصيل",
+        "description": "تتبع صحة المحاصيل باستخدام صور الأقمار الصناعية ومؤشرات NDVI وEVI"
+      },
+      "smart_irrigation": {
+        "title": "الري الذكي",
+        "description": "تحكم في أنظمة الري وجدولة الري بناءً على بيانات التربة والطقس"
+      },
+      "weather": {
+        "title": "توقعات الطقس",
+        "description": "توقعات دقيقة للطقس لمدة 7 أيام لتخطيط أفضل للأنشطة الزراعية"
+      },
+      "soil": {
+        "title": "تحليل التربة",
+        "description": "تحليل شامل للتربة مع توصيات ذكية للأسمدة والري"
+      },
+      "assistant": {
+        "title": "المساعد الذكي",
+        "description": "مساعد زراعي ذكي يجيب على أسئلتك ويقدم نصائح مخصصة"
+      },
+      "insights": {
+        "title": "تحليلات المحاصيل",
+        "description": "رؤى استباقية مبنية على الحساسات وصور الأقمار الصناعية وتنبيهات الذكاء الاصطناعي"
+      }
+    },
+    "stats": {
+      "active_farms": "مزارع نشطة",
+      "managed_hectares": "هكتار مُدار",
+      "productivity_increase": "زيادة الإنتاجية"
+    },
+    "cta": {
+      "title": "جاهز لتحسين إنتاجية مزرعتك؟",
+      "subtitle": "انضم إلى آلاف المزارعين الذين يستخدمون Adham AgriTech لإدارة مزارعهم",
+      "button": "ابدأ الآن"
+    },
+    "footer": {
+      "partners": "شركاؤنا",
+      "rights": "جميع الحقوق محفوظة."
+    }
+  },
+  "dashboard_header": {
+    "welcome": "مرحباً، {name}",
+    "fallback_name": "مستخدم",
+    "role": {
+      "farmer": "مزارع",
+      "engineer": "مهندس زراعي",
+      "manager": "مدير",
+      "default": "عضو"
+    },
+    "menu": {
+      "account": "حسابي",
+      "profile": "الملف الشخصي",
+      "settings": "الإعدادات",
+      "sign_out": "تسجيل الخروج"
+    },
+    "notifications": "الإشعارات"
   },
   "dashboard": {
     "title": "لوحة التحكم الرئيسية",
@@ -212,8 +287,16 @@
   },
   "ai_assistant": {
     "title": "المساعد الذكي",
+    "subtitle": "اسأل أي سؤال عن الزراعة والمحاصيل",
+    "placeholder": "اكتب سؤالك هنا...",
+    "examples_title": "أمثلة على الأسئلة:",
+    "example1": "ما هو أفضل وقت لزراعة القمح في مصر؟",
+    "example2": "كيف أعالج نقص النيتروجين في التربة؟",
+    "example3": "ما هي أفضل طرق الري للمحاصيل الصيفية؟",
     "ask_question": "اسأل سؤالاً",
     "chat_history": "تاريخ المحادثة",
+    "recent_chats": "المحادثات الأخيرة",
+    "no_history": "لا توجد محادثات سابقة",
     "recommendations": "التوصيات",
     "diagnosis": "التشخيص",
     "advice": "النصائح",
@@ -222,7 +305,13 @@
     "voice_input": "الإدخال الصوتي",
     "image_upload": "رفع صورة",
     "ai_thinking": "المساعد يفكر...",
-    "ai_response": "رد المساعد"
+    "ai_response": "رد المساعد",
+    "language_toggle": {
+      "label_en": "الإنجليزية",
+      "label_ar": "العربية",
+      "switch_to_en": "التبديل إلى الإنجليزية",
+      "switch_to_ar": "التبديل إلى العربية"
+    }
   },
   "satellite": {
     "title": "الأقمار الصناعية",
@@ -242,6 +331,54 @@
     "fair": "متوسط",
     "good": "جيد",
     "excellent": "ممتاز"
+  },
+  "satellite3d": {
+    "title": "ذكاء المزارع ثلاثي الأبعاد",
+    "subtitle": "تضاريس تفاعلية ثلاثية الأبعاد مع تحليلات على مستوى الحقل",
+    "live_view": "الخريطة ثلاثية الأبعاد المباشرة",
+    "analysis_panel": "تحليلات الحقل",
+    "ndvi": "مؤشر NDVI",
+    "moisture": "الرطوبة",
+    "yield": "إمكانات الإنتاج",
+    "last_updated": "آخر تحديث",
+    "select_prompt": "اختر حقلاً لعرض التشخيصات",
+    "quick_actions": "إجراءات سريعة",
+    "actions": {
+      "ndvi": "تحليل NDVI",
+      "growth": "تتبع النمو",
+      "issues": "كشف المشكلات",
+      "export": "تصدير البيانات"
+    },
+    "summary": {
+      "fields": "الحقول المراقبة",
+      "health": "متوسط الصحة",
+      "area": "إجمالي المساحة"
+    }
+  },
+  "services_status": {
+    "title": "حالة الخدمات",
+    "subtitle": "راقب صحة وأداء جميع التكاملات",
+    "refresh": "تحديث",
+    "sync_mode": "وضع المزامنة",
+    "sync": "متزامن",
+    "async": "غير متزامن",
+    "auto_refresh": "تحديث تلقائي",
+    "last_update": "آخر تحديث",
+    "overall_status": "الحالة العامة",
+    "latency": "الزمن المستغرق",
+    "status_labels": {
+      "healthy": "سليمة",
+      "degraded": "متدهورة",
+      "error": "خطأ"
+    },
+    "services": {
+      "weather": "خدمة الطقس",
+      "sensors": "شبكة الحساسات",
+      "copernicus": "خدمة الأقمار الصناعية",
+      "supabase": "قاعدة البيانات"
+    },
+    "timeline": "خط سير التنفيذ",
+    "timeline_empty": "لا يوجد تنفيذ حديث بعد"
   },
   "notifications": {
     "title": "الإشعارات",
