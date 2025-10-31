@@ -2,6 +2,10 @@ import { streamText } from "ai"
 
 export async function POST(request: Request) {
   try {
+    if (!process.env.GROQ_API_KEY) {
+      return Response.json({ error: "Missing AI credentials" }, { status: 503 })
+    }
+
     const { messages, language } = await request.json()
 
     const systemPrompt =

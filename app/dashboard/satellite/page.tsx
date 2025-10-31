@@ -1,203 +1,248 @@
 "use client"
 
-import { SatelliteMap } from "@/components/satellite-map"
+import type React from "react"
+import { useMemo, useState } from "react"
+import {
+  SatelliteMap,
+  SATELLITE_FIELDS,
+  type SatelliteField,
+} from "@/components/satellite-map"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { 
-  Satellite, 
-  MapPin, 
-  Activity, 
-  TrendingUp, 
+import { useAppLanguage } from "@/components/language-provider"
+import {
+  Activity,
   AlertTriangle,
+  Droplets,
   Download,
+  Gauge,
+  MapPin,
   RefreshCw,
-  Eye
+  Satellite as SatelliteIcon,
 } from "lucide-react"
 
 export default function SatellitePage() {
-  const handleLocationSelect = (lat: number, lng: number) => {
-    console.log("Selected location:", lat, lng)
+  const { t, language } = useAppLanguage()
+  const [selectedFieldId, setSelectedFieldId] = useState<string | null>(SATELLITE_FIELDS[0]?.id ?? null)
+
+  const selectedField = useMemo(() => {
+    return SATELLITE_FIELDS.find((field) => field.id === selectedFieldId) ?? null
+  }, [selectedFieldId])
+
+  const totalFields = SATELLITE_FIELDS.length
+  const averageHealth = Math.round(
+    SATELLITE_FIELDS.reduce((total, field) => total + field.health, 0) / Math.max(totalFields, 1),
+  )
+  const irrigationAlerts = SATELLITE_FIELDS.filter((field) => field.irrigationNeeded).length
+  const averageMoisture = Math.round(
+    (SATELLITE_FIELDS.reduce((total, field) => total + field.analysis.moisture, 0) / Math.max(totalFields, 1)) * 100,
+  )
+
+  const handleFieldSelect = (field: SatelliteField | null) => {
+    setSelectedFieldId(field?.id ?? null)
+  }
+
+  const handleRefresh = () => {
+    window.location.reload()
   }
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-3xl font-bold bg-gradient-to-r from-white to-gray-400 bg-clip-text text-transparent">
-            Satellite Monitoring
+            {t("satellitePageTitle")}
           </h1>
-          <p className="text-gray-400 mt-2">
-            Real-time satellite imagery and field analysis
-          </p>
+          <p className="text-gray-400 mt-2 max-w-2xl">{t("satellitePageSubtitle")}</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm">
-            <RefreshCw className="h-4 w-4 mr-2" />
-            Refresh Data
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" className="gap-2" onClick={handleRefresh}>
+            <RefreshCw className="h-4 w-4" />
+            {t("satelliteRefresh")}
           </Button>
-          <Button variant="outline" size="sm">
-            <Download className="h-4 w-4 mr-2" />
-            Export
+          <Button variant="outline" size="sm" className="gap-2">
+            <Download className="h-4 w-4" />
+            {t("satelliteExport")}
           </Button>
         </div>
       </div>
 
-      {/* Main Map */}
       <Card className="glass-card">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Satellite className="h-5 w-5 text-primary" />
-            Live Satellite View
+            <SatelliteIcon className="h-5 w-5 text-primary" />
+            {t("satelliteLiveViewTitle")}
           </CardTitle>
-          <CardDescription>
-            Interactive satellite imagery with field monitoring and analysis
-          </CardDescription>
+          <CardDescription>{t("satelliteLiveViewDescription")}</CardDescription>
         </CardHeader>
-        <CardContent>
-          <SatelliteMap 
-            height="600px"
-            showControls={true}
-            onLocationSelect={handleLocationSelect}
+        <CardContent className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            {t("satellite3dInstruction")} {" "}
+            {t("satelliteSelectField")}
+          </p>
+          <SatelliteMap
+            height="540px"
+            selectedFieldId={selectedFieldId}
+            onFieldSelect={handleFieldSelect}
           />
         </CardContent>
       </Card>
 
-      {/* Analysis Tools */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* NDVI Analysis */}
-        <Card className="glass-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Activity className="h-5 w-5 text-green-500" />
-              NDVI Analysis
-            </CardTitle>
-            <CardDescription>
-              Vegetation health index
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-sm">Field Alpha</span>
-              <Badge variant="secondary" className="bg-green-500/20 text-green-400">
-                0.85
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm">Field Beta</span>
-              <Badge variant="secondary" className="bg-yellow-500/20 text-yellow-400">
-                0.72
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm">Field Gamma</span>
-              <Badge variant="secondary" className="bg-green-500/20 text-green-400">
-                0.91
-              </Badge>
-            </div>
-            <Button className="w-full" size="sm">
-              <Eye className="h-4 w-4 mr-2" />
-              View Analysis
-            </Button>
-          </CardContent>
-        </Card>
-
-        {/* Weather Impact */}
-        <Card className="glass-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <TrendingUp className="h-5 w-5 text-blue-500" />
-              Weather Impact
-            </CardTitle>
-            <CardDescription>
-              Recent weather effects
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm">
-                <span>Temperature</span>
-                <span className="text-blue-400">28°C</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span>Humidity</span>
-                <span className="text-blue-400">65%</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span>Rainfall (7d)</span>
-                <span className="text-blue-400">12mm</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span>Wind Speed</span>
-                <span className="text-blue-400">8 km/h</span>
-              </div>
-            </div>
-            <Button className="w-full" size="sm" variant="outline">
-              <MapPin className="h-4 w-4 mr-2" />
-              Weather Forecast
-            </Button>
-          </CardContent>
-        </Card>
-
-        {/* Alerts */}
-        <Card className="glass-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <AlertTriangle className="h-5 w-5 text-orange-500" />
-              Field Alerts
-            </CardTitle>
-            <CardDescription>
-              Issues requiring attention
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-3">
-              <div className="p-3 rounded-lg bg-orange-500/10 border border-orange-500/20">
-                <p className="text-sm font-medium text-orange-400">Field Beta</p>
-                <p className="text-xs text-gray-400">Low moisture detected</p>
-              </div>
-              <div className="p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
-                <p className="text-sm font-medium text-yellow-400">Field Alpha</p>
-                <p className="text-xs text-gray-400">Pest activity detected</p>
-              </div>
-            </div>
-            <Button className="w-full" size="sm" variant="outline">
-              View All Alerts
-            </Button>
-          </CardContent>
-        </Card>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <SummaryTile
+          label={t("satelliteTotalFields")}
+          value={totalFields}
+          icon={<MapPin className="h-5 w-5 text-primary" />}
+        />
+        <SummaryTile
+          label={t("satelliteAverageHealth")}
+          value={`${averageHealth}%`}
+          icon={<Activity className="h-5 w-5 text-emerald-400" />}
+        />
+        <SummaryTile
+          label={t("satelliteIrrigationAlerts")}
+          value={irrigationAlerts}
+          icon={<AlertTriangle className="h-5 w-5 text-amber-400" />}
+          emphasis={irrigationAlerts > 0}
+        />
+        <SummaryTile
+          label={t("satelliteMoistureLabel")}
+          value={`${averageMoisture}%`}
+          icon={<Droplets className="h-5 w-5 text-sky-400" />}
+        />
       </div>
 
-      {/* Quick Actions */}
-      <Card className="glass-card">
+      <Card className="glass-card border-primary/20 shadow-3d">
         <CardHeader>
-          <CardTitle>Quick Actions</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            <Gauge className="h-5 w-5 text-primary" />
+            {t("satelliteFieldOverview")}
+          </CardTitle>
           <CardDescription>
-            Common satellite monitoring tasks
+            {selectedField
+              ? `${selectedField.name[language]} • ${new Date(selectedField.lastUpdated).toLocaleString(
+                  language === "ar" ? "ar-EG" : "en-US",
+                  { hour12: false },
+                )}`
+              : t("satelliteNoFieldSelected")}
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Button variant="outline" className="h-20 flex-col gap-2">
-              <Activity className="h-6 w-6" />
-              <span className="text-xs">NDVI Analysis</span>
-            </Button>
-            <Button variant="outline" className="h-20 flex-col gap-2">
-              <TrendingUp className="h-6 w-6" />
-              <span className="text-xs">Growth Tracking</span>
-            </Button>
-            <Button variant="outline" className="h-20 flex-col gap-2">
-              <AlertTriangle className="h-6 w-6" />
-              <span className="text-xs">Issue Detection</span>
-            </Button>
-            <Button variant="outline" className="h-20 flex-col gap-2">
-              <Download className="h-6 w-6" />
-              <span className="text-xs">Export Data</span>
-            </Button>
-          </div>
+        <CardContent className="space-y-6">
+          {selectedField ? (
+            <>
+              <div className="flex flex-wrap items-center gap-3">
+                <Badge variant="outline" className="rounded-full border-primary/30 text-primary">
+                  {selectedField.crop[language]}
+                </Badge>
+                <Badge variant="outline" className="rounded-full border-white/20 text-white">
+                  {t("satelliteAreaLabel")} : {selectedField.areaHectares.toFixed(1)} {language === "ar" ? "هكتار" : "ha"}
+                </Badge>
+                <Badge variant="outline" className="rounded-full border-white/20 text-white">
+                  {t("satelliteHealthLabel")}: {selectedField.health}%
+                </Badge>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <MetricBar label={t("satelliteNDVILabel")} value={selectedField.analysis.ndvi} />
+                <MetricBar label={t("satelliteMoistureLabel")} value={selectedField.analysis.moisture} />
+                <MetricBar label={t("satelliteYieldPotentialLabel")} value={selectedField.analysis.yieldPotential} />
+                <MetricBar label={t("satelliteSoilHealthLabel")} value={selectedField.analysis.soilHealth} />
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <p className="text-sm font-semibold mb-2">{t("satelliteRecommendedActionLabel")}</p>
+                  <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm leading-relaxed">
+                    {selectedField.recommendedAction[language]}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-sm font-semibold mb-2">{t("satelliteAlertsLabel")}</p>
+                  {selectedField.alerts.length > 0 ? (
+                    <ul className="space-y-2">
+                      {selectedField.alerts.map((alert, index) => (
+                        <li key={index} className="rounded-lg border border-amber-400/40 bg-amber-500/10 p-3 text-sm">
+                          {alert[language]}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">{t("satelliteNoAlerts")}</p>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <Badge variant="outline" className="rounded-full border-white/20 text-xs">
+                    {t("satelliteLastUpdated")} : {" "}
+                    {new Date(selectedField.lastUpdated).toLocaleString(
+                      language === "ar" ? "ar-EG" : "en-US",
+                      { hour12: false },
+                    )}
+                  </Badge>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-muted-foreground hover:text-destructive"
+                    onClick={() => setSelectedFieldId(null)}
+                  >
+                    {t("satelliteClearSelection")}
+                  </Button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">{t("satelliteNoFieldSelected")}</p>
+          )}
         </CardContent>
       </Card>
+    </div>
+  )
+}
+
+function SummaryTile({
+  label,
+  value,
+  icon,
+  emphasis,
+}: {
+  label: string
+  value: string | number
+  icon: React.ReactNode
+  emphasis?: boolean
+}) {
+  return (
+    <Card
+      className={`glass-card border-primary/20 shadow-3d transition-all duration-300 ${
+        emphasis ? "ring-2 ring-amber-400/60" : ""
+      }`}
+    >
+      <CardContent className="flex items-center justify-between p-5">
+        <div>
+          <p className="text-sm text-muted-foreground">{label}</p>
+          <p className="text-2xl font-semibold text-white mt-2">{value}</p>
+        </div>
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/20 text-primary shadow-inner">
+          {icon}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+function MetricBar({ label, value }: { label: string; value: number }) {
+  const percent = Math.round(Math.min(Math.max(value, 0), 1) * 100)
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between text-sm">
+        <span className="text-muted-foreground">{label}</span>
+        <span className="font-semibold">{percent}%</span>
+      </div>
+      <div className="h-2 rounded-full bg-white/10">
+        <div className="h-2 rounded-full bg-primary" style={{ width: `${percent}%` }} />
+      </div>
     </div>
   )
 }

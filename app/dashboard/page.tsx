@@ -2,12 +2,17 @@ import type React from "react"
 import { createClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Sprout, MapPin, Droplets, TrendingUp, AlertTriangle, Cloud } from "lucide-react"
+import { getServerLanguage } from "@/lib/i18n/server-language"
+import { translations, type Language } from "@/lib/i18n/translations"
 
 export default async function DashboardPage() {
   const supabase = await createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
+
+  const language: Language = getServerLanguage()
+  const t = translations[language]
 
   // Fetch user's farms count
   const { count: farmsCount } = await supabase
@@ -30,32 +35,48 @@ export default async function DashboardPage() {
     .order("created_at", { ascending: false })
     .limit(5)
 
+  const stats = [
+    {
+      title: t.farms,
+      value: farmsCount || 0,
+      icon: <Sprout className="h-5 w-5" />,
+      trend: t.statsFarmsTrend,
+    },
+    {
+      title: t.fields,
+      value: fieldsCount || 0,
+      icon: <MapPin className="h-5 w-5" />,
+      trend: t.statsFieldsTrend,
+    },
+    {
+      title: t.statsWaterUsage,
+      value: t.statsWaterUsageValue,
+      icon: <Droplets className="h-5 w-5" />,
+      trend: t.statsWaterUsageTrend,
+      trendPositive: true,
+    },
+    {
+      title: t.statsProductivity,
+      value: t.statsProductivityValue,
+      icon: <TrendingUp className="h-5 w-5" />,
+      trend: t.statsProductivityTrend,
+      trendPositive: true,
+    },
+  ]
+
   return (
     <div className="space-y-6">
       <div className="glass-card p-6 rounded-2xl shadow-3d">
         <h2 className="text-4xl font-bold bg-gradient-to-r from-white to-gray-400 bg-clip-text text-transparent">
-          Smart Agriculture Dashboard
+          {t.dashboardHeroTitle}
         </h2>
-        <p className="text-gray-400 mt-2">Monitor your farms with AI-powered insights and satellite technology</p>
+        <p className="text-gray-400 mt-2">{t.dashboardHeroSubtitle}</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatsCard title="المزارع" value={farmsCount || 0} icon={<Sprout className="h-5 w-5" />} trend="+2 هذا الشهر" />
-        <StatsCard title="الحقول" value={fieldsCount || 0} icon={<MapPin className="h-5 w-5" />} trend="+5 هذا الشهر" />
-        <StatsCard
-          title="استهلاك المياه"
-          value="1,234 م³"
-          icon={<Droplets className="h-5 w-5" />}
-          trend="-12% عن الشهر الماضي"
-          trendPositive
-        />
-        <StatsCard
-          title="الإنتاجية"
-          value="87%"
-          icon={<TrendingUp className="h-5 w-5" />}
-          trend="+5% عن الشهر الماضي"
-          trendPositive
-        />
+        {stats.map((item) => (
+          <StatsCard key={item.title} {...item} />
+        ))}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -64,7 +85,7 @@ export default async function DashboardPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Cloud className="h-5 w-5" />
-              حالة الطقس
+              {t.weatherWidgetTitle}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -72,22 +93,22 @@ export default async function DashboardPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-3xl font-bold">28°C</p>
-                  <p className="text-sm text-muted-foreground">صافي جزئياً</p>
+                  <p className="text-sm text-muted-foreground">{t.weatherCondition}</p>
                 </div>
                 <Cloud className="h-16 w-16 text-primary" />
               </div>
               <div className="grid grid-cols-3 gap-4 text-sm">
                 <div>
-                  <p className="text-muted-foreground">الرطوبة</p>
+                  <p className="text-muted-foreground">{t.weatherHumidity}</p>
                   <p className="font-semibold">65%</p>
                 </div>
                 <div>
-                  <p className="text-muted-foreground">الرياح</p>
-                  <p className="font-semibold">12 كم/س</p>
+                  <p className="text-muted-foreground">{t.weatherWind}</p>
+                  <p className="font-semibold">12 {language === "ar" ? "كم/س" : "km/h"}</p>
                 </div>
                 <div>
-                  <p className="text-muted-foreground">الأمطار</p>
-                  <p className="font-semibold">0 مم</p>
+                  <p className="text-muted-foreground">{t.weatherRain}</p>
+                  <p className="font-semibold">0 {language === "ar" ? "مم" : "mm"}</p>
                 </div>
               </div>
             </div>
@@ -99,7 +120,7 @@ export default async function DashboardPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <AlertTriangle className="h-5 w-5" />
-              التنبيهات والإشعارات
+              {t.alertsCardTitle}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -117,13 +138,19 @@ export default async function DashboardPage() {
                       }`}
                     />
                     <div className="flex-1">
-                      <p className="text-sm font-medium">{notification.title_ar || notification.title}</p>
-                      <p className="text-xs text-muted-foreground">{notification.message_ar || notification.message}</p>
+                      <p className="text-sm font-medium">
+                        {language === "ar" ? notification.title_ar || notification.title : notification.title || notification.title_ar}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {language === "ar"
+                          ? notification.message_ar || notification.message
+                          : notification.message || notification.message_ar}
+                      </p>
                     </div>
                   </div>
                 ))
               ) : (
-                <p className="text-center text-sm text-muted-foreground py-4">لا توجد إشعارات جديدة</p>
+                <p className="text-center text-sm text-muted-foreground py-4">{t.alertsEmpty}</p>
               )}
             </div>
           </CardContent>
@@ -132,14 +159,14 @@ export default async function DashboardPage() {
 
       <Card className="glass-card border-primary/20 shadow-3d">
         <CardHeader>
-          <CardTitle>إجراءات سريعة</CardTitle>
+          <CardTitle>{t.quickActionsTitle}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <QuickActionButton title="إضافة مزرعة" href="/dashboard/farms/new" />
-            <QuickActionButton title="إضافة حقل" href="/dashboard/fields/new" />
-            <QuickActionButton title="تحليل التربة" href="/dashboard/soil-analysis/new" />
-            <QuickActionButton title="جدولة الري" href="/dashboard/irrigation/new" />
+            <QuickActionButton title={t.quickActionAddFarm} href="/dashboard/farms/new" />
+            <QuickActionButton title={t.quickActionAddField} href="/dashboard/fields/new" />
+            <QuickActionButton title={t.quickActionSoilAnalysis} href="/dashboard/soil-analysis/new" />
+            <QuickActionButton title={t.quickActionScheduleIrrigation} href="/dashboard/irrigation/new" />
           </div>
         </CardContent>
       </Card>
