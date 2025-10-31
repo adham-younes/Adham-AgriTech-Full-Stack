@@ -1,3 +1,10 @@
+import type { Polygon } from "geojson"
+import {
+  fetchLatestSentinelObservation,
+  type SentinelObservation,
+} from "@/lib/services/copernicus"
+import { reportSatelliteError } from "@/lib/services/satellite-logger"
+
 export interface SatelliteImage {
   id: string
   date: string
@@ -12,10 +19,10 @@ export interface SatelliteImage {
 }
 
 export interface VegetationIndex {
-  ndvi: number // Normalized Difference Vegetation Index
-  evi: number // Enhanced Vegetation Index
-  ndwi: number // Normalized Difference Water Index
-  savi: number // Soil Adjusted Vegetation Index
+  ndvi: number
+  evi: number
+  ndwi: number
+  savi: number
 }
 
 export interface CropHealthAnalysis {
@@ -32,26 +39,66 @@ export class SatelliteService {
     this.apiKey = process.env.GOOGLE_EARTH_ENGINE_API_KEY || ""
   }
 
+  private geometryFromBounds(bounds: {
+    north: number
+    south: number
+    east: number
+    west: number
+  }): Polygon {
+    return {
+      type: "Polygon",
+      coordinates: [
+        [
+          [bounds.west, bounds.south],
+          [bounds.east, bounds.south],
+          [bounds.east, bounds.north],
+          [bounds.west, bounds.north],
+          [bounds.west, bounds.south],
+        ],
+      ],
+    }
+  }
+
+  private async resolveObservation(
+    bounds: { north: number; south: number; east: number; west: number },
+    startDate?: string,
+    endDate?: string,
+  ): Promise<SentinelObservation | null> {
+    const geometry = this.geometryFromBounds(bounds)
+    return fetchLatestSentinelObservation({
+      geometry,
+      startDate,
+      endDate,
+    })
+  }
+
   async getSatelliteImages(
     bounds: { north: number; south: number; east: number; west: number },
     startDate: string,
     endDate: string,
   ): Promise<SatelliteImage[]> {
     try {
-      // In production, this would call Google Earth Engine API
-      console.log("[v0] Fetching satellite images:", { bounds, startDate, endDate })
+      const observation = await this.resolveObservation(bounds, startDate, endDate)
+      if (!observation) {
+        return []
+      }
 
-      // Simulate satellite images
       return [
         {
-          id: `SAT-${Date.now()}`,
-          date: new Date().toISOString(),
-          cloudCover: 15,
-          url: `/placeholder.svg?height=400&width=600&query=satellite image NDVI vegetation index`,
+          id: observation.sceneId,
+          date: observation.timestamp,
+          cloudCover: observation.cloudCover ?? 0,
+          url:
+            observation.quicklookUrl ??
+            `/api/satellite/preview?sceneId=${encodeURIComponent(observation.sceneId)}`,
           bounds,
         },
       ]
     } catch (error) {
+      await reportSatelliteError(error, {
+        context: "earth-engine.getSatelliteImages",
+        metadata: { bounds, startDate, endDate },
+      })
       console.error("Failed to fetch satellite images:", error)
       return []
     }
@@ -62,16 +109,17 @@ export class SatelliteService {
     date: string,
   ): Promise<VegetationIndex> {
     try {
-      console.log("[v0] Calculating vegetation indices:", { bounds, date })
-
-      // Simulate calculation - in production would use actual satellite data
-      return {
-        ndvi: 0.65 + Math.random() * 0.2,
-        evi: 0.55 + Math.random() * 0.25,
-        ndwi: 0.3 + Math.random() * 0.15,
-        savi: 0.6 + Math.random() * 0.2,
+      const observation = await this.resolveObservation(bounds, date, date)
+      if (!observation) {
+        return { ndvi: 0, evi: 0, ndwi: 0, savi: 0 }
       }
+
+      return observation.indices
     } catch (error) {
+      await reportSatelliteError(error, {
+        context: "earth-engine.calculateVegetationIndices",
+        metadata: { bounds, date },
+      })
       console.error("Failed to calculate indices:", error)
       return { ndvi: 0, evi: 0, ndwi: 0, savi: 0 }
     }
