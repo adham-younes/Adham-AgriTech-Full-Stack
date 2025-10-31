@@ -2,55 +2,93 @@
 # ===========================================
 # Adham AgriTech - Vercel Environment Setup
 # ===========================================
-# Run this script to upload all environment variables to Vercel
+# Run this script to upload environment variables to Vercel without embedding secrets.
 # Usage: bash vercel-env-setup.sh
 
+set -euo pipefail
+
+if ! command -v vercel >/dev/null 2>&1; then
+  echo "❌ The Vercel CLI is not installed. Please install it and log in before running this script." >&2
+  exit 1
+fi
+
+read_secret() {
+  local var_name="$1"
+  local prompt="$2"
+  local value="${!var_name:-}"
+
+  if [ -z "$value" ]; then
+    read -r -p "$prompt: " value
+  fi
+
+  if [ -z "$value" ]; then
+    echo "⚠️  Skipping $var_name because no value was provided." >&2
+    return 1
+  fi
+
+  printf '%s' "$value"
+  return 0
+}
+
+set_vercel_env() {
+  local var_name="$1"
+  local prompt="$2"
+  shift 2
+  local environments=("$@")
+
+  if [ ${#environments[@]} -eq 0 ]; then
+    environments=(production preview)
+  fi
+
+  if secret_value=$(read_secret "$var_name" "$prompt"); then
+    for env in "${environments[@]}"; do
+      printf '\n' | vercel env rm "$var_name" "$env" >/dev/null 2>&1 || true
+      printf '%s\n' "$secret_value" | vercel env add "$var_name" "$env"
+    done
+    echo "✅ $var_name configured for ${environments[*]}"
+  else
+    echo "⚠️  $var_name was not configured."
+  fi
+}
+
 echo "🚀 Setting up Vercel Environment Variables..."
-echo ""
 
 # Database & Authentication
-echo "📦 Setting Supabase variables..."
-vercel env add NEXT_PUBLIC_SUPABASE_URL production preview <<< "https://mxnkwudqxtgduhenrgvm.supabase.co"
-vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production preview <<< "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14bmt3dWRxeHRnZHVoZW5yZ3ZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzQ5MjM4NzAsImV4cCI6MjA1MDQ5OTg3MH0.YLbYwqN8BQ3wXqLzQkRvK7J9X2mP1nR4sT5vU6wX8yA"
+set_vercel_env "NEXT_PUBLIC_SUPABASE_URL" "Enter your Supabase URL"
+set_vercel_env "NEXT_PUBLIC_SUPABASE_ANON_KEY" "Enter your Supabase anon key"
+set_vercel_env "SUPABASE_SERVICE_ROLE_KEY" "Enter your Supabase service role key" production
 
 # Weather API
-echo "🌤️ Setting Weather API..."
-vercel env add OPENWEATHER_API_KEY production preview <<< "bf14cf140dd3f8ddfd62b4fd9f6f9795"
+set_vercel_env "OPENWEATHER_API_KEY" "Enter your OpenWeather API key"
 
 # AI Services
-echo "🤖 Setting AI Services..."
-vercel env add GROQ_API_KEY production preview <<< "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"
-vercel env add OPENAI_API_KEY production preview <<< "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"
-vercel env add GOOGLE_AI_API_KEY production preview <<< "AIzaSyCjVqxv4vy8gXy3O0BNEp9dAB_UBKI2mh0"
+set_vercel_env "GROQ_API_KEY" "Enter your Groq API key"
+set_vercel_env "OPENAI_API_KEY" "Enter your OpenAI API key"
+set_vercel_env "GOOGLE_AI_API_KEY" "Enter your Google AI API key"
 
 # Mapping Service
-echo "🗺️ Setting Mapbox..."
-vercel env add NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN production preview <<< "sk.eyJ1IjoiYWRoYW15b3VuZXMiLCJhIjoiY21oNG9hazRhMXU3ZDJtcjQ3dHRuc294eCJ9.HxS1sq3AKWkeq4r_Yx73MA"
+set_vercel_env "NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN" "Enter your Mapbox access token"
 
 # Satellite Data
-echo "🛰️ Setting Copernicus..."
-vercel env add COPERNICUS_CLIENT_ID production preview <<< "74fafc7f-e08c-4683-8497-1e4ae9ed03e5"
-vercel env add COPERNICUS_CLIENT_SECRET production preview <<< "dcf68544-20e4-453f-ash-79597e4c-b1bf-467b-98d6-0ccab5a6ac54"
-vercel env add COPERNICUS_USERNAME production preview <<< "adhamlouxor@gmail.com"
+set_vercel_env "COPERNICUS_CLIENT_ID" "Enter your Copernicus client ID"
+set_vercel_env "COPERNICUS_CLIENT_SECRET" "Enter your Copernicus client secret"
+set_vercel_env "COPERNICUS_USERNAME" "Enter your Copernicus username"
 
 # Firebase Services
-echo "🔥 Setting Firebase..."
-vercel env add NEXT_PUBLIC_FIREBASE_API_KEY production preview <<< "AIzaSyC3xSrW3F8ib0DztV4WPVWtG_7qLpEOlPY"
-vercel env add NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN production preview <<< "adham-agritech-529b0.firebaseapp.com"
-vercel env add NEXT_PUBLIC_FIREBASE_PROJECT_ID production preview <<< "adham-agritech-529b0"
-vercel env add NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET production preview <<< "adham-agritech-529b0.firebasestorage.app"
-vercel env add NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID production preview <<< "937637426118"
-vercel env add NEXT_PUBLIC_FIREBASE_APP_ID production preview <<< "1:937637426118:web:3eee8eb98a316c114d78c7"
-vercel env add FIREBASE_PROJECT_ID production preview <<< "adham-agritech-529b0"
-vercel env add FIREBASE_CLIENT_EMAIL production preview <<< "firebase-adminsdk-tgizh@adham-agritech-529b0.iam.gserviceaccount.com"
-vercel env add FIREBASE_STORAGE_BUCKET production preview <<< "adham-agritech-529b0.firebasestorage.app"
+set_vercel_env "NEXT_PUBLIC_FIREBASE_API_KEY" "Enter your Firebase Web API key"
+set_vercel_env "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN" "Enter your Firebase Auth domain"
+set_vercel_env "NEXT_PUBLIC_FIREBASE_PROJECT_ID" "Enter your Firebase project ID"
+set_vercel_env "NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET" "Enter your Firebase storage bucket"
+set_vercel_env "NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID" "Enter your Firebase messaging sender ID"
+set_vercel_env "NEXT_PUBLIC_FIREBASE_APP_ID" "Enter your Firebase app ID"
+set_vercel_env "FIREBASE_PROJECT_ID" "Enter your Firebase admin project ID"
+set_vercel_env "FIREBASE_CLIENT_EMAIL" "Enter your Firebase client email"
+set_vercel_env "FIREBASE_STORAGE_BUCKET" "Enter your Firebase admin storage bucket"
 
 # Application Configuration
-echo "⚙️ Setting App Config..."
-vercel env add NEXT_PUBLIC_APP_URL production preview <<< "https://adham-agritech.vercel.app"
+set_vercel_env "NEXT_PUBLIC_APP_URL" "Enter your public app URL"
 
 echo ""
-echo "✅ All environment variables have been set!"
-echo "🔄 Now redeploy your application:"
+echo "✅ Environment variables updated. Redeploy your application when ready:"
 echo "   vercel --prod"
 echo ""

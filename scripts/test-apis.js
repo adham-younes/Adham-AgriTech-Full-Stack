@@ -60,10 +60,19 @@ function makeRequest(url, options = {}) {
 async function testSupabase() {
   try {
     log('\n🔍 Testing Supabase...', 'blue');
-    const response = await makeRequest('https://mxnkwudqxtgduhenrgvm.supabase.co/rest/v1/', {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    if (!supabaseUrl || !supabaseKey) {
+      log('⚠️  Supabase: URL or anon key is not configured.', 'yellow');
+      return false;
+    }
+
+    const baseUrl = supabaseUrl.endsWith('/') ? supabaseUrl.slice(0, -1) : supabaseUrl;
+    const response = await makeRequest(`${baseUrl}/rest/v1/`, {
       headers: {
-        'apikey': process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-        'Authorization': `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`
+        apikey: supabaseKey,
+        Authorization: `Bearer ${supabaseKey}`
       }
     });
     
@@ -114,7 +123,15 @@ async function testOpenAI() {
 async function testInfura() {
   try {
     log('\n⛓️  Testing Infura...', 'blue');
-    const response = await makeRequest('https://sepolia.infura.io/v3/c39b028e09be4c268110c1dcc81b3ebc', {
+    const projectId = process.env.NEXT_PUBLIC_INFURA_API_KEY || process.env.INFURA_PROJECT_ID;
+    const rpcUrl = process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || (projectId ? `https://sepolia.infura.io/v3/${projectId}` : null);
+
+    if (!rpcUrl) {
+      log('⚠️  Infura: Project ID or RPC URL is not configured.', 'yellow');
+      return false;
+    }
+
+    const response = await makeRequest(rpcUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'

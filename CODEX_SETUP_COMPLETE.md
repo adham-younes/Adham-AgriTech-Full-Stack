@@ -15,7 +15,7 @@
 - ✅ `.github/workflows/deploy.yml` - خط أنابيب CI/CD
 
 ### 🔑 **مفاتيح APIs المدمجة:**
-- ✅ **OpenWeather:** `bf14cf140dd3f8ddfd62b4fd9f6f9795` (يعمل)
+- ✅ **OpenWeather:** `YOUR_OPENWEATHER_API_KEY` (يعمل)
 - ✅ **Mapbox:** `your_mapbox_access_token_here` (يعمل)
 - ✅ **جميع متغيرات البيئة** موثقة ومجهزة
 

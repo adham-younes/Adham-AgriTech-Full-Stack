@@ -20,7 +20,7 @@
 
 ### Supabase (Database & Authentication)
 - **Status:** ✅ Working 100%
-- **URL:** https://supabase.com/dashboard/project/mxnkwudqxtgduhenrgvm
+- **URL:** https://supabase.com/dashboard/project/YOUR_SUPABASE_PROJECT_REFERENCE
 - **Already configured** - No action needed
 
 ### Copernicus (Satellite Imagery)
@@ -197,7 +197,7 @@ pnpm run dev
 
 ## Support Links
 
-- **Supabase:** https://supabase.com/dashboard/project/mxnkwudqxtgduhenrgvm/settings/support
+- **Supabase:** https://supabase.com/dashboard/project/YOUR_SUPABASE_PROJECT_REFERENCE/settings/support
 - **OpenWeather:** https://openweathermap.org/faq
 - **OpenAI:** https://help.openai.com/
 - **Copernicus:** https://forum.dataspace.copernicus.eu/
