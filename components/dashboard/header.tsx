@@ -14,6 +14,9 @@ import { Bell, LogOut, User, Settings } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
 import { MobileMenu } from "./mobile-menu"
+import { useLanguageContext } from "@/lib/i18n/language-context"
+import type { TranslationKey } from "@/lib/i18n/translations"
+import LanguageToggle from "@/components/language-toggle"
 
 interface HeaderProps {
   user: any
@@ -23,6 +26,7 @@ interface HeaderProps {
 export function DashboardHeader({ user, profile }: HeaderProps) {
   const router = useRouter()
   const supabase = createClient()
+  const { t, language } = useLanguageContext()
 
   const handleSignOut = async () => {
     await supabase.auth.signOut()
@@ -36,20 +40,29 @@ export function DashboardHeader({ user, profile }: HeaderProps) {
       .join("")
       .toUpperCase() || "U"
 
+  const fallbackName = profile?.full_name || (language === "ar" ? "مستخدم" : "User")
+  const roleKey =
+    profile?.role === "farmer"
+      ? "roleFarmer"
+      : profile?.role === "engineer"
+        ? "roleEngineer"
+        : "roleManager"
+
   return (
     <header className="flex h-14 sm:h-16 items-center justify-between border-b border-white/5 bg-background/40 backdrop-blur-xl px-3 sm:px-6 shadow-3d gap-3 sm:gap-4">
       <MobileMenu user={user} profile={profile} />
 
       <div className="flex items-center gap-2 sm:gap-4 flex-1 min-w-0">
         <h1 className="text-sm sm:text-xl font-bold bg-gradient-to-r from-white to-white/70 bg-clip-text text-transparent truncate">
-          مرحباً، {profile?.full_name || "مستخدم"}
+          {t("welcomeUser", { name: fallbackName })}
         </h1>
         <span className="hidden sm:inline-block rounded-full bg-primary/20 px-2 sm:px-3 py-1 text-xs font-medium text-primary border border-primary/30 shadow-glow whitespace-nowrap">
-          {profile?.role === "farmer" ? "مزارع" : profile?.role === "engineer" ? "مهندس زراعي" : "مدير"}
+          {t(roleKey as TranslationKey)}
         </span>
       </div>
 
       <div className="flex items-center gap-2 sm:gap-3">
+        <LanguageToggle />
         {/* Notifications */}
         <Button
           variant="ghost"
@@ -76,20 +89,20 @@ export function DashboardHeader({ user, profile }: HeaderProps) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48 sm:w-56 glass-card border-white/10">
-            <DropdownMenuLabel>حسابي</DropdownMenuLabel>
+            <DropdownMenuLabel>{t("myAccount")}</DropdownMenuLabel>
             <DropdownMenuSeparator className="bg-white/10" />
             <DropdownMenuItem className="hover:bg-white/5">
               <User className="ml-2 h-4 w-4" />
-              <span>الملف الشخصي</span>
+              <span>{t("profile")}</span>
             </DropdownMenuItem>
             <DropdownMenuItem className="hover:bg-white/5">
               <Settings className="ml-2 h-4 w-4" />
-              <span>الإعدادات</span>
+              <span>{t("settings")}</span>
             </DropdownMenuItem>
             <DropdownMenuSeparator className="bg-white/10" />
             <DropdownMenuItem onClick={handleSignOut} className="text-destructive hover:bg-destructive/10">
               <LogOut className="ml-2 h-4 w-4" />
-              <span>تسجيل الخروج</span>
+              <span>{t("logout")}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

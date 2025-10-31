@@ -4,6 +4,9 @@ import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
+import { useLanguageContext } from "@/lib/i18n/language-context"
+import type { TranslationKey } from "@/lib/i18n/translations"
+import type { ComponentType } from "react"
 import {
   LayoutDashboard,
   Sprout,
@@ -29,27 +32,30 @@ interface MobileMenuProps {
   profile: any
 }
 
-const navigation = [
-  { name: "لوحة التحكم", nameEn: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { name: "المزارع", nameEn: "Farms", href: "/dashboard/farms", icon: Sprout },
-  { name: "الحقول", nameEn: "Fields", href: "/dashboard/fields", icon: MapPin },
-  { name: "تحليل التربة", nameEn: "Soil Analysis", href: "/dashboard/soil-analysis", icon: Droplets },
-  { name: "مراقبة المحاصيل", nameEn: "Crop Monitoring", href: "/dashboard/crop-monitoring", icon: Sprout },
-  { name: "الطقس", nameEn: "Weather", href: "/dashboard/weather", icon: Cloud },
-  { name: "الري", nameEn: "Irrigation", href: "/dashboard/irrigation", icon: Droplets },
-  { name: "المساعد الذكي", nameEn: "AI Assistant", href: "/dashboard/ai-assistant", icon: MessageSquare },
-  { name: "تحليلات المحاصيل", nameEn: "Agronomy Insights", href: "/dashboard/agronomy-insights", icon: BrainCircuit },
-  { name: "التقارير", nameEn: "Reports", href: "/dashboard/reports", icon: FileText },
-  { name: "الإشعارات", nameEn: "Notifications", href: "/dashboard/notifications", icon: Bell },
-  { name: "السوق", nameEn: "Marketplace", href: "/dashboard/marketplace", icon: ShoppingCart },
-  { name: "المنتدى", nameEn: "Forum", href: "/dashboard/forum", icon: Users },
-  { name: "حالة الخدمات", nameEn: "Services", href: "/dashboard/services", icon: Activity },
-  { name: "الشركاء", nameEn: "Partners", href: "/partners", icon: Handshake },
+const navigation: { key: TranslationKey; href: string; icon: ComponentType<{ className?: string }> }[] = [
+  { key: "dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { key: "farms", href: "/dashboard/farms", icon: Sprout },
+  { key: "fields", href: "/dashboard/fields", icon: MapPin },
+  { key: "soilAnalysis", href: "/dashboard/soil-analysis", icon: Droplets },
+  { key: "cropMonitoring", href: "/dashboard/crop-monitoring", icon: Sprout },
+  { key: "weather", href: "/dashboard/weather", icon: Cloud },
+  { key: "irrigation", href: "/dashboard/irrigation", icon: Droplets },
+  { key: "aiAssistant", href: "/dashboard/ai-assistant", icon: MessageSquare },
+  { key: "agronomyInsights", href: "/dashboard/agronomy-insights", icon: BrainCircuit },
+  { key: "reports", href: "/dashboard/reports", icon: FileText },
+  { key: "notifications", href: "/dashboard/notifications", icon: Bell },
+  { key: "marketplace", href: "/dashboard/marketplace", icon: ShoppingCart },
+  { key: "forum", href: "/dashboard/forum", icon: Users },
+  { key: "services", href: "/dashboard/services", icon: Activity },
+  { key: "satellite", href: "/dashboard/satellite", icon: Satellite },
+  { key: "features", href: "/dashboard/features", icon: Code },
+  { key: "partners", href: "/partners", icon: Handshake },
 ]
 
 export function MobileMenu({ user, profile }: MobileMenuProps) {
   const [isOpen, setIsOpen] = useState(false)
   const pathname = usePathname()
+  const { t } = useLanguageContext()
 
   return (
     <>
@@ -90,7 +96,7 @@ export function MobileMenu({ user, profile }: MobileMenuProps) {
                 )}
               >
                 <item.icon className="h-5 w-5" />
-                <span>{item.name}</span>
+                <span>{t(item.key)}</span>
               </Link>
             )
           })}
@@ -108,7 +114,7 @@ export function MobileMenu({ user, profile }: MobileMenuProps) {
             )}
           >
             <Settings className="h-5 w-5" />
-            <span>الإعدادات</span>
+            <span>{t("settings")}</span>
           </Link>
         </div>
       </div>

@@ -4,6 +4,11 @@ export async function POST(request: Request) {
   try {
     const { messages, language } = await request.json()
 
+    if (!process.env.GROQ_API_KEY) {
+      console.error("[api] Missing GROQ_API_KEY environment variable")
+      return Response.json({ error: "AI assistant is not configured. Please contact support." }, { status: 500 })
+    }
+
     const systemPrompt =
       language === "ar"
         ? `أنت مساعد زراعي ذكي متخصص في الزراعة المصرية. تقدم نصائح عملية ومفصلة للمزارعين حول:

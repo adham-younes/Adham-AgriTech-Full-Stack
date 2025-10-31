@@ -1,211 +1,277 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet"
-import L from "leaflet"
-import "leaflet/dist/leaflet.css"
-
-// Fix for default markers in React Leaflet
-delete (L.Icon.Default.prototype as any)._getIconUrl
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png",
-  iconUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png",
-  shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png",
-})
+import { useCallback, useMemo, useState } from "react"
+import DeckGL from "@deck.gl/react"
+import { GeoJsonLayer, ScatterplotLayer } from "@deck.gl/layers"
+import { AmbientLight, LightingEffect, PointLight } from "@deck.gl/core"
+import Map, { NavigationControl, ScaleControl } from "react-map-gl/maplibre"
+import maplibregl from "maplibre-gl"
+import "maplibre-gl/dist/maplibre-gl.css"
+import { farmFields, type FarmField } from "@/lib/data/farm-fields"
+import { useLanguageContext } from "@/lib/i18n/language-context"
 
 interface SatelliteMapProps {
-  center?: [number, number]
-  zoom?: number
   height?: string
-  showControls?: boolean
+  selectedFieldId?: string
+  onFieldSelect?: (field: FarmField) => void
   onLocationSelect?: (lat: number, lng: number) => void
 }
 
-export function SatelliteMap({ 
-  center = [30.0444, 31.2357], // Cairo, Egypt
-  zoom = 10,
-  height = "400px",
-  showControls = true,
-  onLocationSelect
+const INITIAL_VIEW = {
+  latitude: 30.0444,
+  longitude: 31.2357,
+  zoom: 11.2,
+  pitch: 48,
+  bearing: -25,
+}
+
+const getFieldColor = (status: FarmField["status"]) => {
+  switch (status) {
+    case "excellent":
+      return [34, 197, 94, 220]
+    case "good":
+      return [234, 179, 8, 220]
+    default:
+      return [248, 113, 113, 220]
+  }
+}
+
+const getStatusLabel = (status: FarmField["status"], language: "ar" | "en") => {
+  if (status === "excellent") {
+    return language === "ar" ? "ممتاز" : "Excellent"
+  }
+  if (status === "good") {
+    return language === "ar" ? "جيد" : "Good"
+  }
+  return language === "ar" ? "بحاجة لمتابعة" : "Needs Attention"
+}
+
+export function SatelliteMap({
+  height = "600px",
+  selectedFieldId,
+  onFieldSelect,
+  onLocationSelect,
 }: SatelliteMapProps) {
-  const [mapCenter, setMapCenter] = useState<[number, number]>(center)
-  const [mapZoom, setMapZoom] = useState(zoom)
+  const { language, t } = useLanguageContext()
+  const [viewState, setViewState] = useState(INITIAL_VIEW)
   const [selectedLocation, setSelectedLocation] = useState<[number, number] | null>(null)
-  const [satelliteData, setSatelliteData] = useState<any>(null)
 
-  // Demo satellite data
-  const demoFields = [
-    {
-      id: 1,
-      name: "Field Alpha",
-      coordinates: [30.0444, 31.2357] as [number, number],
-      crop: "Wheat",
-      health: 85,
-      area: 2.5,
-      lastUpdate: "2025-01-21"
+  const lightingEffect = useMemo(() => {
+    const ambientLight = new AmbientLight({ color: [255, 255, 255], intensity: 0.6 })
+    const pointLight = new PointLight({
+      color: [255, 255, 255],
+      intensity: 1,
+      position: [viewState.longitude - 0.05, viewState.latitude + 0.05, 8000],
+    })
+    return new LightingEffect({ ambientLight, pointLight })
+  }, [viewState.latitude, viewState.longitude])
+
+  const fieldFeatures = useMemo(() => {
+    return farmFields.map((field) => ({
+      type: "Feature" as const,
+      geometry: {
+        type: "Polygon" as const,
+        coordinates: [field.boundary.map(([lat, lng]) => [lng, lat])],
+      },
+      properties: {
+        id: field.id,
+        ndvi: field.ndvi,
+        name: language === "ar" ? field.name.ar : field.name.en,
+        crop: language === "ar" ? field.crop.ar : field.crop.en,
+        area: field.areaHectares,
+        status: field.status,
+        lastUpdate: field.lastUpdate,
+        moisture: field.moisture,
+        soilPh: field.soilPh,
+        yieldPotential: field.yieldPotential,
+      },
+    }))
+  }, [language])
+
+  const layers = useMemo(() => {
+    const fieldLayer = new GeoJsonLayer({
+      id: "fields-layer",
+      data: {
+        type: "FeatureCollection" as const,
+        features: fieldFeatures,
+      },
+      pickable: true,
+      stroked: true,
+      filled: true,
+      extruded: true,
+      wireframe: false,
+      elevationScale: 1200,
+      getElevation: (d: any) => (d.properties?.ndvi || 0.5) * 400,
+      getFillColor: (d: any) => {
+        const color = getFieldColor(d.properties?.status)
+        if (d.properties?.id === selectedFieldId) {
+          return [color[0], color[1], color[2], 255]
+        }
+        return color
+      },
+      getLineColor: [255, 255, 255, 120],
+      lineWidthMinPixels: 2,
+      autoHighlight: true,
+      highlightColor: [255, 255, 255, 200],
+      onClick: (info) => {
+        const field = farmFields.find((item) => item.id === info.object?.properties?.id)
+        if (field) {
+          onFieldSelect?.(field)
+          setSelectedLocation(null)
+        }
+      },
+      updateTriggers: {
+        getFillColor: [language, selectedFieldId],
+      },
+    })
+
+    const sensorLayer = new ScatterplotLayer({
+      id: "sensors-layer",
+      data: farmFields.flatMap((field) =>
+        field.sensors.map((sensor) => ({
+          fieldId: field.id,
+          position: [sensor.position[1], sensor.position[0]],
+          status: sensor.status,
+          name: language === "ar" ? sensor.name.ar : sensor.name.en,
+          value: sensor.metric,
+          unit: sensor.unit,
+        })),
+      ),
+      getPosition: (d: any) => d.position,
+      pickable: true,
+      getRadius: 80,
+      radiusScale: 4,
+      radiusMinPixels: 6,
+      getFillColor: (d: any) => (d.status === "online" ? [45, 212, 191, 220] : [248, 113, 113, 220]),
+      parameters: {
+        depthTest: false,
+      },
+    })
+
+    const selectionLayer = selectedLocation
+      ? new ScatterplotLayer({
+          id: "selection-layer",
+          data: [selectedLocation],
+          getPosition: (d: [number, number]) => [d[1], d[0]],
+          getRadius: 120,
+          radiusScale: 4,
+          radiusMinPixels: 8,
+          getFillColor: [250, 204, 21, 200],
+          parameters: { depthTest: false },
+        })
+      : null
+
+    return selectionLayer ? [fieldLayer, sensorLayer, selectionLayer] : [fieldLayer, sensorLayer]
+  }, [fieldFeatures, language, selectedFieldId, selectedLocation, onFieldSelect])
+
+  const handleClick = useCallback(
+    (info: any) => {
+      if (info.object?.properties?.id) {
+        const field = farmFields.find((item) => item.id === info.object.properties.id)
+        if (field) {
+          onFieldSelect?.(field)
+          setSelectedLocation(null)
+        }
+      } else if (info.coordinate) {
+        const [lng, lat] = info.coordinate
+        setSelectedLocation([lat, lng])
+        onLocationSelect?.(lat, lng)
+      }
     },
-    {
-      id: 2,
-      name: "Field Beta", 
-      coordinates: [30.0544, 31.2457] as [number, number],
-      crop: "Corn",
-      health: 72,
-      area: 3.2,
-      lastUpdate: "2025-01-21"
+    [onFieldSelect, onLocationSelect],
+  )
+
+  const getTooltip = useCallback(
+    (info: any) => {
+      if (!info.object) return null
+
+      if (info.layer?.id === "fields-layer") {
+        const props = info.object.properties
+        const healthLabel = language === "ar" ? "الحالة" : "Health"
+        return {
+          html: `
+            <div style="padding:12px;min-width:220px;background:rgba(8,15,12,0.9);border-radius:12px;color:#fff;">
+              <div style="font-weight:600;font-size:16px;margin-bottom:4px;">${props.name}</div>
+              <div style="font-size:13px;opacity:0.9;">${t("crop")}: ${props.crop}</div>
+              <div style="font-size:13px;opacity:0.9;">${t("areaHectares")}: ${props.area.toFixed(1)}</div>
+              <div style="font-size:13px;opacity:0.9;">NDVI: ${(props.ndvi * 100).toFixed(0)}%</div>
+              <div style="font-size:13px;opacity:0.9;">${t("moistureLevel")}: ${(props.moisture * 100).toFixed(0)}%</div>
+              <div style="font-size:13px;opacity:0.9;">${t("soilPh")}: ${props.soilPh.toFixed(1)}</div>
+              <div style="font-size:13px;opacity:0.9;">${t("yieldPotential")}: ${props.yieldPotential.toFixed(1)} t/ha</div>
+              <div style="font-size:13px;margin-top:6px;">${t("lastUpdate")}: ${new Date(props.lastUpdate).toLocaleDateString(language === "ar" ? "ar-EG" : "en-US")}</div>
+              <div style="font-size:12px;opacity:0.8;margin-top:6px;">${healthLabel}: ${getStatusLabel(props.status, language)}</div>
+            </div>
+          `,
+          style: {
+            backgroundColor: "transparent",
+            color: "#fff",
+            boxShadow: "none",
+          },
+        }
+      }
+
+      if (info.layer?.id === "sensors-layer") {
+        const props = info.object
+        return {
+          html: `
+            <div style="padding:10px 12px;background:rgba(12,18,20,0.92);border-radius:10px;color:#fff;">
+              <div style="font-weight:600;font-size:14px;">${props.name}</div>
+              <div style="font-size:12px;opacity:0.85;">${props.status === "online" ? (language === "ar" ? "نشط" : "Online") : (language === "ar" ? "متوقف" : "Offline")}</div>
+              ${props.unit ? `<div style="margin-top:4px;font-size:12px;">${props.value} ${props.unit}</div>` : ""}
+            </div>
+          `,
+          style: {
+            backgroundColor: "transparent",
+            color: "#fff",
+            boxShadow: "none",
+          },
+        }
+      }
+
+      return null
     },
-    {
-      id: 3,
-      name: "Field Gamma",
-      coordinates: [30.0344, 31.2257] as [number, number],
-      crop: "Rice",
-      health: 91,
-      area: 1.8,
-      lastUpdate: "2025-01-21"
-    }
-  ]
-
-  const handleMapClick = (e: any) => {
-    const { lat, lng } = e.latlng
-    setSelectedLocation([lat, lng])
-    onLocationSelect?.(lat, lng)
-  }
-
-  const getHealthColor = (health: number) => {
-    if (health >= 80) return "text-green-500"
-    if (health >= 60) return "text-yellow-500"
-    return "text-red-500"
-  }
-
-  const getHealthStatus = (health: number) => {
-    if (health >= 80) return "Excellent"
-    if (health >= 60) return "Good"
-    return "Needs Attention"
-  }
+    [language, t],
+  )
 
   return (
-    <div className="w-full">
-      {showControls && (
-        <div className="mb-4 flex flex-wrap gap-2">
-          <button
-            onClick={() => setMapCenter([30.0444, 31.2357])}
-            className="px-3 py-1 text-xs bg-primary/20 text-primary rounded-lg hover:bg-primary/30 transition-colors"
-          >
-            Cairo
-          </button>
-          <button
-            onClick={() => setMapCenter([31.2001, 29.9187])}
-            className="px-3 py-1 text-xs bg-primary/20 text-primary rounded-lg hover:bg-primary/30 transition-colors"
-          >
-            Alexandria
-          </button>
-          <button
-            onClick={() => setMapCenter([25.6872, 32.6396])}
-            className="px-3 py-1 text-xs bg-primary/20 text-primary rounded-lg hover:bg-primary/30 transition-colors"
-          >
-            Luxor
-          </button>
-          <button
-            onClick={() => setMapCenter([26.8206, 30.8025])}
-            className="px-3 py-1 text-xs bg-primary/20 text-primary rounded-lg hover:bg-primary/30 transition-colors"
-          >
-            Aswan
-          </button>
-        </div>
-      )}
-
-      <div 
-        className="rounded-xl overflow-hidden border border-primary/20 shadow-lg"
-        style={{ height }}
-      >
-        <MapContainer
-          center={mapCenter}
-          zoom={mapZoom}
-          style={{ height: "100%", width: "100%" }}
-          onClick={handleMapClick}
+    <div className="w-full space-y-4">
+      <div className="rounded-xl overflow-hidden border border-primary/20 shadow-lg" style={{ height }}>
+        <DeckGL
+          layers={layers}
+          effects={[lightingEffect]}
+          controller={{ dragRotate: true }}
+          viewState={viewState}
+          onViewStateChange={({ viewState: nextViewState }) => setViewState(nextViewState)}
+          onClick={handleClick}
+          getTooltip={getTooltip}
         >
-          {/* Satellite Layer */}
-          <TileLayer
-            url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-            attribution='&copy; <a href="https://www.esri.com/">Esri</a>'
-          />
-          
-          {/* Roads Layer */}
-          <TileLayer
-            url="https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}"
-            attribution='&copy; <a href="https://www.esri.com/">Esri</a>'
-            opacity={0.7}
-          />
-
-          {/* Field Markers */}
-          {demoFields.map((field) => (
-            <Marker key={field.id} position={field.coordinates}>
-              <Popup>
-                <div className="p-2 min-w-[200px]">
-                  <h3 className="font-semibold text-lg mb-2">{field.name}</h3>
-                  <div className="space-y-1 text-sm">
-                    <p><span className="font-medium">Crop:</span> {field.crop}</p>
-                    <p><span className="font-medium">Area:</span> {field.area} hectares</p>
-                    <p><span className="font-medium">Health:</span> 
-                      <span className={`ml-1 ${getHealthColor(field.health)}`}>
-                        {field.health}% - {getHealthStatus(field.health)}
-                      </span>
-                    </p>
-                    <p><span className="font-medium">Last Update:</span> {field.lastUpdate}</p>
-                  </div>
-                  <div className="mt-3 flex gap-2">
-                    <button className="px-2 py-1 text-xs bg-primary text-white rounded hover:bg-primary/80 transition-colors">
-                      View Details
-                    </button>
-                    <button className="px-2 py-1 text-xs bg-gray-200 text-gray-700 rounded hover:bg-gray-300 transition-colors">
-                      Analyze
-                    </button>
-                  </div>
-                </div>
-              </Popup>
-            </Marker>
-          ))}
-
-          {/* Selected Location Marker */}
-          {selectedLocation && (
-            <Marker position={selectedLocation}>
-              <Popup>
-                <div className="p-2">
-                  <h3 className="font-semibold mb-2">Selected Location</h3>
-                  <p className="text-sm">
-                    <span className="font-medium">Lat:</span> {selectedLocation[0].toFixed(6)}
-                  </p>
-                  <p className="text-sm">
-                    <span className="font-medium">Lng:</span> {selectedLocation[1].toFixed(6)}
-                  </p>
-                  <button 
-                    onClick={() => setSelectedLocation(null)}
-                    className="mt-2 px-2 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600 transition-colors"
-                  >
-                    Clear Selection
-                  </button>
-                </div>
-              </Popup>
-            </Marker>
-          )}
-        </MapContainer>
+          <Map
+            reuseMaps
+            mapLib={maplibregl}
+            viewState={viewState}
+            mapStyle="https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json"
+          >
+            <NavigationControl position="top-left" showCompass={false} />
+            <ScaleControl position="bottom-left" maxWidth={140} unit={language === "ar" ? "metric" : "metric"} />
+          </Map>
+        </DeckGL>
       </div>
 
-      {/* Satellite Data Summary */}
-      <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="glass-card p-4 rounded-xl">
-          <h3 className="font-semibold text-sm mb-2">Total Fields Monitored</h3>
-          <p className="text-2xl font-bold text-primary">{demoFields.length}</p>
+          <h3 className="font-semibold text-sm mb-2">{t("totalFields")}</h3>
+          <p className="text-2xl font-bold text-primary">{farmFields.length}</p>
         </div>
         <div className="glass-card p-4 rounded-xl">
-          <h3 className="font-semibold text-sm mb-2">Average Health</h3>
+          <h3 className="font-semibold text-sm mb-2">{t("averageHealth")}</h3>
           <p className="text-2xl font-bold text-green-500">
-            {Math.round(demoFields.reduce((acc, field) => acc + field.health, 0) / demoFields.length)}%
+            {Math.round((farmFields.reduce((acc, field) => acc + field.ndvi, 0) / farmFields.length) * 100)}%
           </p>
         </div>
         <div className="glass-card p-4 rounded-xl">
-          <h3 className="font-semibold text-sm mb-2">Total Area</h3>
+          <h3 className="font-semibold text-sm mb-2">{t("totalArea")}</h3>
           <p className="text-2xl font-bold text-blue-500">
-            {demoFields.reduce((acc, field) => acc + field.area, 0).toFixed(1)} ha
+            {farmFields.reduce((acc, field) => acc + field.areaHectares, 0).toFixed(1)} ha
           </p>
         </div>
       </div>

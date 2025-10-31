@@ -5,9 +5,12 @@ import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { Sprout, Leaf, Droplets, Cloud, BarChart3, MessageSquare, Sparkles, Shield, Zap } from "lucide-react"
 import LanguageToggle from "@/components/language-toggle"
+import { useLanguageContext } from "@/lib/i18n/language-context"
 
 // Force redeploy trigger for DNS update
 export default function HomePage() {
+  const { t } = useLanguageContext()
+
   return (
     <div className="flex min-h-screen flex-col bg-background">
       {/* Header with language toggle */}
@@ -37,10 +40,10 @@ export default function HomePage() {
             Adham AgriTech
           </h1>
           <p className="mb-3 sm:mb-4 text-xl sm:text-3xl font-bold text-primary drop-shadow-glow">
-            Smart Agriculture Platform
+            {t("smartAgriculturePlatform")}
           </p>
           <p className="mx-auto mb-8 sm:mb-12 max-w-2xl text-base sm:text-lg text-gray-400 leading-relaxed">
-            Comprehensive farm management platform fusing AI, satellite intelligence, and sensor telemetry to maximize yield, reduce inputs, and protect every hectare in real time
+            {t("advancedSolutions")}
           </p>
 
           <div className="flex flex-col gap-3 sm:gap-4 sm:flex-row sm:justify-center">
@@ -51,7 +54,7 @@ export default function HomePage() {
             >
               <Link href="/dashboard">
                 <Sparkles className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
-                Explore Platform
+                {t("explorePlatform")}
               </Link>
             </Button>
             <Button
@@ -60,7 +63,7 @@ export default function HomePage() {
               variant="outline"
               className="text-base sm:text-lg glass-card border-primary/30 hover:border-primary/60 hover:scale-105 transition-all duration-300 bg-transparent"
             >
-              <Link href="/dashboard/satellite">View Satellite Map</Link>
+              <Link href="/dashboard/satellite">{t("viewSatelliteMap")}</Link>
             </Button>
           </div>
         </div>
@@ -71,40 +74,40 @@ export default function HomePage() {
         <div className="mx-auto max-w-6xl relative z-10">
           <div className="mb-12 sm:mb-16 text-center">
             <h2 className="mb-3 sm:mb-4 text-3xl sm:text-4xl md:text-5xl font-bold bg-gradient-to-b from-white to-gray-400 bg-clip-text text-transparent">
-              Platform Features
+              {t("platformFeatures")}
             </h2>
-            <p className="text-base sm:text-lg text-gray-400">Advanced solutions for efficient farm management</p>
+            <p className="text-base sm:text-lg text-gray-400">{t("advancedSolutions")}</p>
           </div>
           <div className="grid gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3">
             <FeatureCard
               icon={<Leaf className="h-6 w-6 sm:h-8 sm:w-8" />}
-              title="Crop Monitoring"
-              description="Track crop health using satellite imagery and NDVI/EVI indicators"
+              title={t("cropMonitoring")}
+              description={t("cropMonitoringDesc")}
             />
             <FeatureCard
               icon={<Droplets className="h-6 w-6 sm:h-8 sm:w-8" />}
-              title="Smart Irrigation"
-              description="Control irrigation systems and schedule watering based on soil and weather data"
+              title={t("smartIrrigation")}
+              description={t("smartIrrigationDesc")}
             />
             <FeatureCard
               icon={<Cloud className="h-6 w-6 sm:h-8 sm:w-8" />}
-              title="Weather Forecast"
-              description="Accurate 7-day weather forecasts for better agricultural activity planning"
+              title={t("weatherForecast")}
+              description={t("weatherForecastDesc")}
             />
             <FeatureCard
               icon={<BarChart3 className="h-6 w-6 sm:h-8 sm:w-8" />}
-              title="Soil Analysis"
-              description="Comprehensive soil analysis with smart fertilizer and irrigation recommendations"
+              title={t("soilAnalysis")}
+              description={t("soilAnalysisDesc")}
             />
             <FeatureCard
               icon={<MessageSquare className="h-6 w-6 sm:h-8 sm:w-8" />}
-              title="AI Assistant"
-              description="Smart agricultural assistant that answers your questions and provides personalized advice"
+              title={t("aiAssistant")}
+              description={t("aiAssistantDesc")}
             />
             <FeatureCard
               icon={<Shield className="h-6 w-6 sm:h-8 sm:w-8" />}
-              title="Agronomy Alerts"
-              description="Predictive insights powered by sensors, satellite data, and AI models to prevent crop losses"
+              title={t("agronomyInsights")}
+              description={t("agronomyInsightsDesc")}
             />
           </div>
         </div>
@@ -114,9 +117,9 @@ export default function HomePage() {
         <div className="absolute inset-0 bg-gradient-to-r from-primary/10 via-emerald-500/10 to-primary/10" />
         <div className="mx-auto max-w-6xl relative z-10">
           <div className="grid gap-6 sm:gap-8 sm:grid-cols-3">
-            <StatCard number="10,000+" label="Active Farms" />
-            <StatCard number="50,000+" label="Hectares Managed" />
-            <StatCard number="30%" label="Productivity Increase" />
+            <StatCard number="10,000+" label={t("activeFarms")} />
+            <StatCard number="50,000+" label={t("managedHectares")} />
+            <StatCard number="30%" label={t("productivityIncrease")} />
           </div>
         </div>
       </section>
@@ -127,10 +130,10 @@ export default function HomePage() {
           <div className="glass-card p-8 sm:p-12 rounded-3xl shadow-3d">
             <Zap className="h-12 w-12 sm:h-16 sm:w-16 text-primary mx-auto mb-4 sm:mb-6 drop-shadow-glow" />
             <h2 className="mb-4 sm:mb-6 text-3xl sm:text-4xl md:text-5xl font-bold bg-gradient-to-b from-white to-gray-400 bg-clip-text text-transparent">
-              Ready to Improve Your Farm's Productivity?
+              {t("readyToImprove")}
             </h2>
             <p className="mb-6 sm:mb-8 text-base sm:text-lg text-gray-400">
-              Join thousands of farmers using Adham AgriTech to manage their farms
+              {t("joinThousands")}
             </p>
             <Button
               asChild
@@ -139,7 +142,7 @@ export default function HomePage() {
             >
               <Link href="/dashboard">
                 <Sparkles className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
-                Get Started
+                {t("getStarted")}
               </Link>
             </Button>
           </div>
@@ -149,9 +152,9 @@ export default function HomePage() {
       <footer className="border-t border-primary/20 bg-background/50 backdrop-blur-xl px-4 sm:px-6 py-6 sm:py-8">
         <div className="mx-auto max-w-6xl">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4">
-            <p className="text-xs sm:text-sm text-gray-400">© 2025 Adham AgriTech. All rights reserved.</p>
+            <p className="text-xs sm:text-sm text-gray-400">{t("footerRights")}</p>
             <Link href="/partners" className="text-xs sm:text-sm text-primary hover:text-primary/80 transition-colors">
-              Our Partners
+              {t("footerPartnersLink")}
             </Link>
           </div>
         </div>
