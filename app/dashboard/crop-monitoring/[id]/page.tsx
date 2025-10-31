@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { ArrowLeft, Loader2, MapPin } from "lucide-react"
 import Link from "next/link"
+import { useLanguage } from "@/components/dashboard/language-context"
 import Image from "next/image"
 import { SatelliteMap } from "@/components/satellite-map"
 
@@ -16,7 +17,7 @@ export default function CropMonitoringDetailsPage() {
   const params = useParams()
   const [monitoring, setMonitoring] = useState<any>(null)
   const [loading, setLoading] = useState(true)
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const { language: lang, toggleLanguage } = useLanguage()
 
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -144,7 +145,7 @@ export default function CropMonitoringDetailsPage() {
             <p className="text-muted-foreground">{t[lang].details}</p>
           </div>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+        <Button variant="outline" size="sm" onClick={toggleLanguage}>
           {lang === "ar" ? "EN" : "ع"}
         </Button>
       </div>

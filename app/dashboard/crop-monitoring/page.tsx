@@ -7,12 +7,13 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Plus, Loader2, TrendingUp } from "lucide-react"
 import Link from "next/link"
+import { useLanguage } from "@/components/dashboard/language-context"
 import { SatelliteMap } from "@/components/satellite-map"
 
 export default function CropMonitoringPage() {
   const [monitoring, setMonitoring] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const { language: lang, toggleLanguage } = useLanguage()
 
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -105,7 +106,7 @@ export default function CropMonitoringPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setLang(lang === "ar" ? "en" : "ar")}
+            onClick={toggleLanguage}
             className="glass-card border-white/10 hover:border-green-500/50 hover:shadow-glow transition-all"
           >
             {lang === "ar" ? "EN" : "ع"}

@@ -13,20 +13,24 @@ L.Icon.Default.mergeOptions({
   shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png",
 })
 
+type Language = "ar" | "en"
+
 interface SatelliteMapProps {
   center?: [number, number]
   zoom?: number
   height?: string
   showControls?: boolean
   onLocationSelect?: (lat: number, lng: number) => void
+  language?: Language
 }
 
-export function SatelliteMap({ 
+export function SatelliteMap({
   center = [30.0444, 31.2357], // Cairo, Egypt
   zoom = 10,
   height = "400px",
   showControls = true,
-  onLocationSelect
+  onLocationSelect,
+  language = "en",
 }: SatelliteMapProps) {
   const [mapCenter, setMapCenter] = useState<[number, number]>(center)
   const [mapZoom, setMapZoom] = useState(zoom)
@@ -37,32 +41,83 @@ export function SatelliteMap({
   const demoFields = [
     {
       id: 1,
-      name: "Field Alpha",
+      name: { ar: "حقل ألفا", en: "Field Alpha" },
       coordinates: [30.0444, 31.2357] as [number, number],
-      crop: "Wheat",
+      crop: { ar: "قمح", en: "Wheat" },
       health: 85,
       area: 2.5,
       lastUpdate: "2025-01-21"
     },
     {
       id: 2,
-      name: "Field Beta", 
+      name: { ar: "حقل بيتا", en: "Field Beta" },
       coordinates: [30.0544, 31.2457] as [number, number],
-      crop: "Corn",
+      crop: { ar: "ذرة", en: "Corn" },
       health: 72,
       area: 3.2,
       lastUpdate: "2025-01-21"
     },
     {
       id: 3,
-      name: "Field Gamma",
+      name: { ar: "حقل جاما", en: "Field Gamma" },
       coordinates: [30.0344, 31.2257] as [number, number],
-      crop: "Rice",
+      crop: { ar: "أرز", en: "Rice" },
       health: 91,
       area: 1.8,
       lastUpdate: "2025-01-21"
     }
   ]
+
+  const t = {
+    ar: {
+      cairo: "القاهرة",
+      alexandria: "الإسكندرية",
+      luxor: "الأقصر",
+      aswan: "أسوان",
+      crop: "المحصول",
+      area: "المساحة",
+      health: "الحالة الصحية",
+      lastUpdate: "آخر تحديث",
+      viewDetails: "عرض التفاصيل",
+      analyze: "تحليل",
+      selected: "الموقع المحدد",
+      lat: "د.ش",
+      lng: "د.ج",
+      clear: "مسح التحديد",
+      totalFields: "إجمالي الحقول",
+      averageHealth: "متوسط الصحة",
+      totalArea: "إجمالي المساحة",
+      hectares: "هكتار",
+      excellent: "ممتاز",
+      good: "جيد",
+      needsAttention: "يحتاج متابعة",
+    },
+    en: {
+      cairo: "Cairo",
+      alexandria: "Alexandria",
+      luxor: "Luxor",
+      aswan: "Aswan",
+      crop: "Crop",
+      area: "Area",
+      health: "Health",
+      lastUpdate: "Last Update",
+      viewDetails: "View Details",
+      analyze: "Analyze",
+      selected: "Selected Location",
+      lat: "Lat",
+      lng: "Lng",
+      clear: "Clear Selection",
+      totalFields: "Total Fields Monitored",
+      averageHealth: "Average Health",
+      totalArea: "Total Area",
+      hectares: "hectares",
+      excellent: "Excellent",
+      good: "Good",
+      needsAttention: "Needs Attention",
+    },
+  }
+
+  const labels = t[language]
 
   const handleMapClick = (e: any) => {
     const { lat, lng } = e.latlng
@@ -77,9 +132,9 @@ export function SatelliteMap({
   }
 
   const getHealthStatus = (health: number) => {
-    if (health >= 80) return "Excellent"
-    if (health >= 60) return "Good"
-    return "Needs Attention"
+    if (health >= 80) return labels.excellent
+    if (health >= 60) return labels.good
+    return labels.needsAttention
   }
 
   return (
@@ -90,25 +145,25 @@ export function SatelliteMap({
             onClick={() => setMapCenter([30.0444, 31.2357])}
             className="px-3 py-1 text-xs bg-primary/20 text-primary rounded-lg hover:bg-primary/30 transition-colors"
           >
-            Cairo
+            {labels.cairo}
           </button>
           <button
             onClick={() => setMapCenter([31.2001, 29.9187])}
             className="px-3 py-1 text-xs bg-primary/20 text-primary rounded-lg hover:bg-primary/30 transition-colors"
           >
-            Alexandria
+            {labels.alexandria}
           </button>
           <button
             onClick={() => setMapCenter([25.6872, 32.6396])}
             className="px-3 py-1 text-xs bg-primary/20 text-primary rounded-lg hover:bg-primary/30 transition-colors"
           >
-            Luxor
+            {labels.luxor}
           </button>
           <button
             onClick={() => setMapCenter([26.8206, 30.8025])}
             className="px-3 py-1 text-xs bg-primary/20 text-primary rounded-lg hover:bg-primary/30 transition-colors"
           >
-            Aswan
+            {labels.aswan}
           </button>
         </div>
       )}
@@ -141,23 +196,23 @@ export function SatelliteMap({
             <Marker key={field.id} position={field.coordinates}>
               <Popup>
                 <div className="p-2 min-w-[200px]">
-                  <h3 className="font-semibold text-lg mb-2">{field.name}</h3>
+                  <h3 className="font-semibold text-lg mb-2">{field.name[language]}</h3>
                   <div className="space-y-1 text-sm">
-                    <p><span className="font-medium">Crop:</span> {field.crop}</p>
-                    <p><span className="font-medium">Area:</span> {field.area} hectares</p>
-                    <p><span className="font-medium">Health:</span> 
+                    <p><span className="font-medium">{labels.crop}:</span> {field.crop[language]}</p>
+                    <p><span className="font-medium">{labels.area}:</span> {field.area} {labels.hectares}</p>
+                    <p><span className="font-medium">{labels.health}:</span>
                       <span className={`ml-1 ${getHealthColor(field.health)}`}>
                         {field.health}% - {getHealthStatus(field.health)}
                       </span>
                     </p>
-                    <p><span className="font-medium">Last Update:</span> {field.lastUpdate}</p>
+                    <p><span className="font-medium">{labels.lastUpdate}:</span> {field.lastUpdate}</p>
                   </div>
                   <div className="mt-3 flex gap-2">
                     <button className="px-2 py-1 text-xs bg-primary text-white rounded hover:bg-primary/80 transition-colors">
-                      View Details
+                      {labels.viewDetails}
                     </button>
                     <button className="px-2 py-1 text-xs bg-gray-200 text-gray-700 rounded hover:bg-gray-300 transition-colors">
-                      Analyze
+                      {labels.analyze}
                     </button>
                   </div>
                 </div>
@@ -170,18 +225,18 @@ export function SatelliteMap({
             <Marker position={selectedLocation}>
               <Popup>
                 <div className="p-2">
-                  <h3 className="font-semibold mb-2">Selected Location</h3>
+                  <h3 className="font-semibold mb-2">{labels.selected}</h3>
                   <p className="text-sm">
-                    <span className="font-medium">Lat:</span> {selectedLocation[0].toFixed(6)}
+                    <span className="font-medium">{labels.lat}:</span> {selectedLocation[0].toFixed(6)}
                   </p>
                   <p className="text-sm">
-                    <span className="font-medium">Lng:</span> {selectedLocation[1].toFixed(6)}
+                    <span className="font-medium">{labels.lng}:</span> {selectedLocation[1].toFixed(6)}
                   </p>
-                  <button 
+                  <button
                     onClick={() => setSelectedLocation(null)}
                     className="mt-2 px-2 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600 transition-colors"
                   >
-                    Clear Selection
+                    {labels.clear}
                   </button>
                 </div>
               </Popup>
@@ -193,19 +248,19 @@ export function SatelliteMap({
       {/* Satellite Data Summary */}
       <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="glass-card p-4 rounded-xl">
-          <h3 className="font-semibold text-sm mb-2">Total Fields Monitored</h3>
+          <h3 className="font-semibold text-sm mb-2">{labels.totalFields}</h3>
           <p className="text-2xl font-bold text-primary">{demoFields.length}</p>
         </div>
         <div className="glass-card p-4 rounded-xl">
-          <h3 className="font-semibold text-sm mb-2">Average Health</h3>
+          <h3 className="font-semibold text-sm mb-2">{labels.averageHealth}</h3>
           <p className="text-2xl font-bold text-green-500">
             {Math.round(demoFields.reduce((acc, field) => acc + field.health, 0) / demoFields.length)}%
           </p>
         </div>
         <div className="glass-card p-4 rounded-xl">
-          <h3 className="font-semibold text-sm mb-2">Total Area</h3>
+          <h3 className="font-semibold text-sm mb-2">{labels.totalArea}</h3>
           <p className="text-2xl font-bold text-blue-500">
-            {demoFields.reduce((acc, field) => acc + field.area, 0).toFixed(1)} ha
+            {demoFields.reduce((acc, field) => acc + field.area, 0).toFixed(1)} {labels.hectares}
           </p>
         </div>
       </div>

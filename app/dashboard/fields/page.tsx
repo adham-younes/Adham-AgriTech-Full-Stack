@@ -6,11 +6,12 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Plus, Loader2 } from "lucide-react"
 import Link from "next/link"
+import { useLanguage } from "@/components/dashboard/language-context"
 
 export default function FieldsPage() {
   const [fields, setFields] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const { language: lang, toggleLanguage, direction } = useLanguage()
 
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -59,11 +60,11 @@ export default function FieldsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" dir={direction}>
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold">{t[lang].title}</h1>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+          <Button variant="outline" size="sm" onClick={toggleLanguage}>
             {lang === "ar" ? "EN" : "ع"}
           </Button>
           <Link href="/dashboard/fields/new">

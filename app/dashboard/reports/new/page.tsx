@@ -12,11 +12,12 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, Loader2 } from "lucide-react"
 import Link from "next/link"
+import { useLanguage } from "@/components/dashboard/language-context"
 
 export default function NewReportPage() {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const { language: lang, toggleLanguage } = useLanguage()
   const [formData, setFormData] = useState({
     title: "",
     report_type: "",
@@ -125,9 +126,9 @@ export default function NewReportPage() {
           </Link>
           <h1 className="text-3xl font-bold">{t[lang].title}</h1>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
-          {lang === "ar" ? "EN" : "ع"}
-        </Button>
+          <Button variant="outline" size="sm" onClick={toggleLanguage}>
+            {lang === "ar" ? "EN" : "ع"}
+          </Button>
       </div>
 
       <Card className="p-6">

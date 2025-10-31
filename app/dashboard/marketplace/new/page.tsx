@@ -13,9 +13,10 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, Loader2 } from "lucide-react"
 import Link from "next/link"
+import { useLanguage } from "@/components/dashboard/language-context"
 
 export default function NewProductPage() {
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const { language: lang, toggleLanguage, direction } = useLanguage()
   const [loading, setLoading] = useState(false)
   const router = useRouter()
 
@@ -117,7 +118,7 @@ export default function NewProductPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" dir={direction}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="icon" asChild>
@@ -127,7 +128,7 @@ export default function NewProductPage() {
           </Button>
           <h1 className="text-3xl font-bold">{t[lang].title}</h1>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+        <Button variant="outline" size="sm" onClick={toggleLanguage}>
           {lang === "ar" ? "EN" : "ع"}
         </Button>
       </div>

@@ -8,9 +8,10 @@ import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { MessageSquare, Search, Plus, ThumbsUp, MessageCircle } from "lucide-react"
 import Link from "next/link"
+import { useLanguage } from "@/components/dashboard/language-context"
 
 export default function ForumPage() {
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const { language: lang, toggleLanguage, direction } = useLanguage()
   const [posts, setPosts] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
@@ -80,7 +81,7 @@ export default function ForumPage() {
   )
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" dir={direction}>
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-2">
@@ -96,19 +97,25 @@ export default function ForumPage() {
               {t[lang].newPost}
             </Link>
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+          <Button variant="outline" size="sm" onClick={toggleLanguage}>
             {lang === "ar" ? "EN" : "ع"}
           </Button>
         </div>
       </div>
 
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Search
+          className={
+            direction === "rtl"
+              ? "absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              : "absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+          }
+        />
         <Input
           placeholder={t[lang].search}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="pl-10"
+          className={direction === "rtl" ? "pr-10 text-right" : "pl-10"}
         />
       </div>
 

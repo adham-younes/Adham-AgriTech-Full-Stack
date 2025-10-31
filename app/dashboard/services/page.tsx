@@ -4,16 +4,22 @@ import { useState, useEffect } from "react"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { useLanguage } from "@/components/dashboard/language-context"
 import { CheckCircle2, AlertCircle, Loader2, RefreshCw } from "lucide-react"
 
 interface ServiceStatus {
   status: "success" | "error"
   message: string
+  durationMs?: number
 }
 
 interface HealthResponse {
   status: "healthy" | "degraded" | "error"
+  mode?: "parallel" | "sequential" | "unknown"
+  durationMs?: number
   timestamp: string
+  message?: string
   services: {
     weather: ServiceStatus
     sensors: ServiceStatus
@@ -25,20 +31,30 @@ interface HealthResponse {
 export default function ServicesPage() {
   const [health, setHealth] = useState<HealthResponse | null>(null)
   const [loading, setLoading] = useState(true)
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const [mode, setMode] = useState<"parallel" | "sequential">("parallel")
+  const [error, setError] = useState<string | null>(null)
+  const { language: lang, toggleLanguage, direction } = useLanguage()
 
   useEffect(() => {
-    checkHealth()
+    checkHealth(mode)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  async function checkHealth() {
+  async function checkHealth(selectedMode: "parallel" | "sequential") {
     setLoading(true)
+    setError(null)
     try {
-      const response = await fetch("/api/services/health")
+      const response = await fetch(`/api/services/health?mode=${selectedMode}`)
       const data: HealthResponse = await response.json()
       setHealth(data)
+      setMode(selectedMode)
     } catch (error) {
       console.error("[v0] Error checking services health:", error)
+      setError(
+        lang === "ar"
+          ? "تعذر اختبار حالة الخدمات حالياً. حاول مرة أخرى أو تحقق من الإعدادات."
+          : "We couldn't verify the services right now. Please retry or review your configuration.",
+      )
     } finally {
       setLoading(false)
     }
@@ -54,6 +70,17 @@ export default function ServicesPage() {
       healthy: "سليمة",
       degraded: "متدهورة",
       error: "خطأ",
+      modeLabel: "وضع الاختبار",
+      modeHint: "اختر كيفية التحقق من الخدمات",
+      modeNames: {
+        parallel: "متزامن (متوازي)",
+        sequential: "متتابع (تسلسلي)",
+        unknown: "غير معروف",
+      },
+      latency: "المدة",
+      overallDuration: "المدة الكلية",
+      errorTitle: "حدث خطأ",
+      retry: "إعادة المحاولة",
       weather: "خدمة الطقس",
       sensors: "شبكة الحساسات",
       copernicus: "خدمة الأقمار الصناعية",
@@ -69,6 +96,17 @@ export default function ServicesPage() {
       healthy: "Online",
       degraded: "Limited",
       error: "Offline",
+      modeLabel: "Test mode",
+      modeHint: "Choose how the checks should run",
+      modeNames: {
+        parallel: "Parallel",
+        sequential: "Sequential",
+        unknown: "Unknown",
+      },
+      latency: "Latency",
+      overallDuration: "Total duration",
+      errorTitle: "Something went wrong",
+      retry: "Try again",
       weather: "Weather Service",
       sensors: "Sensor Network",
       copernicus: "Satellite Service",
@@ -96,7 +134,7 @@ export default function ServicesPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" dir={direction}>
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-4xl font-bold bg-gradient-to-r from-green-400 to-emerald-500 bg-clip-text text-transparent">
@@ -108,13 +146,13 @@ export default function ServicesPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setLang(lang === "ar" ? "en" : "ar")}
+            onClick={toggleLanguage}
             className="glass-card border-white/10 hover:border-green-500/50"
           >
             {lang === "ar" ? "EN" : "ع"}
           </Button>
           <Button
-            onClick={checkHealth}
+            onClick={() => checkHealth(mode)}
             disabled={loading}
             className="gap-2 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700"
           >
@@ -122,6 +160,29 @@ export default function ServicesPage() {
             {t[lang].refresh}
           </Button>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-sm text-gray-400">{t[lang].modeLabel}</span>
+        <div className="flex items-center gap-2">
+          <Button
+            variant={mode === "parallel" ? "default" : "outline"}
+            size="sm"
+            onClick={() => checkHealth("parallel")}
+            disabled={loading && mode === "parallel"}
+          >
+            {t[lang].modeNames.parallel}
+          </Button>
+          <Button
+            variant={mode === "sequential" ? "default" : "outline"}
+            size="sm"
+            onClick={() => checkHealth("sequential")}
+            disabled={loading && mode === "sequential"}
+          >
+            {t[lang].modeNames.sequential}
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">{t[lang].modeHint}</p>
       </div>
 
       {health && (
@@ -142,6 +203,11 @@ export default function ServicesPage() {
                   >
                     {t[lang][health.status as keyof typeof t.ar]}
                   </Badge>
+                  {health.mode && (
+                    <Badge className="bg-white/5 border-white/20 text-xs text-gray-200">
+                      {t[lang].modeNames[health.mode as "parallel" | "sequential" | "unknown"] || health.mode}
+                    </Badge>
+                  )}
                 </div>
               </div>
               <div className="text-right">
@@ -149,6 +215,11 @@ export default function ServicesPage() {
                 <p className="text-sm font-mono text-green-400 mt-1">
                   {new Date(health.timestamp).toLocaleTimeString(lang === "ar" ? "ar-EG" : "en-US")}
                 </p>
+                {health.durationMs !== undefined && (
+                  <p className="text-xs text-muted-foreground mt-2">
+                    {t[lang].overallDuration}: <span className="font-mono text-green-300">{health.durationMs}ms</span>
+                  </p>
+                )}
               </div>
             </div>
           </Card>
@@ -163,12 +234,29 @@ export default function ServicesPage() {
                       <h3 className="text-lg font-semibold">{t[lang][key as keyof typeof t.ar] || key}</h3>
                     </div>
                     <p className="text-sm opacity-90">{service.message}</p>
+                    {service.durationMs !== undefined && (
+                      <p className="mt-3 text-xs text-muted-foreground">
+                        {t[lang].latency}: <span className="font-mono text-green-300">{service.durationMs}ms</span>
+                      </p>
+                    )}
                   </div>
                 </div>
               </Card>
             ))}
           </div>
         </>
+      )}
+
+      {error && (
+        <Alert variant="destructive" dir={direction}>
+          <AlertTitle>{t[lang].errorTitle}</AlertTitle>
+          <AlertDescription className="flex items-center justify-between gap-3">
+            <span>{error}</span>
+            <Button size="sm" variant="outline" onClick={() => checkHealth(mode)} disabled={loading}>
+              {t[lang].retry}
+            </Button>
+          </AlertDescription>
+        </Alert>
       )}
 
       {loading && (

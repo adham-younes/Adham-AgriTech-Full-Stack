@@ -8,12 +8,13 @@ import { Card } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { ArrowLeft, Loader2, Sparkles } from "lucide-react"
 import Link from "next/link"
+import { useLanguage } from "@/components/dashboard/language-context"
 
 export default function SoilAnalysisDetailsPage() {
   const params = useParams()
   const [analysis, setAnalysis] = useState<any>(null)
   const [loading, setLoading] = useState(true)
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const { language: lang, toggleLanguage } = useLanguage()
 
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -126,7 +127,7 @@ export default function SoilAnalysisDetailsPage() {
             <p className="text-muted-foreground">{t[lang].details}</p>
           </div>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+        <Button variant="outline" size="sm" onClick={toggleLanguage}>
           {lang === "ar" ? "EN" : "ع"}
         </Button>
       </div>

@@ -13,12 +13,13 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, Loader2 } from "lucide-react"
 import Link from "next/link"
+import { useLanguage } from "@/components/dashboard/language-context"
 
 export default function NewCropMonitoringPage() {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [fields, setFields] = useState<any[]>([])
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const { language: lang, toggleLanguage } = useLanguage()
   const [formData, setFormData] = useState({
     field_id: "",
     monitoring_date: new Date().toISOString().split("T")[0],
@@ -149,7 +150,7 @@ export default function NewCropMonitoringPage() {
           </Link>
           <h1 className="text-3xl font-bold">{t[lang].title}</h1>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+        <Button variant="outline" size="sm" onClick={toggleLanguage}>
           {lang === "ar" ? "EN" : "ع"}
         </Button>
       </div>

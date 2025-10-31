@@ -7,11 +7,12 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Plus, Loader2, Droplets, Calendar } from "lucide-react"
 import Link from "next/link"
+import { useLanguage } from "@/components/dashboard/language-context"
 
 export default function IrrigationPage() {
   const [systems, setSystems] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const { language: lang, toggleLanguage } = useLanguage()
 
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -103,7 +104,7 @@ export default function IrrigationPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold">{t[lang].title}</h1>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+          <Button variant="outline" size="sm" onClick={toggleLanguage}>
             {lang === "ar" ? "EN" : "ع"}
           </Button>
           <Link href="/dashboard/irrigation/new">

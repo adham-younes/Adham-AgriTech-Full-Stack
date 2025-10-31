@@ -121,9 +121,17 @@
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
+body {
+  @apply bg-background text-foreground;
+}
+
+body[data-direction="rtl"] {
+  font-family: "Tajawal", "Cairo", var(--font-sans);
+}
+
+html[dir="rtl"] * {
+  letter-spacing: 0.01em;
+}
 }
 
 /* Added 3D depth effects, animations, and fixed missing closing braces */

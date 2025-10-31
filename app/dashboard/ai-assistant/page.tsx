@@ -1,55 +1,49 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useMemo, useCallback } from "react"
 import { createBrowserClient } from "@supabase/ssr"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Loader2, Send, Sparkles, User, Bot } from "lucide-react"
-import { useChat, type Message } from "ai"
+import { useLanguage } from "@/components/dashboard/language-context"
+
+interface ChatMessage {
+  role: "user" | "assistant"
+  content: string
+}
 
 export default function AIAssistantPage() {
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const { language: lang, toggleLanguage } = useLanguage()
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [input, setInput] = useState("")
+  const [isLoading, setIsLoading] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [chatHistory, setChatHistory] = useState<any[]>([])
+  const [historyUnavailable, setHistoryUnavailable] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
-  const supabase = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-  )
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-  const { messages, input, handleInputChange, handleSubmit, isLoading } = useChat({
-    api: "/api/ai-assistant",
-    body: { language: lang },
-    onFinish: async (message: Message) => {
-      // Save to database
-      try {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser()
-        if (user) {
-          await supabase.from("ai_chat_history").insert({
-            user_id: user.id,
-            message: messages[messages.length - 2]?.content || "",
-            response: message.content,
-            language: lang,
-          })
-        }
-      } catch (error) {
-        console.error("[v0] Error saving chat history:", error)
-      }
-    },
-  })
+  const supabase = useMemo(() => {
+    if (!supabaseUrl || !supabaseAnonKey) {
+      return null
+    }
+    return createBrowserClient(supabaseUrl, supabaseAnonKey)
+  }, [supabaseUrl, supabaseAnonKey])
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
   }, [messages])
 
-  useEffect(() => {
-    loadChatHistory()
-  }, [])
+  const loadChatHistory = useCallback(async () => {
+    if (!supabase) {
+      setHistoryUnavailable(true)
+      return
+    }
 
-  async function loadChatHistory() {
     try {
       const {
         data: { user },
@@ -65,10 +59,16 @@ export default function AIAssistantPage() {
 
       if (error) throw error
       setChatHistory(data || [])
+      setHistoryUnavailable(false)
     } catch (error) {
       console.error("[v0] Error loading chat history:", error)
+      setHistoryUnavailable(true)
     }
-  }
+  }, [supabase])
+
+  useEffect(() => {
+    loadChatHistory()
+  }, [loadChatHistory])
 
   const t = {
     ar: {
@@ -82,6 +82,7 @@ export default function AIAssistantPage() {
       example3: "ما هي أفضل طرق الري للمحاصيل الصيفية؟",
       recentChats: "المحادثات الأخيرة",
       noHistory: "لا توجد محادثات سابقة",
+      historyDisabled: "سجل دخولك وتأكد من إعداد Supabase لحفظ المحادثات السابقة.",
     },
     en: {
       title: "Agricultural AI Assistant",
@@ -94,10 +95,75 @@ export default function AIAssistantPage() {
       example3: "What are the best irrigation methods for summer crops?",
       recentChats: "Recent Chats",
       noHistory: "No chat history",
+      historyDisabled: "Sign in and configure Supabase to sync your previous conversations.",
     },
   }
 
   const exampleQuestions = [t[lang].example1, t[lang].example2, t[lang].example3]
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!input.trim() || isLoading) return
+
+    const question = input.trim()
+    const updatedMessages = [...messages, { role: "user", content: question }]
+    setMessages(updatedMessages)
+    setInput("")
+    setErrorMessage(null)
+    setIsLoading(true)
+
+    try {
+      const response = await fetch("/api/ai-assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: updatedMessages, language: lang }),
+      })
+
+      if (!response.ok) {
+        throw new Error(`Failed with status ${response.status}`)
+      }
+
+      const data = await response.json()
+      const assistantMessage: ChatMessage = {
+        role: "assistant",
+        content: data.reply,
+      }
+
+      setMessages([...updatedMessages, assistantMessage])
+
+      if (supabase) {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser()
+        if (user) {
+          await supabase.from("ai_chat_history").insert({
+            user_id: user.id,
+            message: question,
+            response: assistantMessage.content,
+            language: lang,
+          })
+          setChatHistory((prev) => [
+            {
+              id: crypto.randomUUID(),
+              message: question,
+              response: assistantMessage.content,
+              created_at: new Date().toISOString(),
+            },
+            ...prev,
+          ])
+        }
+      }
+    } catch (error) {
+      console.error("[v0] Error sending chat message:", error)
+      setErrorMessage(
+        lang === "ar"
+          ? "تعذر إرسال الرسالة الآن. يرجى المحاولة مرة أخرى."
+          : "We couldn't send your message. Please try again.",
+      )
+    } finally {
+      setIsLoading(false)
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -109,7 +175,7 @@ export default function AIAssistantPage() {
           </h1>
           <p className="text-muted-foreground mt-1">{t[lang].subtitle}</p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+        <Button variant="outline" size="sm" onClick={toggleLanguage}>
           {lang === "ar" ? "EN" : "ع"}
         </Button>
       </div>
@@ -118,6 +184,11 @@ export default function AIAssistantPage() {
         <div className="lg:col-span-2">
           <Card className="flex flex-col h-[600px]">
             <div className="flex-1 overflow-y-auto p-6 space-y-4">
+              {errorMessage && (
+                <Alert variant="destructive" dir={lang === "ar" ? "rtl" : "ltr"}>
+                  <AlertDescription>{errorMessage}</AlertDescription>
+                </Alert>
+              )}
               {messages.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full text-center space-y-6">
                   <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center">
@@ -135,7 +206,7 @@ export default function AIAssistantPage() {
                         variant="outline"
                         className="w-full justify-start text-start h-auto py-3 px-4 bg-transparent"
                         onClick={() => {
-                          handleInputChange({ target: { value: question } } as any)
+                          setInput(question)
                         }}
                       >
                         {question}
@@ -188,7 +259,7 @@ export default function AIAssistantPage() {
               <div className="flex gap-2">
                 <Input
                   value={input}
-                  onChange={handleInputChange}
+                  onChange={(event) => setInput(event.target.value)}
                   placeholder={t[lang].placeholder}
                   disabled={isLoading}
                   className="flex-1"
@@ -207,7 +278,10 @@ export default function AIAssistantPage() {
           <Card className="p-4">
             <h3 className="font-semibold mb-4">{t[lang].recentChats}</h3>
             {chatHistory.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-8">{t[lang].noHistory}</p>
+              <div className="text-sm text-muted-foreground text-center py-8 space-y-3">
+                <p>{t[lang].noHistory}</p>
+                {historyUnavailable && <p className="text-xs opacity-80">{t[lang].historyDisabled}</p>}
+              </div>
             ) : (
               <div className="space-y-3">
                 {chatHistory.slice(0, 5).map((chat) => (

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
+import { useLanguage } from "@/components/dashboard/language-context"
 import { Card } from "@/components/ui/card"
 import { Loader2, Cloud, Droplets, Wind, Eye, Gauge, Sun, CloudRain, CloudSnow, CloudDrizzle } from "lucide-react"
 
@@ -9,7 +10,7 @@ export default function WeatherPage() {
   const [weather, setWeather] = useState<any>(null)
   const [forecast, setForecast] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const { language: lang, toggleLanguage } = useLanguage()
   const [location, setLocation] = useState("Cairo,EG")
 
   useEffect(() => {
@@ -109,7 +110,7 @@ export default function WeatherPage() {
               </option>
             ))}
           </select>
-          <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+          <Button variant="outline" size="sm" onClick={toggleLanguage}>
             {lang === "ar" ? "EN" : "ع"}
           </Button>
         </div>

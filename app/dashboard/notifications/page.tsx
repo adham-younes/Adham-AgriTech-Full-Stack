@@ -4,11 +4,12 @@ import { useState, useEffect } from "react"
 import { createBrowserClient } from "@supabase/ssr"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { useLanguage } from "@/components/dashboard/language-context"
 import { Badge } from "@/components/ui/badge"
 import { Bell, Check, CheckCheck, Info, Droplets, Sprout, Cloud } from "lucide-react"
 
 export default function NotificationsPage() {
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const { language: lang, toggleLanguage } = useLanguage()
   const [notifications, setNotifications] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -143,7 +144,7 @@ export default function NotificationsPage() {
             <CheckCheck className="h-4 w-4 mr-2" />
             {t[lang].markAllRead}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+          <Button variant="outline" size="sm" onClick={toggleLanguage}>
             {lang === "ar" ? "EN" : "ع"}
           </Button>
         </div>
