@@ -3,18 +3,81 @@
 import type React from "react"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
-import { Sprout, Leaf, Droplets, Cloud, BarChart3, MessageSquare, Sparkles, Shield, Zap } from "lucide-react"
+import {
+  Sprout,
+  Leaf,
+  Droplets,
+  Cloud,
+  BarChart3,
+  MessageSquare,
+  Sparkles,
+  Shield,
+  Zap,
+  BookOpen,
+  FileText,
+  Satellite,
+} from "lucide-react"
 import LanguageToggle from "@/components/language-toggle"
 
 // Force redeploy trigger for DNS update
 export default function HomePage() {
+  const knowledgeHighlights = [
+    {
+      id: "knowledge-irrigation",
+      icon: <Droplets className="h-6 w-6" />,
+      badge: "New whitepaper",
+      title: "Precision Irrigation Benchmark 2025",
+      description: "Sensor-guided drip performance benchmarks curated with ICBA & CGIAR field trials.",
+      href: "/knowledge#downloads",
+    },
+    {
+      id: "knowledge-greenhouse",
+      icon: <BookOpen className="h-6 w-6" />,
+      badge: "Checklist",
+      title: "Controlled environment operations guide",
+      description: "Global G.A.P. compliance checklist covering energy screens, fertigation, and biosecurity.",
+      href: "/knowledge#downloads",
+    },
+    {
+      id: "knowledge-satellite",
+      icon: <Satellite className="h-6 w-6" />,
+      badge: "Seasonal outlook",
+      title: "Sentinel crop monitor Q1 2025",
+      description: "GEOGLAM and JRC seasonal intelligence now streaming into dashboard analytics.",
+      href: "/knowledge#downloads",
+    },
+  ]
+
   return (
     <div className="flex min-h-screen flex-col bg-background">
       {/* Header with language toggle */}
       <header className="sticky top-0 z-50 border-b border-primary/20 bg-background/80 backdrop-blur-xl px-4 sm:px-6 py-4">
-        <div className="mx-auto max-w-7xl flex items-center justify-between">
-          <div className="text-xl sm:text-2xl font-bold text-primary">Adham AgriTech</div>
-          <LanguageToggle />
+        <div className="mx-auto max-w-7xl flex items-center justify-between gap-6">
+          <div className="flex items-center gap-6">
+            <Link href="/" className="text-xl sm:text-2xl font-bold text-primary hover:text-primary/80 transition-colors">
+              Adham AgriTech
+            </Link>
+            <nav className="hidden md:flex items-center gap-6 text-sm sm:text-base text-gray-300">
+              <Link href="/" className="hover:text-white transition-colors">
+                Home
+              </Link>
+              <Link href="/knowledge" className="hover:text-white transition-colors">
+                Knowledge Hub
+              </Link>
+              <Link href="/dashboard" className="hover:text-white transition-colors">
+                Platform Dashboard
+              </Link>
+            </nav>
+          </div>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/knowledge"
+              className="md:hidden rounded-full border border-primary/30 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary"
+            >
+              Knowledge Hub
+            </Link>
+            <LanguageToggle />
+          </div>
         </div>
       </header>
 
@@ -110,6 +173,37 @@ export default function HomePage() {
         </div>
       </section>
 
+      <section className="px-4 sm:px-6 py-12 sm:py-20 relative">
+        <div className="absolute inset-0 bg-gradient-to-r from-primary/10 via-emerald-500/10 to-primary/10" />
+        <div className="relative z-10 mx-auto max-w-6xl">
+          <div className="mb-12 text-center">
+            <h2 className="mb-3 text-3xl sm:text-4xl md:text-5xl font-bold bg-gradient-to-b from-white to-gray-400 bg-clip-text text-transparent">
+              Knowledge Hub Highlights
+            </h2>
+            <p className="text-base sm:text-lg text-gray-300">
+              Fresh bilingual insights, whitepapers, and satellite bulletins for your team.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {knowledgeHighlights.map((item) => (
+              <KnowledgePreviewCard key={item.id} {...item} />
+            ))}
+          </div>
+          <div className="mt-10 flex justify-center">
+            <Button
+              asChild
+              size="lg"
+              className="glass-card border-primary/30 bg-transparent text-base sm:text-lg hover:scale-105 transition-all duration-300"
+              variant="outline"
+            >
+              <Link href="/knowledge">
+                <BookOpen className="mr-2 h-5 w-5" />Visit the Knowledge Hub
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
       <section className="px-4 sm:px-6 py-12 sm:py-20 relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-r from-primary/10 via-emerald-500/10 to-primary/10" />
         <div className="mx-auto max-w-6xl relative z-10">
@@ -150,9 +244,17 @@ export default function HomePage() {
         <div className="mx-auto max-w-6xl">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4">
             <p className="text-xs sm:text-sm text-gray-400">© 2025 Adham AgriTech. All rights reserved.</p>
-            <Link href="/partners" className="text-xs sm:text-sm text-primary hover:text-primary/80 transition-colors">
-              Our Partners
-            </Link>
+            <div className="flex items-center gap-4 text-xs sm:text-sm text-primary">
+              <Link href="/knowledge" className="hover:text-primary/80 transition-colors">
+                Knowledge Hub
+              </Link>
+              <Link href="/dashboard" className="hover:text-primary/80 transition-colors">
+                Dashboard
+              </Link>
+              <Link href="/partners" className="hover:text-primary/80 transition-colors">
+                Our Partners
+              </Link>
+            </div>
           </div>
         </div>
       </footer>
@@ -177,6 +279,44 @@ function FeatureCard({
       <h3 className="mb-2 text-lg sm:text-xl font-semibold text-white">{title}</h3>
       <p className="text-sm sm:text-base text-gray-400 leading-relaxed">{description}</p>
     </div>
+  )
+}
+
+function KnowledgePreviewCard({
+  icon,
+  badge,
+  title,
+  description,
+  href,
+}: {
+  icon: React.ReactNode
+  badge: string
+  title: string
+  description: string
+  href: string
+}) {
+  return (
+    <Link
+      href={href}
+      className="group relative flex h-full flex-col justify-between rounded-2xl border border-primary/20 bg-background/80 p-6 shadow-3d transition-all duration-300 hover:-translate-y-1 hover:border-primary/50 hover:shadow-3d-lg"
+    >
+      <div className="flex items-center gap-3">
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/20 text-primary shadow-inner transition-all duration-300 group-hover:bg-primary group-hover:text-black">
+          {icon}
+        </div>
+        <span className="rounded-full border border-primary/40 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary">
+          {badge}
+        </span>
+      </div>
+      <div className="mt-6 space-y-3">
+        <h3 className="text-xl font-semibold text-white">{title}</h3>
+        <p className="text-sm text-gray-300">{description}</p>
+      </div>
+      <div className="mt-6 flex items-center gap-2 text-sm font-semibold text-primary">
+        <span>Read more</span>
+        <FileText className="h-4 w-4" />
+      </div>
+    </Link>
   )
 }
 
