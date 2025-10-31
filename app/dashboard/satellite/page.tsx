@@ -14,10 +14,31 @@ import {
   RefreshCw,
   Eye
 } from "lucide-react"
+import { useState } from "react"
+import { computePseudoNdviFromImage, type NdviResult } from "@/lib/satellite/ndvi"
 
 export default function SatellitePage() {
+  const [ndvi, setNdvi] = useState<NdviResult | null>(null)
+  const [ndviLoading, setNdviLoading] = useState(false)
+
   const handleLocationSelect = (lat: number, lng: number) => {
     console.log("Selected location:", lat, lng)
+  }
+
+  const handleNdviAnalyze = async () => {
+    try {
+      setNdviLoading(true)
+      // Demo image (public satellite-like tile)
+      const result = await computePseudoNdviFromImage(
+        "https://tile.openstreetmap.org/10/570/395.png"
+      )
+      setNdvi(result)
+    } catch (e) {
+      console.error("NDVI analyze failed", e)
+      setNdvi(null)
+    } finally {
+      setNdviLoading(false)
+    }
   }
 
   return (
@@ -96,10 +117,26 @@ export default function SatellitePage() {
                 0.91
               </Badge>
             </div>
-            <Button className="w-full" size="sm">
+            <Button className="w-full" size="sm" onClick={handleNdviAnalyze} disabled={ndviLoading}>
               <Eye className="h-4 w-4 mr-2" />
-              View Analysis
+              {ndviLoading ? "Analyzing..." : "View Analysis"}
             </Button>
+            {ndvi && (
+              <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
+                <div>
+                  <div className="text-gray-400">Avg</div>
+                  <div className="font-semibold text-green-400">{ndvi.average}</div>
+                </div>
+                <div>
+                  <div className="text-gray-400">Min</div>
+                  <div className="font-semibold">{ndvi.min}</div>
+                </div>
+                <div>
+                  <div className="text-gray-400">Max</div>
+                  <div className="font-semibold">{ndvi.max}</div>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 

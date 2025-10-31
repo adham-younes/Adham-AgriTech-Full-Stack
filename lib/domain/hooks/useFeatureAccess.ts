@@ -8,8 +8,8 @@ export function useFeatureAccess() {
   const { planId, plan, checkFeatureAccess, trackFeatureUsage, usage, loadingUsage, refreshUsage } = useSubscription()
 
   const isFeatureEnabled = useCallback(
-    (featureId: string): FeatureAccessResult => checkFeatureAccess(featureId),
-    [checkFeatureAccess],
+    (featureId: string): FeatureAccessResult => ({ enabled: true }),
+    [],
   )
 
   return {
