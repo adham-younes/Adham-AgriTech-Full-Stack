@@ -1,21 +1,52 @@
 "use client"
 
-import { SatelliteMap } from "@/components/satellite-map"
+import { useCallback, useRef, useState } from "react"
+
+import { SatelliteMap, SatelliteMapStatus } from "@/components/satellite-map"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { 
-  Satellite, 
-  MapPin, 
-  Activity, 
-  TrendingUp, 
+import {
+  Satellite,
+  MapPin,
+  Activity,
+  TrendingUp,
   AlertTriangle,
   Download,
   RefreshCw,
-  Eye
+  Eye,
+  Loader2
 } from "lucide-react"
 
 export default function SatellitePage() {
+  const [mapStatus, setMapStatus] = useState<SatelliteMapStatus>({
+    isLoading: true,
+    isRefreshing: false,
+    error: null,
+    lastUpdated: null,
+  })
+  const [canRefresh, setCanRefresh] = useState(false)
+  const refreshAction = useRef<(() => Promise<void>) | null>(null)
+
+  const handleStatusChange = useCallback((status: SatelliteMapStatus) => {
+    setMapStatus(status)
+  }, [])
+
+  const registerRefetch = useCallback((refetch: () => Promise<void>) => {
+    refreshAction.current = refetch
+    setCanRefresh(true)
+  }, [])
+
+  const handleRefresh = useCallback(async () => {
+    if (refreshAction.current) {
+      setMapStatus((prev) => ({ ...prev, isRefreshing: true }))
+      await refreshAction.current()
+    }
+  }, [])
+
+  const isBusy = mapStatus.isLoading || mapStatus.isRefreshing
+  const lastUpdatedLabel = mapStatus.lastUpdated ? new Date(mapStatus.lastUpdated).toLocaleString() : null
+
   const handleLocationSelect = (lat: number, lng: number) => {
     console.log("Selected location:", lat, lng)
   }
@@ -33,9 +64,18 @@ export default function SatellitePage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm">
-            <RefreshCw className="h-4 w-4 mr-2" />
-            Refresh Data
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRefresh}
+            disabled={!canRefresh || isBusy}
+          >
+            {isBusy ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4 mr-2" />
+            )}
+            {mapStatus.isLoading ? "Loading..." : mapStatus.isRefreshing ? "Refreshing..." : "Refresh Data"}
           </Button>
           <Button variant="outline" size="sm">
             <Download className="h-4 w-4 mr-2" />
@@ -44,22 +84,67 @@ export default function SatellitePage() {
         </div>
       </div>
 
+      {mapStatus.error && (
+        <div className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-400">
+          {mapStatus.error}
+        </div>
+      )}
+
       {/* Main Map */}
       <Card className="glass-card">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Satellite className="h-5 w-5 text-primary" />
-            Live Satellite View
-          </CardTitle>
-          <CardDescription>
-            Interactive satellite imagery with field monitoring and analysis
-          </CardDescription>
+        <CardHeader className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Satellite className="h-5 w-5 text-primary" />
+              Live Satellite View
+            </CardTitle>
+            <CardDescription>
+              Interactive satellite imagery with field monitoring and analysis
+            </CardDescription>
+          </div>
+          <div className="flex flex-col items-start gap-2 lg:items-end">
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleRefresh}
+                disabled={!canRefresh || isBusy}
+              >
+                {isBusy ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                )}
+                {isBusy ? "Updating" : "Refresh Map"}
+              </Button>
+              {mapStatus.isLoading && (
+                <Badge variant="secondary" className="bg-primary/10 text-primary">
+                  Loading
+                </Badge>
+              )}
+              {mapStatus.isRefreshing && !mapStatus.isLoading && (
+                <Badge variant="secondary" className="bg-blue-500/10 text-blue-400">
+                  Syncing
+                </Badge>
+              )}
+              {mapStatus.error && (
+                <Badge variant="destructive" className="whitespace-nowrap">
+                  Error
+                </Badge>
+              )}
+            </div>
+            <span className="text-xs text-muted-foreground">
+              {lastUpdatedLabel ? `Last update ${lastUpdatedLabel}` : "Awaiting satellite data"}
+            </span>
+          </div>
         </CardHeader>
         <CardContent>
-          <SatelliteMap 
+          <SatelliteMap
             height="600px"
             showControls={true}
             onLocationSelect={handleLocationSelect}
+            onStatusChange={handleStatusChange}
+            onRefetch={registerRefetch}
           />
         </CardContent>
       </Card>
