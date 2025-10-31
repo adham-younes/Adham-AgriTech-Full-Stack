@@ -5,10 +5,12 @@ import {
   flushMemoryUsageEvents,
   type UsageEvent,
 } from "@/lib/analytics"
-import { DEFAULT_PLAN_ID, type BillingPlanId } from "@/lib/domain/types/billing"
 
-function parsePlanId(value: unknown): BillingPlanId {
-  if (value === "freemium" || value === "pro" || value === "enterprise") {
+const DEFAULT_PLAN_ID = "freemium"
+const KNOWN_PLAN_IDS = new Set(["freemium", "pro", "enterprise"])
+
+function parsePlanId(value: unknown): string {
+  if (typeof value === "string" && KNOWN_PLAN_IDS.has(value)) {
     return value
   }
   return DEFAULT_PLAN_ID

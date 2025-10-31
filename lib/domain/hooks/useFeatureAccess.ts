@@ -1,24 +1,25 @@
 "use client"
 
-import { useCallback } from "react"
-import type { FeatureAccessResult } from "@/lib/domain/types/billing"
-import { useSubscription } from "@/components/dashboard/subscription-provider"
+interface FeatureAccessResult {
+  enabled: boolean
+  requiredPlan?: string
+  upgradeHint?: string
+  usageLimit?: { limit: number | "unlimited"; unit?: string }
+  usage?: { count: number; limit?: number | "unlimited"; unit?: string }
+}
+
+const noopPromise = async () => {}
 
 export function useFeatureAccess() {
-  const { planId, plan, checkFeatureAccess, trackFeatureUsage, usage, loadingUsage, refreshUsage } = useSubscription()
-
-  const isFeatureEnabled = useCallback(
-    (featureId: string): FeatureAccessResult => checkFeatureAccess(featureId),
-    [checkFeatureAccess],
-  )
+  const checkAccess = (_featureId: string): FeatureAccessResult => ({ enabled: true })
 
   return {
-    planId,
-    plan,
-    usage,
-    loadingUsage,
-    refreshUsage,
-    checkAccess: isFeatureEnabled,
-    trackUsage: trackFeatureUsage,
+    planId: null,
+    plan: null,
+    usage: {},
+    loadingUsage: false,
+    refreshUsage: noopPromise,
+    checkAccess,
+    trackUsage: noopPromise,
   }
 }

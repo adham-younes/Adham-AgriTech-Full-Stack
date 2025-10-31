@@ -4,14 +4,21 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { createClient as createSupabaseClient } from "@supabase/supabase-js"
-import type { BillingPlanId, UsageMetricSummary } from "@/lib/domain/types/billing"
+
+export interface UsageMetricSummary {
+  featureId: string
+  count: number
+  unit?: string
+  lastUsedAt?: string
+  metadata?: Record<string, any>
+}
 
 export interface UsageEvent {
   userId: string
   workspaceId?: string
   featureId: string
   action: "view" | "generate" | "update" | "export"
-  planId: BillingPlanId
+  planId: string
   units?: number
   metadata?: Record<string, any>
   occurredAt?: string
@@ -112,7 +119,7 @@ export async function trackUsageEvent(event: UsageEvent, supabaseOverride?: Supa
 
 export interface UsageSummaryOptions {
   userId: string
-  planId: BillingPlanId
+  planId: string
   from?: string
   to?: string
   supabaseOverride?: SupabaseClient
