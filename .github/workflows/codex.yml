@@ -3,39 +3,25 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  add-vision:
-    name: Add/Update Architectural Vision
+  validate-vision:
+    name: Validate Architectural Vision
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
-        with:
-          persist-credentials: true
 
-      - name: Ensure directories
+      - name: Validate vision document exists
         run: |
-          mkdir -p docs/architecture
-
-      - name: Write vision file (overwrite)
-        env:
-          VISION_FILE: docs/architecture/adham-agritech-vision.md
-        run: |
-          cat > "$VISION_FILE" <<'EOF'
-# هنا تلصق كامل محتوى الرؤية بالعربية (انسخه كاملاً بين EOF)
-... (محتوى الرؤية)
-EOF
-
-      - name: Commit & Push if changed
-        run: |
-          git config user.name "codex-bot"
-          git config user.email "codex-bot@example.com"
-          git add docs/architecture/adham-agritech-vision.md
-          if ! git diff --staged --quiet; then
-            git commit -m "chore: update architectural vision (codex)"
-            git push
+          if [ -f "docs/architecture/adham-agritech-vision.md" ]; then
+            echo " Vision document found"
+            echo "Document size: $(wc -l < docs/architecture/adham-agritech-vision.md) lines"
+            echo ""
+            echo "First 10 lines:"
+            head -n 10 docs/architecture/adham-agritech-vision.md
           else
-            echo "No changes to commit"
+            echo " Vision document not found"
+            exit 1
           fi
