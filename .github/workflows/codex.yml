@@ -18,17 +18,24 @@ jobs:
       - name: Ensure directories
         run: |
           mkdir -p docs/architecture
-          mkdir -p .github/workflows
 
-      - name: Create/Update architecture file (no-op if already present)
+      - name: Write vision file (overwrite)
         env:
           VISION_FILE: docs/architecture/adham-agritech-vision.md
         run: |
-          # The vision file already exists in the repo. This step will show it exists.
-          if [ -f "$VISION_FILE" ]; then
-            echo "Vision file exists: $VISION_FILE"
-            echo "Contents preview:"
-            sed -n '1,60p' "$VISION_FILE" || true
+          cat > "$VISION_FILE" <<'EOF'
+# هنا تلصق كامل محتوى الرؤية بالعربية (انسخه كاملاً بين EOF)
+... (محتوى الرؤية)
+EOF
+
+      - name: Commit & Push if changed
+        run: |
+          git config user.name "codex-bot"
+          git config user.email "codex-bot@example.com"
+          git add docs/architecture/adham-agritech-vision.md
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: update architectural vision (codex)"
+            git push
           else
-            echo "Vision file not found. You can update this job to write it."
+            echo "No changes to commit"
           fi
