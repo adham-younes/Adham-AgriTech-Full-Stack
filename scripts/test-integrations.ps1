@@ -26,7 +26,8 @@ Write-Host "1️⃣  Testing OpenWeather API..." -ForegroundColor White
 $apiKey = $env:OPENWEATHER_API_KEY
 if ($apiKey) {
     try {
-        $response = Invoke-RestMethod -Uri "https://api.openweathermap.org/data/2.5/weather?q=Cairo&appid=$apiKey" -ErrorAction Stop
+        $uri = "https://api.openweathermap.org/data/2.5/weather?q=Cairo" + "&appid=" + $apiKey
+        $response = Invoke-RestMethod -Uri $uri -ErrorAction Stop
         Write-Host "   ✅ OpenWeather API: Working" -ForegroundColor Green
         Write-Host "   📍 Location: $($response.name)" -ForegroundColor Gray
         Write-Host "   🌡️  Temperature: $([math]::Round($response.main.temp - 273.15, 1))°C" -ForegroundColor Gray
@@ -101,7 +102,8 @@ Write-Host "4️⃣  Testing Mapbox API..." -ForegroundColor White
 $token = $env:NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN
 if ($token) {
     try {
-        $response = Invoke-RestMethod -Uri "https://api.mapbox.com/geocoding/v5/mapbox.places/Cairo.json?access_token=$token" -ErrorAction Stop
+        $uri = "https://api.mapbox.com/geocoding/v5/mapbox.places/Cairo.json?access_token=" + $token
+        $response = Invoke-RestMethod -Uri $uri -ErrorAction Stop
         Write-Host "   ✅ Mapbox API: Working" -ForegroundColor Green
         Write-Host "   📍 Features found: $($response.features.Count)" -ForegroundColor Gray
         $results += @{Service="Mapbox"; Status="✅ Working"}
@@ -171,7 +173,7 @@ if ($failed -gt 0) {
     Write-Host "⚠️  Action Required: Fix failed integrations" -ForegroundColor Yellow
     Write-Host "   See docs/ENVIRONMENT_VARIABLES.md for details" -ForegroundColor Gray
 } elseif ($notConfigured -gt 0) {
-    Write-Host "💡 Tip: Configure missing services for full functionality" -ForegroundColor Yellow
+    Write-Host "Tip: Configure missing services for full functionality" -ForegroundColor Yellow
 } else {
     Write-Host "🎉 All integrations are working!" -ForegroundColor Green
 }
