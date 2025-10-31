@@ -68,6 +68,7 @@ export default function ReportsPage() {
       crop_monitoring: "مراقبة المحاصيل",
       irrigation: "الري",
       financial: "مالي",
+      revenuePreview: "الإيرادات (قريبًا)",
     },
     en: {
       title: "Reports & Analytics",
@@ -84,6 +85,7 @@ export default function ReportsPage() {
       crop_monitoring: "Crop Monitoring",
       irrigation: "Irrigation",
       financial: "Financial",
+      revenuePreview: "Revenue (Coming Soon)",
     },
   }
 
@@ -98,7 +100,7 @@ export default function ReportsPage() {
           <Link href="/dashboard/reports/revenue">
             <Button variant="outline" size="sm" className="gap-2">
               <BarChart3 className="h-4 w-4" />
-              Revenue
+              {t[lang].revenuePreview}
             </Button>
           </Link>
           <Link href="/dashboard/reports/new">
