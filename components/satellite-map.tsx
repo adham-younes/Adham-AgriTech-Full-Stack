@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet"
+import { Fragment, useMemo, useState, useEffect } from "react"
+import { MapContainer, TileLayer, Marker, Polygon, Popup } from "react-leaflet"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
 
@@ -13,56 +13,55 @@ L.Icon.Default.mergeOptions({
   shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png",
 })
 
+interface FieldObservationOnMap {
+  id: string
+  name: string
+  centroid: [number, number]
+  boundaries: [number, number][]
+  cropType?: string | null
+  observation?: {
+    observedAt: string
+    ndvi: number
+    evi: number
+    ndwi: number
+    savi: number
+    cloudCover?: number | null
+  } | null
+}
+
 interface SatelliteMapProps {
   center?: [number, number]
   zoom?: number
   height?: string
   showControls?: boolean
   onLocationSelect?: (lat: number, lng: number) => void
+  fields?: FieldObservationOnMap[]
 }
 
-export function SatelliteMap({ 
-  center = [30.0444, 31.2357], // Cairo, Egypt
-  zoom = 10,
+function ndviToHealth(ndvi: number): { label: string; value: number } {
+  const healthPercent = Math.min(Math.max(((ndvi + 1) / 2) * 100, 0), 100)
+  let label = "Needs Attention"
+  if (healthPercent >= 75) label = "Excellent"
+  else if (healthPercent >= 55) label = "Good"
+  else if (healthPercent >= 35) label = "Fair"
+  return { label, value: Math.round(healthPercent) }
+}
+
+export function SatelliteMap({
+  center,
+  zoom = 11,
   height = "400px",
   showControls = true,
-  onLocationSelect
+  onLocationSelect,
+  fields = [],
 }: SatelliteMapProps) {
-  const [mapCenter, setMapCenter] = useState<[number, number]>(center)
-  const [mapZoom, setMapZoom] = useState(zoom)
+  const defaultCenter: [number, number] = center ?? fields[0]?.centroid ?? [30.0444, 31.2357]
+  const [mapCenter, setMapCenter] = useState<[number, number]>(defaultCenter)
   const [selectedLocation, setSelectedLocation] = useState<[number, number] | null>(null)
-  const [satelliteData, setSatelliteData] = useState<any>(null)
 
-  // Demo satellite data
-  const demoFields = [
-    {
-      id: 1,
-      name: "Field Alpha",
-      coordinates: [30.0444, 31.2357] as [number, number],
-      crop: "Wheat",
-      health: 85,
-      area: 2.5,
-      lastUpdate: "2025-01-21"
-    },
-    {
-      id: 2,
-      name: "Field Beta", 
-      coordinates: [30.0544, 31.2457] as [number, number],
-      crop: "Corn",
-      health: 72,
-      area: 3.2,
-      lastUpdate: "2025-01-21"
-    },
-    {
-      id: 3,
-      name: "Field Gamma",
-      coordinates: [30.0344, 31.2257] as [number, number],
-      crop: "Rice",
-      health: 91,
-      area: 1.8,
-      lastUpdate: "2025-01-21"
-    }
-  ]
+  useEffect(() => {
+    setMapCenter(defaultCenter)
+  }, [defaultCenter[0], defaultCenter[1]])
 
   const handleMapClick = (e: any) => {
     const { lat, lng } = e.latlng
@@ -70,17 +69,43 @@ export function SatelliteMap({
     onLocationSelect?.(lat, lng)
   }
 
-  const getHealthColor = (health: number) => {
-    if (health >= 80) return "text-green-500"
-    if (health >= 60) return "text-yellow-500"
-    return "text-red-500"
-  }
+  const summary = useMemo(() => {
+    if (!fields.length) {
+      return {
+        total: 0,
+        avgNdvi: 0,
+        avgEvi: 0,
+        observed: 0,
+      }
+    }
 
-  const getHealthStatus = (health: number) => {
-    if (health >= 80) return "Excellent"
-    if (health >= 60) return "Good"
-    return "Needs Attention"
-  }
+    const observed = fields.filter((field) => field.observation)
+    if (observed.length === 0) {
+      return {
+        total: fields.length,
+        avgNdvi: 0,
+        avgEvi: 0,
+        observed: 0,
+      }
+    }
+
+    const totals = observed.reduce(
+      (acc, field) => {
+        if (!field.observation) return acc
+        acc.ndvi += field.observation.ndvi
+        acc.evi += field.observation.evi
+        return acc
+      },
+      { ndvi: 0, evi: 0 },
+    )
+
+    return {
+      total: fields.length,
+      avgNdvi: totals.ndvi / observed.length,
+      avgEvi: totals.evi / observed.length,
+      observed: observed.length,
+    }
+  }, [fields])
 
   return (
     <div className="w-full">
@@ -113,59 +138,77 @@ export function SatelliteMap({
         </div>
       )}
 
-      <div 
-        className="rounded-xl overflow-hidden border border-primary/20 shadow-lg"
-        style={{ height }}
-      >
+      <div className="rounded-xl overflow-hidden border border-primary/20 shadow-lg" style={{ height }}>
         <MapContainer
           center={mapCenter}
-          zoom={mapZoom}
+          zoom={zoom}
           style={{ height: "100%", width: "100%" }}
           onClick={handleMapClick}
         >
-          {/* Satellite Layer */}
           <TileLayer
             url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
             attribution='&copy; <a href="https://www.esri.com/">Esri</a>'
           />
-          
-          {/* Roads Layer */}
+
           <TileLayer
             url="https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}"
             attribution='&copy; <a href="https://www.esri.com/">Esri</a>'
             opacity={0.7}
           />
 
-          {/* Field Markers */}
-          {demoFields.map((field) => (
-            <Marker key={field.id} position={field.coordinates}>
-              <Popup>
-                <div className="p-2 min-w-[200px]">
-                  <h3 className="font-semibold text-lg mb-2">{field.name}</h3>
-                  <div className="space-y-1 text-sm">
-                    <p><span className="font-medium">Crop:</span> {field.crop}</p>
-                    <p><span className="font-medium">Area:</span> {field.area} hectares</p>
-                    <p><span className="font-medium">Health:</span> 
-                      <span className={`ml-1 ${getHealthColor(field.health)}`}>
-                        {field.health}% - {getHealthStatus(field.health)}
-                      </span>
-                    </p>
-                    <p><span className="font-medium">Last Update:</span> {field.lastUpdate}</p>
+          {fields.map((field) => (
+            <Fragment key={field.id}>
+              {field.boundaries.length > 0 && (
+                <Polygon
+                  positions={field.boundaries.map(([lat, lng]) => [lat, lng])}
+                  pathOptions={{ color: "#22c55e", weight: 2, fillOpacity: 0.1 }}
+                />
+              )}
+              <Marker position={field.centroid}>
+                <Popup>
+                  <div className="p-2 min-w-[220px] space-y-2">
+                    <div>
+                      <h3 className="font-semibold text-lg">{field.name}</h3>
+                      {field.cropType && <p className="text-xs text-muted-foreground">{field.cropType}</p>}
+                    </div>
+                    {field.observation ? (
+                      <div className="space-y-1 text-sm">
+                        <p>
+                          <span className="font-medium">Observed:</span> {new Date(field.observation.observedAt).toLocaleString()}
+                        </p>
+                        <p>
+                          <span className="font-medium">NDVI:</span> {field.observation.ndvi.toFixed(3)}
+                        </p>
+                        <p>
+                          <span className="font-medium">EVI:</span> {field.observation.evi.toFixed(3)}
+                        </p>
+                        <p>
+                          <span className="font-medium">NDWI:</span> {field.observation.ndwi.toFixed(3)}
+                        </p>
+                        <p>
+                          <span className="font-medium">SAVI:</span> {field.observation.savi.toFixed(3)}
+                        </p>
+                        {field.observation.cloudCover !== undefined && (
+                          <p>
+                            <span className="font-medium">Cloud cover:</span> {field.observation.cloudCover?.toFixed(1) ?? "0"}%
+                          </p>
+                        )}
+                        <p className="text-xs text-muted-foreground">
+                          {(() => {
+                            const health = ndviToHealth(field.observation!.ndvi)
+                            return `${health.label} • ${health.value}%`
+                          })()}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">No recent imagery.</p>
+                    )}
                   </div>
-                  <div className="mt-3 flex gap-2">
-                    <button className="px-2 py-1 text-xs bg-primary text-white rounded hover:bg-primary/80 transition-colors">
-                      View Details
-                    </button>
-                    <button className="px-2 py-1 text-xs bg-gray-200 text-gray-700 rounded hover:bg-gray-300 transition-colors">
-                      Analyze
-                    </button>
-                  </div>
-                </div>
-              </Popup>
-            </Marker>
+                </Popup>
+              </Marker>
+            </Fragment>
           ))}
 
-          {/* Selected Location Marker */}
           {selectedLocation && (
             <Marker position={selectedLocation}>
               <Popup>
@@ -177,7 +220,7 @@ export function SatelliteMap({
                   <p className="text-sm">
                     <span className="font-medium">Lng:</span> {selectedLocation[1].toFixed(6)}
                   </p>
-                  <button 
+                  <button
                     onClick={() => setSelectedLocation(null)}
                     className="mt-2 px-2 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600 transition-colors"
                   >
@@ -190,23 +233,18 @@ export function SatelliteMap({
         </MapContainer>
       </div>
 
-      {/* Satellite Data Summary */}
       <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="glass-card p-4 rounded-xl">
           <h3 className="font-semibold text-sm mb-2">Total Fields Monitored</h3>
-          <p className="text-2xl font-bold text-primary">{demoFields.length}</p>
+          <p className="text-2xl font-bold text-primary">{summary.total}</p>
         </div>
         <div className="glass-card p-4 rounded-xl">
-          <h3 className="font-semibold text-sm mb-2">Average Health</h3>
-          <p className="text-2xl font-bold text-green-500">
-            {Math.round(demoFields.reduce((acc, field) => acc + field.health, 0) / demoFields.length)}%
-          </p>
+          <h3 className="font-semibold text-sm mb-2">Average NDVI</h3>
+          <p className="text-2xl font-bold text-primary">{summary.avgNdvi.toFixed(3)}</p>
         </div>
         <div className="glass-card p-4 rounded-xl">
-          <h3 className="font-semibold text-sm mb-2">Total Area</h3>
-          <p className="text-2xl font-bold text-blue-500">
-            {demoFields.reduce((acc, field) => acc + field.area, 0).toFixed(1)} ha
-          </p>
+          <h3 className="font-semibold text-sm mb-2">Fields with Recent Imagery</h3>
+          <p className="text-2xl font-bold text-primary">{summary.observed}</p>
         </div>
       </div>
     </div>
