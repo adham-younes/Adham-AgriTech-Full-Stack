@@ -9,7 +9,7 @@
 
 ```bash
 # مفتاح OpenWeather (يعمل حالياً)
-OPENWEATHER_API_KEY="bf14cf140dd3f8ddfd62b4fd9f6f9795"
+OPENWEATHER_API_KEY="YOUR_OPENWEATHER_API_KEY"
 
 # معلومات إضافية
 OPENWEATHER_BASE_URL="https://api.openweathermap.org/data/2.5"
@@ -124,7 +124,7 @@ GITHUB_BRANCH="main"
 
 | الخدمة | المفتاح | الحالة | النسبة |
 |--------|---------|--------|--------|
-| **OpenWeather** | `bf14cf140dd3f8ddfd62b4fd9f6f9795` | ✅ يعمل | 100% |
+| **OpenWeather** | `YOUR_OPENWEATHER_API_KEY` | ✅ يعمل | 100% |
 | **Mapbox** | `your_mapbox_access_token_here` | ✅ يعمل | 100% |
 | **OpenAI** | `your_openai_api_key_here` | ⚠️ يحتاج إعداد | 0% |
 | **Supabase** | `your_supabase_*_here` | ⚠️ يحتاج إعداد | 0% |
@@ -140,7 +140,7 @@ GITHUB_BRANCH="main"
 ### 1️⃣ **OpenWeather (جاهز)**
 ```bash
 # لا حاجة لإعداد - يعمل حالياً
-echo "OPENWEATHER_API_KEY=bf14cf140dd3f8ddfd62b4fd9f6f9795" >> .env.local
+echo "OPENWEATHER_API_KEY=YOUR_OPENWEATHER_API_KEY" >> .env.local
 ```
 
 ### 2️⃣ **Mapbox (جاهز)**
