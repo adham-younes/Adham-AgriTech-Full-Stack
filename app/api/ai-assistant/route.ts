@@ -1,6 +1,9 @@
-import { streamText } from "ai"
+import { Buffer } from "node:buffer"
 
-import { createClient } from "@/lib/supabase/server"
+import { streamText } from "ai"
+import { createClient as createSupabaseAdminClient, type SupabaseClient } from "@supabase/supabase-js"
+
+import { createClient as createServerClient } from "@/lib/supabase/server"
 
 type ChatMessage = {
   role: "system" | "user" | "assistant" | "function" | string
@@ -23,12 +26,93 @@ type KnowledgeArticle = {
   title: string
   summary?: string | null
   topic?: string | null
+  url?: string | null
+  language?: string | null
 }
 
-const SENSOR_LABELS: Record<
-  string,
-  { ar: string; en: string; unit?: string }
-> = {
+type NotificationRecord = {
+  id: string
+  title: string
+  message: string
+  type?: string | null
+  category?: string | null
+  created_at?: string | null
+}
+
+type FieldRecord = {
+  id: string
+  name: string
+  name_ar?: string | null
+  irrigation_type?: string | null
+}
+
+type SoilRecord = {
+  field_id: string
+  analysis_date?: string | null
+  updated_at?: string | null
+  ph_level?: number | null
+  nitrogen?: number | null
+  phosphorus?: number | null
+  potassium?: number | null
+  organic_matter?: number | null
+  moisture?: number | null
+  temperature?: number | null
+  electrical_conductivity?: number | null
+}
+
+type IrrigationRecord = {
+  field_id: string
+  status?: string | null
+  updated_at?: string | null
+  sensor_data?: Record<string, unknown> | null
+  flow_rate?: number | null
+  pressure?: number | null
+}
+
+type SatelliteRecord = {
+  field_id: string
+  monitoring_date?: string | null
+  ndvi_value?: number | null
+  evi_value?: number | null
+  ndwi_value?: number | null
+  health_status?: string | null
+  satellite_image_url?: string | null
+}
+
+type FieldMetricsContext = {
+  id: string
+  name: string
+  displayName: string
+  irrigationType?: string | null
+  metrics: {
+    soil?: (SoilRecord & { summary?: string | null }) | null
+    irrigation?:
+      | (IrrigationRecord & {
+          sensorSummary?: string | null
+          statusLabel?: string | null
+          summary?: string | null
+        })
+      | null
+    satellite?: (SatelliteRecord & { summary?: string | null }) | null
+  }
+  kpiSummary?: string | null
+}
+
+type AssistantContextPayload = {
+  generatedAt: string
+  language: "ar" | "en"
+  filter: ContextFilter
+  warnings: string[]
+  configuration: {
+    groqConfigured: boolean
+    supabaseServiceRoleConfigured: boolean
+  }
+  fields: FieldMetricsContext[]
+  alerts: NotificationRecord[]
+  resources: KnowledgeArticle[]
+}
+
+const SENSOR_LABELS: Record<string, { ar: string; en: string; unit?: string }> = {
   moisture: { ar: "رطوبة", en: "Moisture", unit: "%" },
   temperature: { ar: "درجة الحرارة", en: "Temperature", unit: "°C" },
   humidity: { ar: "الرطوبة", en: "Humidity", unit: "%" },
@@ -66,9 +150,22 @@ function ensureMessages(messages: unknown): ChatMessage[] {
   })
 }
 
+function formatNumber(value: number | null | undefined, fractionDigits = 2): string | null {
+  if (value == null) {
+    return null
+  }
+
+  const numericValue = Number(value)
+  if (Number.isNaN(numericValue)) {
+    return null
+  }
+
+  return numericValue.toFixed(fractionDigits)
+}
+
 function formatSensorSnapshot(
   snapshot: Record<string, unknown> | null | undefined,
-  language: string
+  language: string,
 ): string | null {
   if (!snapshot || typeof snapshot !== "object") {
     return null
@@ -88,7 +185,7 @@ function formatSensorSnapshot(
 
     const localizedLabel = language === "ar" ? label.ar : label.en
     const formattedValue = typeof value === "number" ? value.toFixed(2) : String(value)
-    const unit = label.unit ? (language === "ar" ? ` ${label.unit}` : ` ${label.unit}`) : ""
+    const unit = label.unit ? ` ${label.unit}` : ""
     parts.push(`${localizedLabel}: ${formattedValue}${unit}`)
   })
 
@@ -99,119 +196,54 @@ function formatSensorSnapshot(
   return parts.join(language === "ar" ? "، " : ", ")
 }
 
-function buildFieldSummaries(
-  fields: Array<{ id: string; name: string; name_ar?: string | null; irrigation_type?: string | null }>,
-  irrigationByField: Map<
-    string,
-    {
-      status?: string | null
-      sensor_data?: Record<string, unknown> | null
-      flow_rate?: number | null
-      pressure?: number | null
-    }
-  >,
-  ndviMetrics: Map<string, { average?: number; latestDate?: string }>,
-  language: string
-): string {
-  const languageIsArabic = language === "ar"
-  const lines: string[] = []
-
-  fields.forEach((field) => {
-    const irrigation = irrigationByField.get(field.id)
-    const ndvi = ndviMetrics.get(field.id)
-
-    const irrigationStatus = irrigation?.status
-      ? languageIsArabic
-        ? IRRIGATION_STATUS_LABELS[irrigation.status ?? ""]?.ar ?? irrigation.status
-        : IRRIGATION_STATUS_LABELS[irrigation.status ?? ""]?.en ?? irrigation.status
-      : undefined
-
-    const sensorSnapshot =
-      irrigation?.sensor_data ??
-      (irrigation?.flow_rate || irrigation?.pressure
-        ? {
-            ...(irrigation?.flow_rate ? { flow_rate: irrigation.flow_rate } : {}),
-            ...(irrigation?.pressure ? { pressure: irrigation.pressure } : {}),
-          }
-        : null)
-
-    const sensorText = formatSensorSnapshot(sensorSnapshot, language)
-
-    const fieldLabel = languageIsArabic && field.name_ar ? field.name_ar : field.name
-
-    const ndviText =
-      ndvi?.average != null
-        ? languageIsArabic
-          ? `متوسط NDVI: ${ndvi.average.toFixed(2)}${
-              ndvi.latestDate ? ` (آخر تحديث ${ndvi.latestDate})` : ""
-            }`
-          : `Average NDVI: ${ndvi.average.toFixed(2)}${
-              ndvi.latestDate ? ` (latest ${ndvi.latestDate})` : ""
-            }`
-        : null
-
-    const irrigationText = irrigationStatus
-      ? languageIsArabic
-        ? `حالة الري: ${irrigationStatus}`
-        : `Irrigation status: ${irrigationStatus}`
-      : null
-
-    const sensorLine = sensorText
-      ? languageIsArabic
-        ? `قياسات المستشعرات: ${sensorText}`
-        : `Sensor readings: ${sensorText}`
-      : null
-
-    const detailParts = [irrigationText, ndviText, sensorLine].filter(Boolean)
-
-    if (detailParts.length > 0) {
-      lines.push(`${fieldLabel}: ${detailParts.join(languageIsArabic ? " | " : " | ")}`)
-    } else {
-      const fallback = languageIsArabic ? "لا توجد بيانات حيوية متاحة حالياً" : "No telemetry data available currently"
-      lines.push(`${fieldLabel}: ${fallback}`)
-    }
-  })
-
-  if (lines.length === 0) {
-    return ""
-  }
-
-  const heading = languageIsArabic ? "ملخص الحقول" : "Fields summary"
-  const bulletPrefix = languageIsArabic ? "-" : "-"
-
-  return `${heading}:
-${lines.map((line) => `${bulletPrefix} ${line}`).join("\n")}`
+function resolveKnowledgeArticleUrl(article: Record<string, any>): string | null {
+  return (
+    article.resource_url ??
+    article.url ??
+    article.link ??
+    article.external_url ??
+    (article.slug ? `/knowledge/${article.slug}` : null) ??
+    null
+  )
 }
 
-function buildKnowledgeSummary(
-  articles: KnowledgeArticle[],
-  language: string
-): string {
-  if (!articles.length) {
-    return ""
+function buildIrrigationStatusLabel(status: string | null | undefined, language: "ar" | "en"): string | null {
+  if (!status) {
+    return null
   }
 
-  const heading = language === "ar" ? "مقالات مقترحة" : "Recommended knowledge base articles"
+  const label = IRRIGATION_STATUS_LABELS[status]
+  if (!label) {
+    return status
+  }
 
-  const lines = articles.map((article) => {
-    const title = article.title
-    const summary = article.summary ? (language === "ar" ? article.summary : article.summary) : null
+  return language === "ar" ? label.ar : label.en
+}
 
-    return summary ? `${title}: ${summary}` : title
-  })
+function createKnowledgeClient(
+  supabase: SupabaseClient,
+  supabaseUrl: string | undefined,
+  serviceRoleKey: string | undefined,
+): SupabaseClient {
+  if (supabaseUrl && serviceRoleKey) {
+    return createSupabaseAdminClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } })
+  }
 
-  return `${heading}:
-${lines.map((line) => `• ${line}`).join("\n")}`
+  return supabase
 }
 
 export async function POST(request: Request) {
   try {
     const payload = (await request.json()) as AssistantRequestBody
     const messages = ensureMessages(payload.messages)
-    const language = payload.language === "ar" ? "ar" : "en"
+    const language: "ar" | "en" = payload.language === "ar" ? "ar" : "en"
     const contextFilter = payload.contextFilter ?? {}
 
-    const supabase = await createClient()
+    const groqConfigured = Boolean(process.env.GROQ_API_KEY)
+    const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+
+    const supabase = await createServerClient()
     const {
       data: userData,
       error: userError,
@@ -226,48 +258,49 @@ export async function POST(request: Request) {
       return Response.json({ error: "Authentication required." }, { status: 401 })
     }
 
-    const fieldsQuery = supabase
-      .from("fields")
-      .select("id,name,name_ar,irrigation_type,status")
-      .eq("status", "active")
+    const warnings: string[] = []
 
-    if (contextFilter.fieldId) {
-      fieldsQuery.eq("id", contextFilter.fieldId)
+    let fields: FieldRecord[] = []
+    try {
+      const fieldsQuery = supabase
+        .from("fields")
+        .select("id,name,name_ar,irrigation_type,status")
+        .eq("status", "active")
+
+      if (contextFilter.fieldId) {
+        fieldsQuery.eq("id", contextFilter.fieldId)
+      }
+
+      const { data: fieldsData, error: fieldsError } = await fieldsQuery
+
+      if (fieldsError) {
+        console.error("[ai-assistant] Failed to load fields", fieldsError)
+        warnings.push("Field data is temporarily unavailable.")
+      } else if (fieldsData) {
+        fields = fieldsData.map((field) => ({
+          id: field.id,
+          name: field.name,
+          name_ar: field.name_ar,
+          irrigation_type: field.irrigation_type,
+        }))
+      }
+    } catch (error) {
+      console.error("[ai-assistant] Unexpected error while loading fields", error)
+      warnings.push("Unable to access field information.")
     }
 
-    const { data: fields, error: fieldsError } = await fieldsQuery
-
-    if (fieldsError) {
-      console.error("[ai-assistant] Failed to load fields", fieldsError)
-      return Response.json(
-        { error: "Unable to load field information at the moment." },
-        { status: 500 }
-      )
-    }
-
-    if (!fields || fields.length === 0) {
-      return Response.json(
-        { error: "No active fields available for the requested context." },
-        { status: 404 }
-      )
+    if (fields.length === 0) {
+      warnings.push("No active fields found for this account.")
     }
 
     const fieldIds = fields.map((field) => field.id)
 
-    const irrigationByField = new Map<
-      string,
-      {
-        status?: string | null
-        sensor_data?: Record<string, unknown> | null
-        flow_rate?: number | null
-        pressure?: number | null
-      }
-    >()
-
-    const ndviMetrics = new Map<string, { average?: number; latestDate?: string }>()
+    const irrigationByField = new Map<string, IrrigationRecord>()
+    const soilByField = new Map<string, SoilRecord>()
+    const satelliteByField = new Map<string, SatelliteRecord>()
 
     if (fieldIds.length > 0) {
-      const [irrigationResult, cropMonitoringResult] = await Promise.all([
+      const [irrigationResult, cropMonitoringResult, soilResult] = await Promise.all([
         supabase
           .from("irrigation_systems")
           .select("field_id,status,updated_at,sensor_data,flow_rate,pressure")
@@ -275,30 +308,30 @@ export async function POST(request: Request) {
           .order("updated_at", { ascending: false }),
         supabase
           .from("crop_monitoring")
-          .select("field_id,ndvi_value,monitoring_date")
+          .select(
+            "field_id,monitoring_date,ndvi_value,evi_value,ndwi_value,health_status,satellite_image_url",
+          )
           .in("field_id", fieldIds)
           .order("monitoring_date", { ascending: false }),
+        supabase
+          .from("soil_analysis")
+          .select(
+            "field_id,analysis_date,updated_at,ph_level,nitrogen,phosphorus,potassium,organic_matter,moisture,temperature,electrical_conductivity",
+          )
+          .in("field_id", fieldIds)
+          .order("analysis_date", { ascending: false }),
       ])
 
       if (irrigationResult.error) {
         console.error("[ai-assistant] Failed to load irrigation data", irrigationResult.error)
+        warnings.push("Irrigation telemetry could not be retrieved.")
       } else if (irrigationResult.data) {
         irrigationResult.data.forEach((entry) => {
-          const existing = irrigationByField.get(entry.field_id)
-          if (!existing) {
+          if (!irrigationByField.has(entry.field_id)) {
             irrigationByField.set(entry.field_id, {
+              field_id: entry.field_id,
               status: entry.status,
-              sensor_data: entry.sensor_data,
-              flow_rate: entry.flow_rate,
-              pressure: entry.pressure,
-            })
-            return
-          }
-
-          // Prefer the record that has sensor data or a defined status
-          if (!existing.sensor_data && entry.sensor_data) {
-            irrigationByField.set(entry.field_id, {
-              status: entry.status ?? existing.status,
+              updated_at: entry.updated_at,
               sensor_data: entry.sensor_data,
               flow_rate: entry.flow_rate,
               pressure: entry.pressure,
@@ -309,145 +342,296 @@ export async function POST(request: Request) {
 
       if (cropMonitoringResult.error) {
         console.error("[ai-assistant] Failed to load crop monitoring data", cropMonitoringResult.error)
+        warnings.push("Satellite vegetation metrics are currently unavailable.")
       } else if (cropMonitoringResult.data) {
-        const ndviAccumulator = new Map<string, { sum: number; count: number; latestDate?: string }>()
         cropMonitoringResult.data.forEach((record) => {
-          if (record.ndvi_value == null) {
-            return
+          if (!satelliteByField.has(record.field_id)) {
+            satelliteByField.set(record.field_id, {
+              field_id: record.field_id,
+              monitoring_date: record.monitoring_date,
+              ndvi_value: record.ndvi_value,
+              evi_value: record.evi_value,
+              ndwi_value: record.ndwi_value,
+              health_status: record.health_status,
+              satellite_image_url: record.satellite_image_url,
+            })
           }
-
-          const existing = ndviAccumulator.get(record.field_id) ?? {
-            sum: 0,
-            count: 0,
-            latestDate: undefined,
-          }
-          existing.sum += Number(record.ndvi_value)
-          existing.count += 1
-
-          const recordDate = record.monitoring_date ? new Date(record.monitoring_date) : null
-          const existingDate = existing.latestDate ? new Date(existing.latestDate) : null
-          if (recordDate && (!existingDate || recordDate > existingDate)) {
-            existing.latestDate = record.monitoring_date ?? undefined
-          }
-
-          ndviAccumulator.set(record.field_id, existing)
         })
+      }
 
-        ndviAccumulator.forEach((value, key) => {
-          ndviMetrics.set(key, {
-            average: value.count > 0 ? value.sum / value.count : undefined,
-            latestDate: value.latestDate,
-          })
+      if (soilResult.error) {
+        console.error("[ai-assistant] Failed to load soil analysis data", soilResult.error)
+        warnings.push("Soil analysis insights are currently unavailable.")
+      } else if (soilResult.data) {
+        soilResult.data.forEach((record) => {
+          if (!soilByField.has(record.field_id)) {
+            soilByField.set(record.field_id, {
+              field_id: record.field_id,
+              analysis_date: record.analysis_date,
+              updated_at: record.updated_at,
+              ph_level: record.ph_level,
+              nitrogen: record.nitrogen,
+              phosphorus: record.phosphorus,
+              potassium: record.potassium,
+              organic_matter: record.organic_matter,
+              moisture: record.moisture,
+              temperature: record.temperature,
+              electrical_conductivity: record.electrical_conductivity,
+            })
+          }
         })
       }
     }
 
-    const notificationsQuery = supabase
-      .from("notifications")
-      .select("id,title,message,type,category,created_at")
-      .eq("user_id", userData.user.id)
-      .order("created_at", { ascending: false })
-      .limit(1)
+    let alerts: NotificationRecord[] = []
+    try {
+      const notificationsQuery = supabase
+        .from("notifications")
+        .select("id,title,message,type,category,created_at")
+        .eq("user_id", userData.user.id)
+        .order("created_at", { ascending: false })
+        .limit(3)
 
-    if (contextFilter.topic) {
-      notificationsQuery.eq("category", contextFilter.topic)
-    }
+      if (contextFilter.topic) {
+        notificationsQuery.eq("category", contextFilter.topic)
+      }
 
-    const [{ data: notifications, error: notificationsError }, knowledgeResult] = await Promise.all([
-      notificationsQuery,
-      (async () => {
-        try {
-          const query = supabase
-            .from("knowledge_articles")
-            .select("id,title,summary,topic,language,priority,published_at")
-            .limit(5)
+      const { data: notifications, error: notificationsError } = await notificationsQuery
 
-          if (contextFilter.topic) {
-            query.eq("topic", contextFilter.topic)
-          }
-
-          if (language === "ar") {
-            query.eq("language", "ar")
-          }
-
-          const result = await query.order("priority", { ascending: false }).order("published_at", { ascending: false })
-          return result
-        } catch (error) {
-          console.error("[ai-assistant] Knowledge article query failed", error)
-          return { data: null, error }
-        }
-      })(),
-    ])
-
-    if (notificationsError) {
-      console.error("[ai-assistant] Failed to load notifications", notificationsError)
-    }
-
-    if (knowledgeResult?.error) {
-      console.error("[ai-assistant] Failed to load knowledge articles", knowledgeResult.error)
-    }
-
-    const knowledgeArticles: KnowledgeArticle[] = Array.isArray(knowledgeResult?.data)
-      ? knowledgeResult.data.map((article: any) => ({
-          id: article.id,
-          title: article.title,
-          summary: article.summary ?? article.description ?? null,
-          topic: article.topic ?? null,
+      if (notificationsError) {
+        console.error("[ai-assistant] Failed to load notifications", notificationsError)
+        warnings.push("Alert notifications are currently unavailable.")
+      } else if (notifications) {
+        alerts = notifications.map((notification) => ({
+          id: notification.id,
+          title: notification.title,
+          message: notification.message,
+          type: notification.type,
+          category: notification.category,
+          created_at: notification.created_at,
         }))
-      : []
-
-    const fieldsSummaryText = buildFieldSummaries(fields, irrigationByField, ndviMetrics, language)
-    const knowledgeSummaryText = buildKnowledgeSummary(knowledgeArticles, language)
-
-    const lastNotification = notifications?.[0]
-
-    const lastAlertText = lastNotification
-      ? language === "ar"
-        ? `آخر تنبيه (${lastNotification.category ?? ""}): ${lastNotification.title} - ${lastNotification.message}`
-        : `Last alert (${lastNotification.category ?? ""}): ${lastNotification.title} - ${lastNotification.message}`
-      : ""
-
-    const contextBlocks = [fieldsSummaryText, lastAlertText, knowledgeSummaryText].filter((block) => block && block.trim().length > 0)
-
-    if (contextBlocks.length === 0) {
-      return Response.json(
-        { error: "No contextual data available for the assistant." },
-        { status: 404 }
-      )
+      }
+    } catch (error) {
+      console.error("[ai-assistant] Unexpected error while loading notifications", error)
+      warnings.push("Unable to load recent alerts.")
     }
 
-    const contextualSummary = contextBlocks.join("\n\n")
+    let knowledgeArticles: KnowledgeArticle[] = []
+    try {
+      const knowledgeClient = createKnowledgeClient(supabase, supabaseUrl, supabaseServiceRoleKey)
 
-    console.info("[ai-assistant] Context summary", contextualSummary)
+      const knowledgeQuery = knowledgeClient
+        .from("knowledge_articles")
+        .select("*")
+        .limit(5)
+        .order("priority", { ascending: false })
+        .order("published_at", { ascending: false })
+
+      if (contextFilter.topic) {
+        knowledgeQuery.eq("topic", contextFilter.topic)
+      }
+
+      const { data: articlesData, error: knowledgeError } = await knowledgeQuery
+
+      if (knowledgeError) {
+        console.error("[ai-assistant] Failed to load knowledge articles", knowledgeError)
+        warnings.push("Knowledge center resources could not be fetched.")
+      } else if (articlesData) {
+        knowledgeArticles = articlesData
+          .map((article: any) => ({
+            id: article.id,
+            title: article.title,
+            summary: article.summary ?? article.description ?? null,
+            topic: article.topic ?? null,
+            url: resolveKnowledgeArticleUrl(article),
+            language: article.language ?? null,
+          }))
+          .filter((article: KnowledgeArticle) => !article.language || article.language === language)
+      }
+    } catch (error) {
+      console.error("[ai-assistant] Unexpected error while querying knowledge articles", error)
+      warnings.push("Knowledge center resources are temporarily unreachable.")
+    }
+
+    const fieldsContext: FieldMetricsContext[] = fields.map((field) => {
+      const soil = soilByField.get(field.id) ?? null
+      const irrigation = irrigationByField.get(field.id) ?? null
+      const satellite = satelliteByField.get(field.id) ?? null
+
+      const localizedName = language === "ar" && field.name_ar ? field.name_ar : field.name
+
+      const soilSummaryParts: string[] = []
+      if (soil) {
+        const ph = formatNumber(soil.ph_level, 2)
+        if (ph) {
+          soilSummaryParts.push(language === "ar" ? `درجة الحموضة: ${ph}` : `Soil pH: ${ph}`)
+        }
+
+        const moisture = formatNumber(soil.moisture, 1)
+        if (moisture) {
+          soilSummaryParts.push(
+            language === "ar" ? `رطوبة التربة: ${moisture}%` : `Soil moisture: ${moisture}%`,
+          )
+        }
+
+        const organicMatter = formatNumber(soil.organic_matter, 1)
+        if (organicMatter) {
+          soilSummaryParts.push(
+            language === "ar" ? `المادة العضوية: ${organicMatter}%` : `Organic matter: ${organicMatter}%`,
+          )
+        }
+      }
+
+      const irrigationStatusLabel = buildIrrigationStatusLabel(irrigation?.status, language)
+      const irrigationSummaryParts: string[] = []
+      if (irrigationStatusLabel) {
+        irrigationSummaryParts.push(
+          language === "ar" ? `حالة الري: ${irrigationStatusLabel}` : `Irrigation status: ${irrigationStatusLabel}`,
+        )
+      }
+
+      const irrigationFlow = formatNumber(irrigation?.flow_rate, 1)
+      if (irrigationFlow) {
+        irrigationSummaryParts.push(
+          language === "ar"
+            ? `تدفق النظام: ${irrigationFlow} لتر/ساعة`
+            : `System flow rate: ${irrigationFlow} L/h`,
+        )
+      }
+
+      const irrigationPressure = formatNumber(irrigation?.pressure, 1)
+      if (irrigationPressure) {
+        irrigationSummaryParts.push(
+          language === "ar" ? `الضغط: ${irrigationPressure} بار` : `Pressure: ${irrigationPressure} bar`,
+        )
+      }
+
+      const sensorSummary = formatSensorSnapshot(irrigation?.sensor_data ?? null, language)
+
+      const satelliteSummaryParts: string[] = []
+      if (satellite) {
+        const ndvi = formatNumber(satellite.ndvi_value, 2)
+        if (ndvi) {
+          satelliteSummaryParts.push(`NDVI: ${ndvi}`)
+        }
+
+        const evi = formatNumber(satellite.evi_value, 2)
+        if (evi) {
+          satelliteSummaryParts.push(`EVI: ${evi}`)
+        }
+
+        if (satellite.health_status) {
+          satelliteSummaryParts.push(
+            language === "ar"
+              ? `حالة الغطاء النباتي: ${satellite.health_status}`
+              : `Crop health status: ${satellite.health_status}`,
+          )
+        }
+      }
+
+      const kpiParts: string[] = []
+      const soilMoistureKpi = formatNumber(soil?.moisture, 1)
+      if (soilMoistureKpi) {
+        kpiParts.push(
+          language === "ar" ? `رطوبة ${soilMoistureKpi}%` : `Moisture ${soilMoistureKpi}%`,
+        )
+      }
+
+      if (irrigationStatusLabel) {
+        kpiParts.push(
+          language === "ar"
+            ? `الري ${irrigationStatusLabel}`
+            : `Irrigation ${irrigationStatusLabel}`,
+        )
+      }
+
+      const ndviKpi = formatNumber(satellite?.ndvi_value, 2)
+      if (ndviKpi) {
+        kpiParts.push(`NDVI ${ndviKpi}`)
+      }
+
+      return {
+        id: field.id,
+        name: field.name,
+        displayName: localizedName,
+        irrigationType: field.irrigation_type,
+        metrics: {
+          soil: soil
+            ? {
+                ...soil,
+                summary:
+                  soilSummaryParts.length > 0
+                    ? soilSummaryParts.join(language === "ar" ? " | " : " | ")
+                    : null,
+              }
+            : null,
+          irrigation: irrigation
+            ? {
+                ...irrigation,
+                statusLabel: irrigationStatusLabel,
+                sensorSummary: sensorSummary,
+                summary:
+                  irrigationSummaryParts.length > 0
+                    ? irrigationSummaryParts.join(language === "ar" ? " | " : " | ")
+                    : null,
+              }
+            : null,
+          satellite: satellite
+            ? {
+                ...satellite,
+                summary:
+                  satelliteSummaryParts.length > 0
+                    ? satelliteSummaryParts.join(language === "ar" ? " | " : " | ")
+                    : null,
+              }
+            : null,
+        },
+        kpiSummary: kpiParts.length > 0 ? kpiParts.join(language === "ar" ? " • " : " • ") : null,
+      }
+    })
+
+    const contextPayload: AssistantContextPayload = {
+      generatedAt: new Date().toISOString(),
+      language,
+      filter: contextFilter,
+      warnings,
+      configuration: {
+        groqConfigured,
+        supabaseServiceRoleConfigured: Boolean(supabaseServiceRoleKey),
+      },
+      fields: fieldsContext,
+      alerts,
+      resources: knowledgeArticles,
+    }
+
+    if (warnings.length > 0) {
+      console.warn("[ai-assistant] Context warnings", warnings)
+    }
+
+    const contextJson = JSON.stringify(contextPayload, null, 2)
+    const contextMessage: ChatMessage = {
+      role: "system",
+      content: `Context JSON:\n${contextJson}`,
+    }
 
     const systemPrompt =
       language === "ar"
-        ? `أنت مساعد زراعي ذكي متخصص في الزراعة المصرية. تقدم نصائح عملية ومفصلة للمزارعين حول:
-- زراعة المحاصيل المختلفة (القمح، الذرة، القطن، الأرز، الخضروات، الفواكه)
-- إدارة التربة والأسمدة
-- أنظمة الري والمياه
-- مكافحة الآفات والأمراض
-- الطقس وتأثيره على المحاصيل
-- أفضل الممارسات الزراعية في المناخ المصري
+        ? `أنت مساعد زراعي ذكي متخصص في المزارع المصرية. سيصل إليك سياق على شكل JSON في رسالة نظام إضافية يحتوي على ملخصات الحقول، قراءات الاستشعار، تنبيهات المستخدم، وروابط للموارد. حلل هذه البيانات وقدّم إجابات عملية واضحة للمزارع.
 
-استخدم المعلومات السياقية التالية لدعم إجابتك:
-${contextualSummary}
+يجب أن يتضمن ردك:
+1. شرحًا موجزًا أو تفصيليًا يساعد المستخدم بناءً على المؤشرات الحيوية في السياق (التربة، الري، صور الأقمار الصناعية، التنبيهات).
+2. قسمًا في نهاية الرسالة بعنوان "المصادر المقترحة". استخدم قائمة نقطية تتضمن روابط Markdown للموارد الموجودة في حقل resources في السياق بالشكل [العنوان](الرابط) مع جملة توضح سبب أهميتها. إذا لم توجد روابط، اكتب "لا توجد مصادر مقترحة حالياً".
 
-قدم إجابات واضحة ومفيدة باللغة العربية الفصحى البسيطة.`
-        : `You are an intelligent agricultural assistant specializing in Egyptian farming. You provide practical and detailed advice to farmers about:
-- Growing different crops (wheat, corn, cotton, rice, vegetables, fruits)
-- Soil management and fertilizers
-- Irrigation systems and water management
-- Pest and disease control
-- Weather and its impact on crops
-- Best agricultural practices in the Egyptian climate
+اكتب إجاباتك باللغة العربية الفصحى البسيطة مع الحفاظ على الدقة الفنية.`
+        : `You are an intelligent agricultural co-pilot focused on Egyptian farming operations. A supplemental system message will provide JSON context covering field KPIs, telemetry, active alerts, and curated knowledge resources. Use that information to deliver practical, detail-rich guidance.
 
-Use the following contextual information to inform your answer:
-${contextualSummary}
+Your reply must include:
+1. A clear answer that references the most relevant metrics from the context (soil, irrigation, satellite) and acknowledges any active alerts when appropriate.
+2. A concluding section titled "Suggested resources" with a bulleted Markdown list linking to the items found in the context's resources array using the format [Title](URL) – short note on why it helps. If no resources are available, state "No suggested resources at this time.".
 
-Provide clear and helpful answers in English.`
+Respond in English using precise but approachable language.`
 
-    const contextualMessages: ChatMessage[] = messages
+    const contextualMessages: ChatMessage[] = [contextMessage, ...messages]
 
     const result = await streamText({
       model: "groq/llama-3.3-70b-versatile",
@@ -457,7 +641,10 @@ Provide clear and helpful answers in English.`
       maxTokens: 1000,
     })
 
-    return result.toDataStreamResponse()
+    const response = result.toDataStreamResponse()
+    const encodedContext = Buffer.from(JSON.stringify(contextPayload)).toString("base64")
+    response.headers.set("x-assistant-context", encodedContext)
+    return response
   } catch (error) {
     console.error("[ai-assistant] Error in AI assistant:", error)
 

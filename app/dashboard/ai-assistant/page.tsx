@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, type FormEvent } from "react"
 import { createBrowserClient } from "@supabase/ssr"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -8,10 +8,50 @@ import { Input } from "@/components/ui/input"
 import { Loader2, Send, Sparkles, User, Bot } from "lucide-react"
 import { useChat, type Message } from "ai"
 
+type SuggestedResource = {
+  id: string
+  title: string
+  summary?: string | null
+  topic?: string | null
+  url?: string | null
+}
+
+type AssistantContextPayload = {
+  generatedAt?: string
+  language?: "ar" | "en"
+  filter?: Record<string, unknown>
+  warnings?: string[]
+  configuration?: Record<string, unknown>
+  fields?: unknown[]
+  alerts?: unknown[]
+  resources?: SuggestedResource[]
+}
+
+function decodeAssistantContext(value: string | null): AssistantContextPayload | null {
+  if (!value) {
+    return null
+  }
+
+  try {
+    if (typeof window === "undefined" || typeof window.atob !== "function") {
+      console.warn("[ai-assistant] Unable to decode assistant context in the current environment")
+      return null
+    }
+
+    const jsonString = window.atob(value)
+    return JSON.parse(jsonString) as AssistantContextPayload
+  } catch (error) {
+    console.error("[ai-assistant] Failed to parse assistant context header", error)
+    return null
+  }
+}
+
 export default function AIAssistantPage() {
   const [lang, setLang] = useState<"ar" | "en">("ar")
   const [chatHistory, setChatHistory] = useState<any[]>([])
+  const [suggestedResources, setSuggestedResources] = useState<SuggestedResource[]>([])
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const contextRef = useRef<AssistantContextPayload | null>(null)
 
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -21,6 +61,18 @@ export default function AIAssistantPage() {
   const { messages, input, handleInputChange, handleSubmit, isLoading } = useChat({
     api: "/api/ai-assistant",
     body: { language: lang },
+    onResponse: (response) => {
+      const contextHeader = response.headers.get("x-assistant-context")
+      const decoded = decodeAssistantContext(contextHeader)
+
+      if (decoded) {
+        contextRef.current = decoded
+        setSuggestedResources(Array.isArray(decoded.resources) ? decoded.resources : [])
+      } else {
+        contextRef.current = null
+        setSuggestedResources([])
+      }
+    },
     onFinish: async (message: Message) => {
       // Save to database
       try {
@@ -28,15 +80,23 @@ export default function AIAssistantPage() {
           data: { user },
         } = await supabase.auth.getUser()
         if (user) {
+          const contextToPersist = contextRef.current
           await supabase.from("ai_chat_history").insert({
             user_id: user.id,
             message: messages[messages.length - 2]?.content || "",
             response: message.content,
             language: lang,
+            context: contextToPersist ?? null,
           })
+
+          if (contextToPersist && Array.isArray(contextToPersist.resources)) {
+            setSuggestedResources(contextToPersist.resources)
+          }
         }
       } catch (error) {
         console.error("[v0] Error saving chat history:", error)
+      } finally {
+        void loadChatHistory()
       }
     },
   })
@@ -65,6 +125,17 @@ export default function AIAssistantPage() {
 
       if (error) throw error
       setChatHistory(data || [])
+
+      if (data && data.length > 0) {
+        const latestContext = data[0]?.context as AssistantContextPayload | null
+        if (latestContext && Array.isArray(latestContext.resources)) {
+          setSuggestedResources(latestContext.resources)
+        } else {
+          setSuggestedResources([])
+        }
+      } else {
+        setSuggestedResources([])
+      }
     } catch (error) {
       console.error("[v0] Error loading chat history:", error)
     }
@@ -82,6 +153,8 @@ export default function AIAssistantPage() {
       example3: "ما هي أفضل طرق الري للمحاصيل الصيفية؟",
       recentChats: "المحادثات الأخيرة",
       noHistory: "لا توجد محادثات سابقة",
+      suggestedResources: "المصادر المقترحة",
+      noResources: "لا توجد مصادر مقترحة حالياً",
     },
     en: {
       title: "Agricultural AI Assistant",
@@ -94,10 +167,18 @@ export default function AIAssistantPage() {
       example3: "What are the best irrigation methods for summer crops?",
       recentChats: "Recent Chats",
       noHistory: "No chat history",
+      suggestedResources: "Suggested resources",
+      noResources: "No suggested resources yet",
     },
   }
 
   const exampleQuestions = [t[lang].example1, t[lang].example2, t[lang].example3]
+
+  const handleChatSubmit = (event: FormEvent<HTMLFormElement>) => {
+    contextRef.current = null
+    setSuggestedResources([])
+    handleSubmit(event)
+  }
 
   return (
     <div className="space-y-6">
@@ -184,7 +265,7 @@ export default function AIAssistantPage() {
               )}
             </div>
 
-            <form onSubmit={handleSubmit} className="p-4 border-t">
+            <form onSubmit={handleChatSubmit} className="p-4 border-t">
               <div className="flex gap-2">
                 <Input
                   value={input}
@@ -204,6 +285,38 @@ export default function AIAssistantPage() {
         </div>
 
         <div className="space-y-4">
+          <Card className="p-4">
+            <h3 className="font-semibold mb-4">{t[lang].suggestedResources}</h3>
+            {suggestedResources.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-8">{t[lang].noResources}</p>
+            ) : (
+              <div className="space-y-3">
+                {suggestedResources.map((resource) => (
+                  <div
+                    key={resource.id}
+                    className="rounded-lg border border-border/60 bg-muted/30 p-3 transition-colors hover:bg-muted"
+                  >
+                    {resource.url ? (
+                      <a
+                        href={resource.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-primary hover:underline"
+                      >
+                        {resource.title}
+                      </a>
+                    ) : (
+                      <p className="font-medium">{resource.title}</p>
+                    )}
+                    {resource.summary && (
+                      <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{resource.summary}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
           <Card className="p-4">
             <h3 className="font-semibold mb-4">{t[lang].recentChats}</h3>
             {chatHistory.length === 0 ? (
