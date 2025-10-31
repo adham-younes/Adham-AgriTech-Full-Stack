@@ -1,13 +1,13 @@
 import type React from "react"
-import { createServerInsForgeClient } from "@/lib/insforge/server"
+import { createClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Sprout, MapPin, Droplets, TrendingUp, AlertTriangle, Cloud } from "lucide-react"
 
 export default async function DashboardPage() {
-  const insforge = await createServerInsForgeClient()
+  const supabase = await createClient()
   const {
     data: { user },
-  } = await insforge.auth.getUser()
+  } = await supabase.auth.getUser()
 
   // Fetch user's farms count
   const { count: farmsCount } = await supabase

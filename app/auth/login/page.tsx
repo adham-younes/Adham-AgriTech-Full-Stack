@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { insforge } from "@/lib/insforge/client"
+import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -21,22 +21,25 @@ export default function LoginPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
+    const supabase = createClient()
     setIsLoading(true)
     setError(null)
 
     try {
-      const { user, session, error } = await insforge.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
       })
       
-      if (error) throw new Error(error)
-      if (!user || !session) {
+      if (error) throw error
+      
+      // Wait for session to be established
+      await supabase.auth.getSession()
+      const { data: userData } = await supabase.auth.getUser()
+      
+      if (!userData?.user) {
         throw new Error("تعذر إنشاء الجلسة. حاول مرة أخرى.")
       }
-
-      // Store session in cookie for server-side access
-      document.cookie = `insforge_session=${JSON.stringify(session)}; path=/; max-age=${60 * 60 * 24 * 7}` // 7 days
 
       router.replace("/dashboard")
       router.refresh()
