@@ -47,24 +47,8 @@ check_file() {
 }
 
 # دالة التحقق من وجود متغير بيئة
-is_placeholder() {
-    local value="$1"
-    [[ -z "$value" ]] && return 0
-    [[ "$value" =~ ^your_ ]] && return 0
-    [[ "$value" =~ ^YOUR_ ]] && return 0
-    [[ "$value" =~ your-[A-Za-z0-9_\-]*-here$ ]] && return 0
-    [[ "$value" =~ ^ENTER_ ]] && return 0
-    [[ "$value" =~ ^REPLACE_ ]] && return 0
-    return 1
-}
-
 check_env() {
-    local value="${!1:-}"
-    if [ -n "$value" ] && is_placeholder "$value"; then
-        value=""
-    fi
-
-    if [ -n "$value" ]; then
+    if [ -n "${!1}" ] && [ "${!1}" != "your-$1-here" ]; then
         print_status "${SUCCESS} $1 مُعرّف" "$GREEN"
         return 0
     else
@@ -146,40 +130,40 @@ create_env_if_not_exists() {
 # Adham AgriTech - Environment Variables
 # ===========================================
 
-# ✅ Supabase
-NEXT_PUBLIC_SUPABASE_URL=YOUR_SUPABASE_URL
-NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+# ✅ Supabase (يعمل)
+NEXT_PUBLIC_SUPABASE_URL=https://mxnkwudqxtgduhenrgvm.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14bmt3dWRxeHRnZHVoZW5yZ3ZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMzODkwMDUsImV4cCI6MjA2ODk2NTAwNX0.yVugFF3oc0aRry4UddG8pGdarX0iNUq6g_ZrZJdz3gc
 
 # ❌ OpenWeather (مطلوب!)
-OPENWEATHER_API_KEY=YOUR_OPENWEATHER_API_KEY
+OPENWEATHER_API_KEY=your-openweather-api-key-here
 
 # ❌ OpenAI (مطلوب!)
-OPENAI_API_KEY=YOUR_OPENAI_API_KEY
+OPENAI_API_KEY=your-openai-api-key-here
 
 # ❌ Google Earth Engine (مطلوب!)
-GOOGLE_EARTH_ENGINE_API_KEY=YOUR_GOOGLE_EARTH_ENGINE_API_KEY
+GOOGLE_EARTH_ENGINE_API_KEY=your-google-earth-engine-api-key-here
 
-# ✅ Copernicus
-COPERNICUS_CLIENT_ID=YOUR_COPERNICUS_CLIENT_ID
-COPERNICUS_CLIENT_SECRET=YOUR_COPERNICUS_CLIENT_SECRET
-COPERNICUS_USERNAME=YOUR_COPERNICUS_USERNAME
+# ✅ Copernicus (مُكوّن)
+COPERNICUS_CLIENT_ID=74fafc7f-e08c-4683-8497-1e4ae9ed03e5
+COPERNICUS_CLIENT_SECRET=dcf68544-20e4-453f-ash-79597e4c-b1bf-467b-98d6-0ccab5a6ac54
+COPERNICUS_USERNAME=adhamlouxor@gmail.com
 
-# ⚠ Infura
-NEXT_PUBLIC_INFURA_API_KEY=YOUR_INFURA_API_KEY
-NEXT_PUBLIC_SEPOLIA_RPC_URL=https://sepolia.infura.io/v3/YOUR_INFURA_PROJECT_ID
-NEXT_PUBLIC_MAINNET_RPC_URL=https://mainnet.infura.io/v3/YOUR_INFURA_PROJECT_ID
+# ⚠ Infura (يعمل لكن مكشوف)
+NEXT_PUBLIC_INFURA_API_KEY=c39b028e09be4c268110c1dcc81b3ebc
+NEXT_PUBLIC_SEPOLIA_RPC_URL=https://sepolia.infura.io/v3/c39b028e09be4c268110c1dcc81b3ebc
+NEXT_PUBLIC_MAINNET_RPC_URL=https://mainnet.infura.io/v3/c39b028e09be4c268110c1dcc81b3ebc
 
-# ⚠ Etherscan
-NEXT_PUBLIC_ETHERSCAN_API_KEY=YOUR_ETHERSCAN_API_KEY
+# ⚠ Etherscan (يعمل لكن مكشوف)
+NEXT_PUBLIC_ETHERSCAN_API_KEY=RKVSW4VI28GAW1VNZHQEC538Q1M9P2M49S
 
-# ✅ Blockchain
-NEXT_PUBLIC_CONTRACT_ADDRESS=YOUR_CONTRACT_ADDRESS
-NEXT_PUBLIC_WALLET_ADDRESS=YOUR_WALLET_ADDRESS
+# ✅ Blockchain (مُكوّن)
+NEXT_PUBLIC_CONTRACT_ADDRESS=0xda22c4a3691D42A8989822BC49Ec36CE3D577DfA
+NEXT_PUBLIC_WALLET_ADDRESS=0xAff150d1F86D37c13b6b764f3F62569f4fE27c89
 NEXT_PUBLIC_NETWORK=sepolia
 NEXT_PUBLIC_CHAIN_ID=11155111
 
 # General
-EMAIL=YOUR_CONTACT_EMAIL
+EMAIL=adhamlouxor@gmail.com
 NODE_ENV=development
 NEXT_PUBLIC_APP_URL=http://localhost:3003
 EOF
@@ -238,63 +222,32 @@ install_dependencies() {
 # دالة اختبار جميع APIs
 test_all_apis() {
     print_status "${INFO} اختبار جميع APIs..." "$BLUE"
-
+    
     local results=()
-
+    
     # اختبار Supabase
-    local supabase_url="${NEXT_PUBLIC_SUPABASE_URL:-}"
-    local supabase_key="${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}"
-    if [ -n "$supabase_url" ] && is_placeholder "$supabase_url"; then
-        supabase_url=""
-    fi
-    if [ -n "$supabase_key" ] && is_placeholder "$supabase_key"; then
-        supabase_key=""
-    fi
-
-    if [ -n "$supabase_url" ] && [ -n "$supabase_key" ]; then
-        local normalized_url="${supabase_url%/}/rest/v1/"
-        if test_api_with_headers "Supabase" "$normalized_url" "apikey: $supabase_key"; then
-            results+=("Supabase: ✅")
-        else
-            results+=("Supabase: ❌")
-        fi
+    if test_api_with_headers "Supabase" "https://mxnkwudqxtgduhenrgvm.supabase.co/rest/v1/" "apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14bmt3dWRxeHRnZHVoZW5yZ3ZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMzODkwMDUsImV4cCI6MjA2ODk2NTAwNX0.yVugFF3oc0aRry4UddG8pGdarX0iNUq6g_ZrZJdz3gc"; then
+        results+=("Supabase: ✅")
     else
-        results+=("Supabase: ⚠️ (غير مُعرّف)")
+        results+=("Supabase: ❌")
     fi
-
+    
     # اختبار Infura
-    local infura_project="${NEXT_PUBLIC_INFURA_API_KEY:-${INFURA_PROJECT_ID:-}}"
-    local infura_rpc="${NEXT_PUBLIC_SEPOLIA_RPC_URL:-}"
-    if [ -z "$infura_rpc" ] && [ -n "$infura_project" ]; then
-        infura_rpc="https://sepolia.infura.io/v3/$infura_project"
-    fi
-    if [ -n "$infura_rpc" ] && ! is_placeholder "$infura_rpc"; then
-        if test_api_with_body "Infura" "$infura_rpc" '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' "Content-Type: application/json"; then
-            results+=("Infura: ✅")
-        else
-            results+=("Infura: ❌")
-        fi
+    if test_api_with_body "Infura" "https://sepolia.infura.io/v3/c39b028e09be4c268110c1dcc81b3ebc" '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' "Content-Type: application/json"; then
+        results+=("Infura: ✅")
     else
-        results+=("Infura: ⚠️ (غير مُعرّف)")
+        results+=("Infura: ❌")
     fi
-
+    
     # اختبار Etherscan
-    local etherscan_key="${NEXT_PUBLIC_ETHERSCAN_API_KEY:-${ETHERSCAN_API_KEY:-}}"
-    if [ -n "$etherscan_key" ] && is_placeholder "$etherscan_key"; then
-        etherscan_key=""
-    fi
-    if [ -n "$etherscan_key" ]; then
-        if test_api "Etherscan" "https://api-sepolia.etherscan.io/api?module=account&action=balance&address=0xAff150d1F86D37c13b6b764f3F62569f4fE27c89&apikey=$etherscan_key"; then
-            results+=("Etherscan: ✅")
-        else
-            results+=("Etherscan: ❌")
-        fi
+    if test_api "Etherscan" "https://api-sepolia.etherscan.io/api?module=account&action=balance&address=0xAff150d1F86D37c13b6b764f3F62569f4fE27c89&apikey=RKVSW4VI28GAW1VNZHQEC538Q1M9P2M49S"; then
+        results+=("Etherscan: ✅")
     else
-        results+=("Etherscan: ⚠️ (غير مُعرّف)")
+        results+=("Etherscan: ❌")
     fi
-
+    
     # اختبار OpenWeather (إذا كان موجوداً)
-    if [ -n "$OPENWEATHER_API_KEY" ] && ! is_placeholder "$OPENWEATHER_API_KEY"; then
+    if [ -n "$OPENWEATHER_API_KEY" ] && [ "$OPENWEATHER_API_KEY" != "your-openweather-api-key-here" ]; then
         if test_api "OpenWeather" "https://api.openweathermap.org/data/2.5/weather?q=Luxor,EG&appid=$OPENWEATHER_API_KEY&units=metric&lang=ar"; then
             results+=("OpenWeather: ✅")
         else
@@ -303,9 +256,9 @@ test_all_apis() {
     else
         results+=("OpenWeather: ⚠️ (غير مُعرّف)")
     fi
-
+    
     # اختبار OpenAI (إذا كان موجوداً)
-    if [ -n "$OPENAI_API_KEY" ] && ! is_placeholder "$OPENAI_API_KEY"; then
+    if [ -n "$OPENAI_API_KEY" ] && [ "$OPENAI_API_KEY" != "your-openai-api-key-here" ]; then
         if test_api_with_body "OpenAI" "https://api.openai.com/v1/chat/completions" '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"مرحباً"}],"max_tokens":10}' "Content-Type: application/json" "Authorization: Bearer $OPENAI_API_KEY"; then
             results+=("OpenAI: ✅")
         else
@@ -314,7 +267,7 @@ test_all_apis() {
     else
         results+=("OpenAI: ⚠️ (غير مُعرّف)")
     fi
-
+    
     # عرض النتائج
     print_status "${INFO} نتائج اختبار APIs:" "$BLUE"
     for result in "${results[@]}"; do
