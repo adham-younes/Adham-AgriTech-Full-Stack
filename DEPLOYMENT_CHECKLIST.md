@@ -14,7 +14,7 @@
 - ✅ Groq AI - معالجة AI
 - ✅ OpenWeather - بيانات الطقس
 - ✅ Mapbox - الخرائط
-- ✅ Copernicus - صور الأقمار
+- ✅ ESD Platform - صور الأقمار
 - ✅ Vercel - منصة النشر
 - ✅ Insforge - Backend
 - ✅ Blockchain - مكون
@@ -61,11 +61,12 @@ OPENWEATHER_API_KEY
 NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN
 ```
 
-#### الأقمار الصناعية (3)
+#### الأقمار الصناعية (4)
 ```
-COPERNICUS_CLIENT_ID
-COPERNICUS_CLIENT_SECRET
-COPERNICUS_USERNAME
+ESD_CLIENT_ID
+ESD_CLIENT_SECRET
+ESD_AUTH_URL
+ESD_API_BASE_URL
 ```
 
 #### Firebase (7)

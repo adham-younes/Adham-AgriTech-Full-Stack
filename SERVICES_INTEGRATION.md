@@ -21,11 +21,11 @@
   - `app/api/weather/route.ts` - نقطة نهاية الطقس
   - `app/dashboard/weather/page.tsx` - صفحة الطقس
 
-### 3. Copernicus (الأقمار الصناعية)
+### 3. ESD Platform (الأقمار الصناعية)
 - **الحالة**: ✅ يعمل بنجاح
 - **الاستخدام**: صور الأقمار الصناعية وتحليل NDVI
 - **الملفات**:
-  - `lib/services/copernicus.ts` - خدمة Copernicus
+  - `lib/services/esd.ts` - عميل ESD الرسمي
   - `lib/satellite/earth-engine.ts` - معالجة بيانات الأقمار
   - `components/satellite-map.tsx` - خريطة الأقمار الصناعية
 
@@ -71,9 +71,9 @@ curl http://localhost:3003/api/services/health
       "status": "success",
       "message": "Sensor network reachable"
     },
-    "copernicus": {
+    "esd": {
       "status": "success",
-      "message": "Copernicus connection successful"
+      "message": "ESD connection successful"
     },
     "supabase": {
       "status": "success",
@@ -95,8 +95,10 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 \`\`\`env
 OPENWEATHER_API_KEY=your-key-here
 OPENAI_API_KEY=your-key-here
-COPERNICUS_CLIENT_ID=your-id-here
-COPERNICUS_CLIENT_SECRET=your-secret-here
+ESD_CLIENT_ID=your-id-here
+ESD_CLIENT_SECRET=your-secret-here
+ESD_AUTH_URL=https://auth.esd.earth/oauth/token
+ESD_API_BASE_URL=https://api.esd.earth/v1
 NEXT_PUBLIC_SENSORHUB_API_URL=https://sensorhub.example.com
 SENSORHUB_API_KEY=optional-key
 \`\`\`
@@ -113,8 +115,8 @@ NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=pk.eyJ1IjoidGVzdCIsImEiOiJja2YyZ3hqazIwMWpwMnJtM
 | لوحة التحكم | `/dashboard` | Supabase |
 | الطقس | `/dashboard/weather` | OpenWeather |
 | المساعد الذكي | `/dashboard/ai-assistant` | Groq |
-| مراقبة المحاصيل | `/dashboard/crop-monitoring` | Copernicus, Supabase |
-| تحليلات المحاصيل | `/dashboard/agronomy-insights` | SensorHub API, Copernicus |
+| مراقبة المحاصيل | `/dashboard/crop-monitoring` | ESD Platform, Supabase |
+| تحليلات المحاصيل | `/dashboard/agronomy-insights` | SensorHub API, ESD Platform |
 | حالة الخدمات | `/dashboard/services` | جميع الخدمات |
 | الشركاء | `/partners` | - |
 
@@ -142,7 +144,7 @@ curl "$NEXT_PUBLIC_SENSORHUB_API_URL/telemetry/latest" \\
 
 ### الأقمار الصناعية لا تعمل
 \`\`\`bash
-# تحقق من بيانات Copernicus
+# تحقق من بيانات ESD
 # راجع lib/services/copernicus.ts
 \`\`\`
 
@@ -166,6 +168,6 @@ curl "$NEXT_PUBLIC_SENSORHUB_API_URL/telemetry/latest" \\
 للمزيد من المعلومات، راجع:
 - [Supabase Docs](https://supabase.com/docs)
 - [OpenWeather API](https://openweathermap.org/api)
-- [Copernicus Dataspace](https://dataspace.copernicus.eu)
+- [ESD Portal](https://portal.esd.earth)
 - [Groq API](https://console.groq.com)
 - [SensorHub API Docs](https://example.com/sensorhub/docs)

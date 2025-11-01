@@ -79,27 +79,31 @@
 
 ### ⚠️ الخدمات غير المُكونة (1/5)
 
-#### 5. Copernicus API
+#### 5. ESD Platform API
 - **الحالة:** ⚠️ غير مُكون
 - **المتغيرات المفقودة:**
-  - `COPERNICUS_CLIENT_ID`
-  - `COPERNICUS_SECRET`
+  - `ESD_CLIENT_ID`
+  - `ESD_CLIENT_SECRET`
+  - `ESD_AUTH_URL`
+  - `ESD_API_BASE_URL`
 
 **📝 خطوات التكوين:**
 
 1. **التسجيل:**
    ```
-   https://dataspace.copernicus.eu/
+   https://portal.esd.earth/
    ```
 
-2. **إنشاء OAuth Client:**
+2. **إنشاء تطبيق جديد:**
    ```
-   https://shapps.dataspace.copernicus.eu/dashboard/
+   https://portal.esd.earth/apps
    ```
 
 3. **إضافة المتغيرات في Vercel:**
-   - `COPERNICUS_CLIENT_ID`: من لوحة التحكم
-   - `COPERNICUS_SECRET`: من لوحة التحكم
+   - `ESD_CLIENT_ID`: من لوحة التحكم
+   - `ESD_CLIENT_SECRET`: من لوحة التحكم
+   - `ESD_AUTH_URL`: رابط المصادقة (عادة `https://auth.esd.earth/oauth/token`)
+   - `ESD_API_BASE_URL`: رابط الـ API (عادة `https://api.esd.earth/v1`)
 
 **التأثير على المنصة:**
 - ⚠️ صور الأقمار الصناعية غير متاحة
@@ -167,7 +171,7 @@ gh workflow run verify-integrations.yml
 
 ### قريب (خلال أسبوع)
 
-- [ ] **تكوين Copernicus API**
+- [ ] **تكوين ESD Platform API**
   - سجّل في المنصة
   - احصل على OAuth credentials
   - اختبر جلب صور الأقمار
@@ -256,7 +260,7 @@ gh workflow run verify-integrations.yml
 ## ✅ الخطوات التالية
 
 1. **أولوية قصوى:** إصلاح OpenAI API
-2. **أولوية عالية:** تكوين Copernicus API
+2. **أولوية عالية:** تكوين ESD Platform API
 3. **مراقبة مستمرة:** تشغيل `test-apis.ps1` بشكل دوري
 4. **تحديث التوثيق:** عند إضافة خدمات جديدة
 

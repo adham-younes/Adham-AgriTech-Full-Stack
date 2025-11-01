@@ -29,10 +29,11 @@ Write-Host "🗺️ Setting Mapbox..." -ForegroundColor Cyan
 "sk.eyJ1IjoiYWRoYW15b3VuZXMiLCJhIjoiY21oNG9hazRhMXU3ZDJtcjQ3dHRuc294eCJ9.HxS1sq3AKWkeq4r_Yx73MA" | vercel env add NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN production preview
 
 # Satellite Data
-Write-Host "🛰️ Setting Copernicus..." -ForegroundColor Cyan
-"74fafc7f-e08c-4683-8497-1e4ae9ed03e5" | vercel env add COPERNICUS_CLIENT_ID production preview
-"dcf68544-20e4-453f-ash-79597e4c-b1bf-467b-98d6-0ccab5a6ac54" | vercel env add COPERNICUS_CLIENT_SECRET production preview
-"adhamlouxor@gmail.com" | vercel env add COPERNICUS_USERNAME production preview
+Write-Host "🛰️ Setting ESD Platform..." -ForegroundColor Cyan
+"your-esd-client-id" | vercel env add ESD_CLIENT_ID production preview
+"your-esd-client-secret" | vercel env add ESD_CLIENT_SECRET production preview
+"https://auth.esd.earth/oauth/token" | vercel env add ESD_AUTH_URL production preview
+"https://api.esd.earth/v1" | vercel env add ESD_API_BASE_URL production preview
 
 # Firebase Services
 Write-Host "🔥 Setting Firebase..." -ForegroundColor Cyan

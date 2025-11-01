@@ -82,16 +82,16 @@ The following API keys were exposed in `ALL_ENVIRONMENT_VARIABLES.env` and **MUS
 
 ---
 
-### 6. **Copernicus Client Secret** 🟡 MEDIUM
-**Current:** `dcf68544-20e4-453f-ash-79597e4c...`
+### 6. **ESD Client Secret** 🟡 MEDIUM
+**Current:** `your-esd-client-secret`
 
 **How to rotate:**
-1. Go to: https://dataspace.copernicus.eu/
-2. Regenerate client secret
+1. Go to: https://portal.esd.earth/
+2. Regenerate client secret from your application settings
 3. Update:
    ```bash
-   gh secret set COPERNICUS_CLIENT_SECRET
-   vercel env add COPERNICUS_CLIENT_SECRET production preview development
+   gh secret set ESD_CLIENT_SECRET
+   vercel env add ESD_CLIENT_SECRET production preview development
    ```
 
 ---
@@ -128,7 +128,7 @@ The following API keys were exposed in `ALL_ENVIRONMENT_VARIABLES.env` and **MUS
 - [ ] 3. Groq API Key
 - [ ] 4. EOSDA API Key
 - [ ] 5. Mapbox Access Token
-- [ ] 6. Copernicus Client Secret
+- [ ] 6. ESD Client Secret
 - [ ] 7. Firebase Keys (all 6)
 - [ ] 8. OpenWeather API Key
 

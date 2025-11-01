@@ -42,11 +42,13 @@ gh secret set OPENWEATHER_API_KEY --body "bf14cf140dd3f8ddfd62b4fd9f6f9795"
 
 gh secret set NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN --body "sk.eyJ1IjoiYWRoYW15b3VuZXMiLCJhIjoiY21oNG9hazRhMXU3ZDJtcjQ3dHRuc294eCJ9.HxS1sq3AKWkeq4r_Yx73MA"
 
-gh secret set COPERNICUS_CLIENT_ID --body "74fafc7f-e08c-4683-8497-1e4ae9ed03e5"
+gh secret set ESD_CLIENT_ID --body "your-esd-client-id"
 
-gh secret set COPERNICUS_CLIENT_SECRET --body "dcf68544-20e4-453f-ash-79597e4c-b1bf-467b-98d6-0ccab5a6ac54"
+gh secret set ESD_CLIENT_SECRET --body "your-esd-client-secret"
 
-gh secret set COPERNICUS_USERNAME --body "adhamlouxor@gmail.com"
+gh secret set ESD_AUTH_URL --body "https://auth.esd.earth/oauth/token"
+
+gh secret set ESD_API_BASE_URL --body "https://api.esd.earth/v1"
 
 gh secret set NEXT_PUBLIC_FIREBASE_API_KEY --body "AIzaSyC3xSrW3F8ib0DztV4WPVWtG_7qLpEOlPY"
 
@@ -131,9 +133,10 @@ vercel env add SUPABASE_SERVICE_ROLE_KEY production preview development
 5. GROQ_API_KEY
 6. OPENWEATHER_API_KEY
 7. NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN
-8. COPERNICUS_CLIENT_ID
-9. COPERNICUS_CLIENT_SECRET
-10. COPERNICUS_USERNAME
+8. ESD_CLIENT_ID
+9. ESD_CLIENT_SECRET
+10. ESD_AUTH_URL
+11. ESD_API_BASE_URL
 11. NEXT_PUBLIC_FIREBASE_API_KEY
 12. NEXT_PUBLIC_FIREBASE_PROJECT_ID
 13. FIREBASE_PROJECT_ID

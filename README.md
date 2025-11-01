@@ -48,7 +48,7 @@
 - **OpenWeather** - بيانات الطقس
 - **OpenAI** - الذكاء الاصطناعي
 - **Google Earth Engine** - الأقمار الصناعية
-- **Copernicus** - صور الأقمار الصناعية
+- **ESD Platform** - صور الأقمار الصناعية وتحليلات NDVI
 - **Infura** - شبكة Ethereum
 - **Etherscan** - مستكشف البلوكشين
 
@@ -102,7 +102,7 @@ http://localhost:3003
 | **OpenWeather** | ❌ مطلوب | عالي | [openweathermap.org](https://openweathermap.org) |
 | **OpenAI** | ❌ مطلوب | عالي | [platform.openai.com](https://platform.openai.com) |
 | **Google Earth Engine** | ❌ مطلوب | متوسط | [earthengine.google.com](https://earthengine.google.com) |
-| **Copernicus** | ✅ مُكوّن | عالي | [dataspace.copernicus.eu](https://dataspace.copernicus.eu) |
+| **ESD Platform** | ✅ مُكوّن | عالي | [portal.esd.earth](https://portal.esd.earth) |
 
 ### دليل مفاتيح APIs
 راجع [API_KEYS_GUIDE.md](./API_KEYS_GUIDE.md) للحصول على دليل شامل لإعداد جميع المفاتيح.

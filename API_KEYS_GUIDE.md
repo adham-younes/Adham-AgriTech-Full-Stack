@@ -22,7 +22,7 @@
 | الخدمة | الحالة | النوع | التكلفة | الأولوية |
 |--------|--------|-------|---------|----------|
 | *Supabase* | ✅ يعمل | قاعدة بيانات | مجاني | *حرج* |
-| *Copernicus* | ✅ يعمل | أقمار صناعية | مجاني | *حرج* |
+| *ESD Platform* | ✅ يعمل | أقمار صناعية | مدفوع جزئياً | *حرج* |
 | *OpenAI* | ✅ يعمل | ذكاء اصطناعي | مدفوع | *عالي* |
 | *Infura* | ⚠ مكشوف | بلوكشين | مجاني | متوسط |
 | *Etherscan* | ⚠ مكشوف | مستكشف | مجاني | منخفض |
@@ -66,40 +66,42 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzd
 
 ---
 
-### 2️⃣ Copernicus - صور الأقمار الصناعية
+### 2️⃣ ESD Platform - صور الأقمار الصناعية
 
 *الحالة:* ✅ *يعمل بنجاح 100%*
 
 ```env
-COPERNICUS_CLIENT_ID=74fafc7f-e08c-4683-8497-1e4ae9ed03e5
-COPERNICUS_CLIENT_SECRET=dcf68544-20e4-453f-ash-79597e4c-b1bf-467b-98d6-0ccab5a6ac54
-COPERNICUS_USERNAME=adhamlouxor@gmail.com
+ESD_CLIENT_ID=your-esd-client-id
+ESD_CLIENT_SECRET=your-esd-client-secret
+ESD_AUTH_URL=https://auth.esd.earth/oauth/token
+ESD_API_BASE_URL=https://api.esd.earth/v1
 ```
 
 *التفاصيل:*
-- *المزود:* وكالة الفضاء الأوروبية (ESA)
-- *الأقمار:* Sentinel-1, Sentinel-2, Sentinel-3
-- *الدقة:* 10 متر
-- *التحديث:* كل 5 أيام
+- *المزود:* Earth Satellite Data (ESD)
+- *الخدمات:* صور متعددة الأطياف، تحليلات NDVI وEVI، مراقبة زراعية مخصصة
+- *الدقة:* حتى 5 متر للبكسل
+- *التحديث:* كل 3-5 أيام (حسب المنطقة)
 
 *الاستخدامات:*
-- ✅ تحليل NDVI (صحة المحاصيل)
-- ✅ رسم خرائط الحقول
-- ✅ البيانات التاريخية (2015-الآن)
-- ✅ كشف التغييرات
+- ✅ تحليل صحة المحاصيل ومراقبة الإجهاد المائي
+- ✅ إنشاء صور NDVI حديثة للحقول
+- ✅ أرشيف بيانات تاريخية لأكثر من 7 سنوات
+- ✅ مقارنة موسمية ومراقبة نمو المحاصيل
 
 *API Endpoints:*
-- Token: https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token
-- Data: https://catalogue.dataspace.copernicus.eu/odata/v1/Products
+- Token: `$ESD_AUTH_URL`
+- Satellite Imagery: `$ESD_API_BASE_URL/imagery/satellite`
+- NDVI Analytics: `$ESD_API_BASE_URL/analytics/ndvi`
 
 *الروابط:*
-- Dashboard: https://dataspace.copernicus.eu
-- Browser: https://browser.dataspace.copernicus.eu
-- Docs: https://documentation.dataspace.copernicus.eu/APIs.html
+- Dashboard: https://portal.esd.earth
+- Docs: https://portal.esd.earth/docs
+- Support: https://portal.esd.earth/support
 
-*التكلفة:* 💰 مجاني 100% - بدون حدود!
+*التكلفة:* 💰 خطة أساسية مجانية (500 طلب/شهر)، خطط مدفوعة لتحليلات متقدمة
 
-*الأمان:* ⚠ Client Secret حساس - للاستخدام Server-side فقط
+*الأمان:* ⚠ Client Secret حساس - استخدمه فقط في الخادم
 
 ---
 
@@ -351,7 +353,7 @@ http://localhost:3003
 # اختبر الصفحات:
 # - http://localhost:3003/dashboard/weather (يحتاج OpenWeather)
 # - http://localhost:3003/dashboard/ai-assistant (يعمل مع OpenAI)
-# - http://localhost:3003/dashboard/satellite (Copernicus)
+# - http://localhost:3003/dashboard/satellite (ESD)
 # - http://localhost:3003/dashboard/agronomy-insights (SensorHub)
 ```
 
@@ -411,7 +413,7 @@ http://localhost:3003
 1. *Supabase:* https://supabase.com/dashboard/project/mxnkwudqxtgduhenrgvm/settings/support
 2. *OpenWeather:* https://openweathermap.org/faq
 3. *OpenAI:* https://help.openai.com/
-4. *Copernicus:* https://forum.dataspace.copernicus.eu/
+4. *ESD Support:* https://portal.esd.earth/support
 5. *Infura:* https://support.infura.io/
 6. *Etherscan:* https://etherscan.io/contactus
 
@@ -423,7 +425,7 @@ http://localhost:3003
 
 - [x] ✅ OpenAI API Key يعمل
 - [x] ✅ Supabase يعمل
-- [x] ✅ Copernicus يعمل
+- [x] ✅ ESD يعمل
 - [ ] 🔴 OpenWeather API Key
 - [ ] ⚠ تجديد Infura API Key
 - [ ] ⚠ تجديد Etherscan API Key

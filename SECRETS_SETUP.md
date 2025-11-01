@@ -61,20 +61,24 @@ bf14cf140dd3f8ddfd62b4fd9f6f9795
 sk.eyJ1IjoiYWRoYW15b3VuZXMiLCJhIjoiY21oNG9hazRhMXU3ZDJtcjQ3dHRuc294eCJ9.HxS1sq3AKWkeq4r_Yx73MA
 ```
 
-### 5. 🛰️ Satellite Data (Copernicus)
+### 5. 🛰️ Satellite Data (ESD Platform)
 
 ```bash
-# Name: COPERNICUS_CLIENT_ID
+# Name: ESD_CLIENT_ID
 # Value:
-74fafc7f-e08c-4683-8497-1e4ae9ed03e5
+your-esd-client-id
 
-# Name: COPERNICUS_CLIENT_SECRET
+# Name: ESD_CLIENT_SECRET
 # Value:
-dcf68544-20e4-453f-ash-79597e4c-b1bf-467b-98d6-0ccab5a6ac54
+your-esd-client-secret
 
-# Name: COPERNICUS_USERNAME
+# Name: ESD_AUTH_URL
 # Value:
-adhamlouxor@gmail.com
+https://auth.esd.earth/oauth/token
+
+# Name: ESD_API_BASE_URL
+# Value:
+https://api.esd.earth/v1
 ```
 
 ### 6. 🔥 Firebase Services
@@ -208,7 +212,7 @@ This will verify:
 - ✅ Groq AI
 - ✅ OpenWeather API
 - ✅ Mapbox API
-- ✅ Copernicus configuration
+- ✅ ESD configuration
 - ✅ Firebase configuration
 - ✅ Vercel API
 - ✅ All other services
@@ -263,7 +267,7 @@ Once secrets are configured, the following workflows will run automatically:
 | Groq AI | ✅ Configured | AI Processing |
 | OpenWeather | ✅ Configured | Weather Data |
 | Mapbox | ✅ Configured | Maps, Satellite |
-| Copernicus | ✅ Configured | Satellite Imagery |
+| ESD Platform | ✅ Configured | Satellite Imagery |
 | Firebase | ✅ Configured | Cloud Services |
 | Vercel | ✅ Configured | Deployment |
 | Insforge | ✅ Configured | Backend Services |

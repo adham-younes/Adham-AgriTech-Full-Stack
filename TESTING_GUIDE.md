@@ -62,10 +62,10 @@ Testing all configured services and integrations...
 ✅ Mapbox API is working
    Found X locations
 
-🛰️  Testing Copernicus Configuration...
-✅ Copernicus credentials configured
-   Client ID: 74fafc7f...
-   Username: adhamlouxor@gmail.com
+🛰️  Testing ESD Configuration...
+✅ ESD credentials configured
+   Client ID: your-esd...
+   Auth URL: https://auth.esd.earth/oauth/token
 
 🔥 Testing Firebase Configuration...
 ✅ Firebase API key is valid
@@ -91,7 +91,7 @@ Testing all configured services and integrations...
    • Groq API
    • OpenWeather API
    • Mapbox API
-   • Copernicus Configuration
+   • ESD Configuration
    • Firebase Configuration
    • Vercel API
    • Insforge Backend

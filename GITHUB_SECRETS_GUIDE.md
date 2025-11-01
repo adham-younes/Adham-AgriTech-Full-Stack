@@ -78,24 +78,30 @@ Value: sk.eyJ1IjoiYWRoYW15b3VuZXMiLCJhIjoiY21oNG9hazRhMXU3ZDJtcjQ3dHRuc294eCJ9.H
 
 ---
 
-### 5. الأقمار الصناعية - Copernicus
+### 5. الأقمار الصناعية - ESD Platform
 
 #### Secret #8
 ```
-Name: COPERNICUS_CLIENT_ID
-Value: 74fafc7f-e08c-4683-8497-1e4ae9ed03e5
+Name: ESD_CLIENT_ID
+Value: your-esd-client-id
 ```
 
 #### Secret #9
 ```
-Name: COPERNICUS_CLIENT_SECRET
-Value: dcf68544-20e4-453f-ash-79597e4c-b1bf-467b-98d6-0ccab5a6ac54
+Name: ESD_CLIENT_SECRET
+Value: your-esd-client-secret
 ```
 
 #### Secret #10
 ```
-Name: COPERNICUS_USERNAME
-Value: adhamlouxor@gmail.com
+Name: ESD_AUTH_URL
+Value: https://auth.esd.earth/oauth/token
+```
+
+#### Secret #11
+```
+Name: ESD_API_BASE_URL
+Value: https://api.esd.earth/v1
 ```
 
 ---
@@ -165,9 +171,10 @@ Value: https://adham-agritech.vercel.app
 - [ ] 5. GROQ_API_KEY
 - [ ] 6. OPENWEATHER_API_KEY
 - [ ] 7. NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN
-- [ ] 8. COPERNICUS_CLIENT_ID
-- [ ] 9. COPERNICUS_CLIENT_SECRET
-- [ ] 10. COPERNICUS_USERNAME
+- [ ] 8. ESD_CLIENT_ID
+- [ ] 9. ESD_CLIENT_SECRET
+- [ ] 10. ESD_AUTH_URL
+- [ ] 11. ESD_API_BASE_URL
 - [ ] 11. NEXT_PUBLIC_FIREBASE_API_KEY
 - [ ] 12. NEXT_PUBLIC_FIREBASE_PROJECT_ID
 - [ ] 13. FIREBASE_PROJECT_ID

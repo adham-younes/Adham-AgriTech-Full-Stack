@@ -123,7 +123,7 @@ Write-Host "  1. OPENAI_API_KEY" -ForegroundColor Yellow
 Write-Host "  2. GROQ_API_KEY" -ForegroundColor Yellow
 Write-Host "  3. OPENWEATHER_API_KEY" -ForegroundColor Yellow
 Write-Host "  4. NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN" -ForegroundColor Yellow
-Write-Host "  5. COPERNICUS_CLIENT_SECRET" -ForegroundColor Yellow
+Write-Host "  5. ESD_CLIENT_SECRET" -ForegroundColor Yellow
 Write-Host "  6. EOSDA_API_KEY" -ForegroundColor Yellow
 Write-Host "  7. SUPABASE_SERVICE_ROLE_KEY" -ForegroundColor Yellow
 Write-Host "  8. All Firebase keys" -ForegroundColor Yellow
