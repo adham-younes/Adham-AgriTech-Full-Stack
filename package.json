@@ -31,6 +31,7 @@
     "db:setup": "psql -h your-db-host -U postgres -d postgres -f scripts/000_create_functions.sql",
     "db:reset": "psql -h your-db-host -U postgres -d postgres -f scripts/reset-database.sql",
     "type-check": "tsc --noEmit",
+    "postdeploy": "node scripts/async-post-deploy.js",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
