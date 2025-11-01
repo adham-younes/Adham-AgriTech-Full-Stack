@@ -5,9 +5,9 @@ import { Button } from "@/components/ui/button"
 import { Globe } from "lucide-react"
 
 export default function LanguageToggle() {
-  const { language, toggleLanguage, mounted } = useLanguage()
+  const { language, toggleLanguage, ready } = useLanguage()
 
-  if (!mounted) {
+  if (!ready) {
     return null
   }
 

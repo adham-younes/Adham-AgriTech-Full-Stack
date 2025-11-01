@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
+import { useTranslation } from "@/lib/i18n/use-language"
 import {
   LayoutDashboard,
   Sprout,
@@ -28,27 +29,28 @@ interface SidebarProps {
 }
 
 const navigation = [
-  { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { name: "Farms", href: "/dashboard/farms", icon: Sprout },
-  { name: "Fields", href: "/dashboard/fields", icon: MapPin },
-  { name: "Soil Analysis", href: "/dashboard/soil-analysis", icon: Droplets },
-  { name: "Crop Monitoring", href: "/dashboard/crop-monitoring", icon: Sprout },
-  { name: "Weather", href: "/dashboard/weather", icon: Cloud },
-  { name: "Irrigation", href: "/dashboard/irrigation", icon: Droplets },
-  { name: "AI Assistant", href: "/dashboard/ai-assistant", icon: MessageSquare },
-  { name: "Agronomy Insights", href: "/dashboard/agronomy-insights", icon: BrainCircuit },
-  { name: "Reports", href: "/dashboard/reports", icon: FileText },
-  { name: "Notifications", href: "/dashboard/notifications", icon: Bell },
-  { name: "Marketplace", href: "/dashboard/marketplace", icon: ShoppingCart },
-  { name: "Forum", href: "/dashboard/forum", icon: Users },
-  { name: "Services", href: "/dashboard/services", icon: Activity },
-  { name: "Satellite", href: "/dashboard/satellite", icon: Satellite },
-  { name: "Features", href: "/dashboard/features", icon: Code },
-  { name: "Partners", href: "/partners", icon: Handshake },
+  { translationKey: "navigation.dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { translationKey: "navigation.farms", href: "/dashboard/farms", icon: Sprout },
+  { translationKey: "navigation.fields", href: "/dashboard/fields", icon: MapPin },
+  { translationKey: "navigation.soil_analysis", href: "/dashboard/soil-analysis", icon: Droplets },
+  { translationKey: "navigation.crop_monitoring", href: "/dashboard/crop-monitoring", icon: Sprout },
+  { translationKey: "navigation.weather", href: "/dashboard/weather", icon: Cloud },
+  { translationKey: "navigation.irrigation", href: "/dashboard/irrigation", icon: Droplets },
+  { translationKey: "navigation.ai_assistant", href: "/dashboard/ai-assistant", icon: MessageSquare },
+  { translationKey: "navigation.agronomy_insights", href: "/dashboard/agronomy-insights", icon: BrainCircuit },
+  { translationKey: "navigation.reports", href: "/dashboard/reports", icon: FileText },
+  { translationKey: "navigation.notifications", href: "/dashboard/notifications", icon: Bell },
+  { translationKey: "navigation.marketplace", href: "/dashboard/marketplace", icon: ShoppingCart },
+  { translationKey: "navigation.forum", href: "/dashboard/forum", icon: Users },
+  { translationKey: "navigation.services", href: "/dashboard/services", icon: Activity },
+  { translationKey: "navigation.satellite", href: "/dashboard/satellite", icon: Satellite },
+  { translationKey: "navigation.features", href: "/dashboard/features", icon: Code },
+  { translationKey: "navigation.partners", href: "/partners", icon: Handshake },
 ]
 
 export function DashboardSidebar({ user, profile }: SidebarProps) {
   const pathname = usePathname()
+  const { t } = useTranslation()
 
   return (
     <aside className="flex w-full flex-col border-l bg-sidebar">
@@ -58,8 +60,8 @@ export function DashboardSidebar({ user, profile }: SidebarProps) {
           <Sprout className="h-5 w-5 text-primary-foreground" />
         </div>
         <div className="flex flex-col">
-          <span className="text-sm font-semibold">Adham AgriTech</span>
-          <span className="text-xs text-muted-foreground">Smart Agriculture Platform</span>
+          <span className="text-sm font-semibold">{t("branding.name")}</span>
+          <span className="text-xs text-muted-foreground">{t("branding.tagline")}</span>
         </div>
       </div>
 
@@ -81,7 +83,7 @@ export function DashboardSidebar({ user, profile }: SidebarProps) {
             >
               <span className="flex items-center gap-3">
                 <item.icon className="h-5 w-5 flex-shrink-0" />
-                <span>{item.name}</span>
+                <span>{t(item.translationKey)}</span>
               </span>
             </Link>
           )
@@ -100,7 +102,7 @@ export function DashboardSidebar({ user, profile }: SidebarProps) {
           )}
         >
           <Settings className="h-5 w-5 flex-shrink-0" />
-          <span>Settings</span>
+          <span>{t("navigation.settings")}</span>
         </Link>
       </div>
     </aside>

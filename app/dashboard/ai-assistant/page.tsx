@@ -1,15 +1,16 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useMemo } from "react"
 import { createBrowserClient } from "@supabase/ssr"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Loader2, Send, Sparkles, User, Bot } from "lucide-react"
 import { useChat, type Message } from "ai"
+import { useTranslation } from "@/lib/i18n/use-language"
 
 export default function AIAssistantPage() {
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const { t, language, direction, toggleLanguage } = useTranslation()
   const [chatHistory, setChatHistory] = useState<any[]>([])
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
@@ -20,19 +21,23 @@ export default function AIAssistantPage() {
 
   const { messages, input, handleInputChange, handleSubmit, isLoading } = useChat({
     api: "/api/ai-assistant",
-    body: { language: lang },
+    body: { language },
     onFinish: async (message: Message) => {
-      // Save to database
       try {
         const {
           data: { user },
         } = await supabase.auth.getUser()
         if (user) {
+          const lastUserMessage = messages
+            .slice()
+            .reverse()
+            .find((item) => item.role === "user")?.content
+
           await supabase.from("ai_chat_history").insert({
             user_id: user.id,
-            message: messages[messages.length - 2]?.content || "",
+            message: lastUserMessage ?? "",
             response: message.content,
-            language: lang,
+            language,
           })
         }
       } catch (error) {
@@ -70,68 +75,70 @@ export default function AIAssistantPage() {
     }
   }
 
-  const t = {
-    ar: {
-      title: "المساعد الذكي الزراعي",
-      subtitle: "اسأل أي سؤال عن الزراعة والمحاصيل",
-      placeholder: "اكتب سؤالك هنا...",
-      send: "إرسال",
-      examples: "أمثلة على الأسئلة:",
-      example1: "ما هو أفضل وقت لزراعة القمح في مصر؟",
-      example2: "كيف أعالج نقص النيتروجين في التربة؟",
-      example3: "ما هي أفضل طرق الري للمحاصيل الصيفية؟",
-      recentChats: "المحادثات الأخيرة",
-      noHistory: "لا توجد محادثات سابقة",
-    },
-    en: {
-      title: "Agricultural AI Assistant",
-      subtitle: "Ask any question about farming and crops",
-      placeholder: "Type your question here...",
-      send: "Send",
-      examples: "Example Questions:",
-      example1: "What is the best time to plant wheat in Egypt?",
-      example2: "How do I treat nitrogen deficiency in soil?",
-      example3: "What are the best irrigation methods for summer crops?",
-      recentChats: "Recent Chats",
-      noHistory: "No chat history",
-    },
-  }
+  const exampleQuestions = useMemo(
+    () => [
+      t("ai_assistant.example1"),
+      t("ai_assistant.example2"),
+      t("ai_assistant.example3"),
+    ],
+    [language, t],
+  )
 
-  const exampleQuestions = [t[lang].example1, t[lang].example2, t[lang].example3]
+  const languageToggleLabel =
+    language === "ar"
+      ? t("ai_assistant.language_toggle.label_en")
+      : t("ai_assistant.language_toggle.label_ar")
+
+  const languageToggleAriaLabel =
+    language === "ar"
+      ? t("ai_assistant.language_toggle.switch_to_en")
+      : t("ai_assistant.language_toggle.switch_to_ar")
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6" dir={direction}>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-2">
             <Sparkles className="h-8 w-8 text-primary" />
-            {t[lang].title}
+            {t("ai_assistant.title")}
           </h1>
-          <p className="text-muted-foreground mt-1">{t[lang].subtitle}</p>
+          <p className="text-muted-foreground mt-1 text-sm sm:text-base">
+            {t("ai_assistant.subtitle")}
+          </p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
-          {lang === "ar" ? "EN" : "ع"}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={toggleLanguage}
+          aria-label={languageToggleAriaLabel}
+        >
+          {languageToggleLabel}
         </Button>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          <Card className="flex flex-col h-[600px]">
-            <div className="flex-1 overflow-y-auto p-6 space-y-4">
+          <Card className="flex flex-col h-[60vh] min-h-[360px] sm:h-[65vh] sm:min-h-[420px] lg:h-[640px]">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
               {messages.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full text-center space-y-6">
                   <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center">
                     <Sparkles className="h-8 w-8 text-primary" />
                   </div>
                   <div className="space-y-2">
-                    <h3 className="text-xl font-semibold">{t[lang].title}</h3>
-                    <p className="text-muted-foreground max-w-md">{t[lang].subtitle}</p>
+                    <h3 className="text-xl font-semibold">{t("ai_assistant.title")}</h3>
+                    <p className="text-muted-foreground max-w-md mx-auto">
+                      {t("ai_assistant.subtitle")}
+                    </p>
                   </div>
                   <div className="space-y-3 w-full max-w-md">
-                    <p className="text-sm font-medium text-muted-foreground">{t[lang].examples}</p>
+                    <p className="text-sm font-medium text-muted-foreground">
+                      {t("ai_assistant.examples_title")}
+                    </p>
                     {exampleQuestions.map((question, index) => (
                       <Button
                         key={index}
+                        type="button"
                         variant="outline"
                         className="w-full justify-start text-start h-auto py-3 px-4 bg-transparent"
                         onClick={() => {
@@ -147,7 +154,7 @@ export default function AIAssistantPage() {
                 <>
                   {messages.map((message, index) => (
                     <div
-                      key={index}
+                      key={`${message.id ?? index}`}
                       className={`flex gap-3 ${message.role === "user" ? "justify-end" : "justify-start"}`}
                     >
                       {message.role === "assistant" && (
@@ -185,18 +192,18 @@ export default function AIAssistantPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="p-4 border-t">
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <Input
                   value={input}
                   onChange={handleInputChange}
-                  placeholder={t[lang].placeholder}
+                  placeholder={t("ai_assistant.placeholder")}
                   disabled={isLoading}
                   className="flex-1"
-                  dir={lang === "ar" ? "rtl" : "ltr"}
+                  dir={direction}
                 />
                 <Button type="submit" disabled={isLoading || !input.trim()} className="gap-2">
                   {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                  {t[lang].send}
+                  {t("ai_assistant.send")}
                 </Button>
               </div>
             </form>
@@ -205,16 +212,23 @@ export default function AIAssistantPage() {
 
         <div className="space-y-4">
           <Card className="p-4">
-            <h3 className="font-semibold mb-4">{t[lang].recentChats}</h3>
+            <h3 className="font-semibold mb-4 text-base sm:text-lg">{t("ai_assistant.recent_chats")}</h3>
             {chatHistory.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-8">{t[lang].noHistory}</p>
+              <p className="text-sm text-muted-foreground text-center py-8">
+                {t("ai_assistant.no_history")}
+              </p>
             ) : (
               <div className="space-y-3">
                 {chatHistory.slice(0, 5).map((chat) => (
-                  <div key={chat.id} className="p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors">
+                  <div
+                    key={chat.id}
+                    className="p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors"
+                  >
                     <p className="text-sm font-medium line-clamp-2 mb-1">{chat.message}</p>
                     <p className="text-xs text-muted-foreground">
-                      {new Date(chat.created_at).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-US")}
+                      {new Date(chat.created_at).toLocaleDateString(
+                        language === "ar" ? "ar-EG" : "en-US",
+                      )}
                     </p>
                   </div>
                 ))}

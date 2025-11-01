@@ -1,199 +1,174 @@
 "use client"
 
-import { SatelliteMap } from "@/components/satellite-map"
+import { useMemo, useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { 
-  Satellite, 
-  MapPin, 
-  Activity, 
-  TrendingUp, 
-  AlertTriangle,
-  Download,
-  RefreshCw,
-  Eye
-} from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Activity, Droplets, Leaf, LineChart, Download, Eye } from "lucide-react"
+import { FarmAnalyticsMap } from "@/components/maps/farm-analytics-map"
+import { demoFields } from "@/lib/maps/demo-fields"
+import { useTranslation } from "@/lib/i18n/use-language"
 
 export default function SatellitePage() {
-  const handleLocationSelect = (lat: number, lng: number) => {
-    console.log("Selected location:", lat, lng)
-  }
+  const { t, language } = useTranslation()
+  const [selectedFieldId, setSelectedFieldId] = useState<string | null>(demoFields[0]?.id ?? null)
+
+  const selectedField = useMemo(
+    () => demoFields.find((field) => field.id === selectedFieldId) ?? demoFields[0],
+    [selectedFieldId],
+  )
+
+  const summary = useMemo(() => {
+    if (demoFields.length === 0) {
+      return { totalFields: 0, averageHealth: 0, totalArea: "0" }
+    }
+    const totalFields = demoFields.length
+    const averageHealth = Math.round(
+      demoFields.reduce((acc, field) => acc + field.health * 100, 0) / totalFields,
+    )
+    const totalArea = demoFields
+      .reduce((acc, field) => acc + field.area, 0)
+      .toLocaleString(language === "ar" ? "ar-EG" : "en-US", { maximumFractionDigits: 1 })
+
+    return { totalFields, averageHealth, totalArea }
+  }, [language])
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-white to-gray-400 bg-clip-text text-transparent">
-            Satellite Monitoring
+          <h1 className="text-3xl sm:text-4xl font-bold bg-gradient-to-r from-emerald-400 to-sky-400 bg-clip-text text-transparent">
+            {t("satellite3d.title")}
           </h1>
-          <p className="text-gray-400 mt-2">
-            Real-time satellite imagery and field analysis
-          </p>
+          <p className="text-gray-400 mt-2 max-w-2xl">{t("satellite3d.subtitle")}</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm">
-            <RefreshCw className="h-4 w-4 mr-2" />
-            Refresh Data
-          </Button>
-          <Button variant="outline" size="sm">
-            <Download className="h-4 w-4 mr-2" />
-            Export
+        <div className="flex items-center gap-2">
+          <Button variant="outline" className="glass-card border-white/10 flex items-center gap-2">
+            <Download className="h-4 w-4" />
+            <span>{t("satellite3d.actions.export")}</span>
           </Button>
         </div>
       </div>
 
-      {/* Main Map */}
-      <Card className="glass-card">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Satellite className="h-5 w-5 text-primary" />
-            Live Satellite View
-          </CardTitle>
-          <CardDescription>
-            Interactive satellite imagery with field monitoring and analysis
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <SatelliteMap 
-            height="600px"
-            showControls={true}
-            onLocationSelect={handleLocationSelect}
-          />
-        </CardContent>
-      </Card>
-
-      {/* Analysis Tools */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* NDVI Analysis */}
+      <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
         <Card className="glass-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Activity className="h-5 w-5 text-green-500" />
-              NDVI Analysis
-            </CardTitle>
-            <CardDescription>
-              Vegetation health index
-            </CardDescription>
+          <CardHeader className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>{t("satellite3d.live_view")}</CardTitle>
+              <CardDescription>{t("satellite3d.analysis_panel")}</CardDescription>
+            </div>
+            {selectedField && (
+              <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40">
+                {selectedField.name}
+              </Badge>
+            )}
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-sm">Field Alpha</span>
-              <Badge variant="secondary" className="bg-green-500/20 text-green-400">
-                0.85
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm">Field Beta</span>
-              <Badge variant="secondary" className="bg-yellow-500/20 text-yellow-400">
-                0.72
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm">Field Gamma</span>
-              <Badge variant="secondary" className="bg-green-500/20 text-green-400">
-                0.91
-              </Badge>
-            </div>
-            <Button className="w-full" size="sm">
-              <Eye className="h-4 w-4 mr-2" />
-              View Analysis
-            </Button>
+          <CardContent>
+            <FarmAnalyticsMap selectedFieldId={selectedField?.id} onFieldSelect={setSelectedFieldId} />
           </CardContent>
         </Card>
 
-        {/* Weather Impact */}
-        <Card className="glass-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <TrendingUp className="h-5 w-5 text-blue-500" />
-              Weather Impact
-            </CardTitle>
-            <CardDescription>
-              Recent weather effects
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm">
-                <span>Temperature</span>
-                <span className="text-blue-400">28°C</span>
+        <div className="space-y-4">
+          <Card className="glass-card">
+            <CardHeader>
+              <CardTitle>{selectedField?.name ?? t("satellite3d.select_prompt")}</CardTitle>
+              <CardDescription>{selectedField ? selectedField.crop : t("satellite3d.select_prompt")}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {selectedField ? (
+                <div className="grid gap-3 text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-400">NDVI</span>
+                    <span className="font-semibold text-emerald-300">{selectedField.ndvi.toFixed(2)}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-400">{t("satellite3d.moisture")}</span>
+                    <span className="font-semibold text-sky-300">{selectedField.moisture}%</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-400">{t("satellite3d.yield")}</span>
+                    <span className="font-semibold text-yellow-300">{selectedField.yieldPotential}%</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-400">{t("satellite3d.last_updated")}</span>
+                    <span className="font-medium text-gray-200">
+                      {new Date(selectedField.lastUpdated).toLocaleString(language === "ar" ? "ar-EG" : "en-US")}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm text-gray-400">{t("satellite3d.select_prompt")}</p>
+              )}
+              <div className="flex gap-2">
+                <Button className="flex-1 bg-emerald-600 hover:bg-emerald-700 flex items-center justify-center gap-2">
+                  <Eye className="h-4 w-4" />
+                  <span>{t("satellite3d.actions.ndvi")}</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  className="flex-1 glass-card border-white/10 flex items-center justify-center gap-2"
+                >
+                  <Activity className="h-4 w-4" />
+                  <span>{t("satellite3d.actions.issues")}</span>
+                </Button>
               </div>
-              <div className="flex justify-between text-sm">
-                <span>Humidity</span>
-                <span className="text-blue-400">65%</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span>Rainfall (7d)</span>
-                <span className="text-blue-400">12mm</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span>Wind Speed</span>
-                <span className="text-blue-400">8 km/h</span>
-              </div>
-            </div>
-            <Button className="w-full" size="sm" variant="outline">
-              <MapPin className="h-4 w-4 mr-2" />
-              Weather Forecast
-            </Button>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
 
-        {/* Alerts */}
-        <Card className="glass-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <AlertTriangle className="h-5 w-5 text-orange-500" />
-              Field Alerts
-            </CardTitle>
-            <CardDescription>
-              Issues requiring attention
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-3">
-              <div className="p-3 rounded-lg bg-orange-500/10 border border-orange-500/20">
-                <p className="text-sm font-medium text-orange-400">Field Beta</p>
-                <p className="text-xs text-gray-400">Low moisture detected</p>
-              </div>
-              <div className="p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
-                <p className="text-sm font-medium text-yellow-400">Field Alpha</p>
-                <p className="text-xs text-gray-400">Pest activity detected</p>
-              </div>
-            </div>
-            <Button className="w-full" size="sm" variant="outline">
-              View All Alerts
-            </Button>
-          </CardContent>
-        </Card>
+          <div className="grid gap-3">
+            <Card className="glass-card">
+              <CardContent className="flex items-center justify-between py-4">
+                <div className="flex items-center gap-3">
+                  <Leaf className="h-6 w-6 text-emerald-300" />
+                  <span className="text-sm text-gray-300">{t("satellite3d.summary.fields")}</span>
+                </div>
+                <span className="text-lg font-semibold text-white">{summary.totalFields}</span>
+              </CardContent>
+            </Card>
+            <Card className="glass-card">
+              <CardContent className="flex items-center justify-between py-4">
+                <div className="flex items-center gap-3">
+                  <LineChart className="h-6 w-6 text-emerald-300" />
+                  <span className="text-sm text-gray-300">{t("satellite3d.summary.health")}</span>
+                </div>
+                <span className="text-lg font-semibold text-white">{summary.averageHealth}%</span>
+              </CardContent>
+            </Card>
+            <Card className="glass-card">
+              <CardContent className="flex items-center justify-between py-4">
+                <div className="flex items-center gap-3">
+                  <Droplets className="h-6 w-6 text-emerald-300" />
+                  <span className="text-sm text-gray-300">{t("satellite3d.summary.area")}</span>
+                </div>
+                <span className="text-lg font-semibold text-white">{summary.totalArea} ha</span>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
       </div>
 
-      {/* Quick Actions */}
       <Card className="glass-card">
         <CardHeader>
-          <CardTitle>Quick Actions</CardTitle>
-          <CardDescription>
-            Common satellite monitoring tasks
-          </CardDescription>
+          <CardTitle>{t("satellite3d.quick_actions")}</CardTitle>
+          <CardDescription>{t("satellite.crop_monitoring")}</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Button variant="outline" className="h-20 flex-col gap-2">
-              <Activity className="h-6 w-6" />
-              <span className="text-xs">NDVI Analysis</span>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Button variant="outline" className="h-24 glass-card border-white/10 flex flex-col items-center justify-center gap-2">
+              <Activity className="h-5 w-5" />
+              <span className="text-sm text-gray-200">{t("satellite3d.actions.ndvi")}</span>
             </Button>
-            <Button variant="outline" className="h-20 flex-col gap-2">
-              <TrendingUp className="h-6 w-6" />
-              <span className="text-xs">Growth Tracking</span>
+            <Button variant="outline" className="h-24 glass-card border-white/10 flex flex-col items-center justify-center gap-2">
+              <LineChart className="h-5 w-5" />
+              <span className="text-sm text-gray-200">{t("satellite3d.actions.growth")}</span>
             </Button>
-            <Button variant="outline" className="h-20 flex-col gap-2">
-              <AlertTriangle className="h-6 w-6" />
-              <span className="text-xs">Issue Detection</span>
+            <Button variant="outline" className="h-24 glass-card border-white/10 flex flex-col items-center justify-center gap-2">
+              <Droplets className="h-5 w-5" />
+              <span className="text-sm text-gray-200">{t("satellite3d.actions.issues")}</span>
             </Button>
-            <Button variant="outline" className="h-20 flex-col gap-2">
-              <Download className="h-6 w-6" />
-              <span className="text-xs">Export Data</span>
+            <Button variant="outline" className="h-24 glass-card border-white/10 flex flex-col items-center justify-center gap-2">
+              <Download className="h-5 w-5" />
+              <span className="text-sm text-gray-200">{t("satellite3d.actions.export")}</span>
             </Button>
           </div>
         </CardContent>
@@ -201,3 +176,4 @@ export default function SatellitePage() {
     </div>
   )
 }
+

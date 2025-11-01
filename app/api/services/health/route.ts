@@ -2,33 +2,106 @@ import { testWeatherConnection } from "@/lib/services/weather"
 import { testSensorNetworkConnection } from "@/lib/services/sensors"
 import { testCopernicusConnection } from "@/lib/services/copernicus"
 
-export async function GET() {
-  try {
-    const [weather, sensors, copernicus] = await Promise.all([
-      testWeatherConnection(),
-      testSensorNetworkConnection(),
-      testCopernicusConnection(),
-    ])
+type IntegrationKey = "weather" | "sensors" | "copernicus"
 
-    const allHealthy =
-      weather.status === "success" && sensors.status === "success" && copernicus.status === "success"
+const serviceChecks: Record<IntegrationKey, () => Promise<{ status: "success" | "error"; message: string }>> = {
+  weather: testWeatherConnection,
+  sensors: testSensorNetworkConnection,
+  copernicus: testCopernicusConnection,
+}
+
+async function measureService(key: IntegrationKey) {
+  const startedAt = new Date().toISOString()
+  const started = performance.now()
+  const result = await serviceChecks[key]()
+  const latencyMs = Math.round(performance.now() - started)
+  return {
+    key,
+    startedAt,
+    status: result.status,
+    message: result.message,
+    latencyMs,
+  }
+}
+
+export async function GET(request: Request) {
+  try {
+    const url = new URL(request.url)
+    const mode = url.searchParams.get("mode") === "sync" ? "sync" : "async"
+
+    const timeline: Array<{
+      service: string
+      status: string
+      latencyMs: number
+      startedAt: string
+    }> = []
+
+    const services: Record<string, { status: string; message: string; latencyMs: number | null }> = {}
+
+    if (mode === "sync") {
+      for (const key of Object.keys(serviceChecks) as IntegrationKey[]) {
+        const measurement = await measureService(key)
+        services[key] = {
+          status: measurement.status,
+          message: measurement.message,
+          latencyMs: measurement.latencyMs,
+        }
+        timeline.push({
+          service: key,
+          status: measurement.status,
+          latencyMs: measurement.latencyMs,
+          startedAt: measurement.startedAt,
+        })
+      }
+    } else {
+      const measurements = await Promise.all(
+        (Object.keys(serviceChecks) as IntegrationKey[]).map(async (key) => measureService(key)),
+      )
+
+      for (const measurement of measurements) {
+        services[measurement.key] = {
+          status: measurement.status,
+          message: measurement.message,
+          latencyMs: measurement.latencyMs,
+        }
+        timeline.push({
+          service: measurement.key,
+          status: measurement.status,
+          latencyMs: measurement.latencyMs,
+          startedAt: measurement.startedAt,
+        })
+      }
+    }
+
+    services.supabase = {
+      status: "success",
+      message: "Supabase configured",
+      latencyMs: 0,
+    }
+    timeline.push({
+      service: "supabase",
+      status: "success",
+      latencyMs: 0,
+      startedAt: new Date().toISOString(),
+    })
+
+    const statuses = Object.values(services).map((service) => service.status)
+    const overall = statuses.every((status) => status === "success")
+      ? "healthy"
+      : statuses.some((status) => status === "error")
+        ? "error"
+        : "degraded"
 
     return Response.json(
       {
-        status: allHealthy ? "healthy" : "degraded",
+        status: overall,
+        mode,
         timestamp: new Date().toISOString(),
-        services: {
-          weather,
-          sensors,
-          copernicus,
-          supabase: {
-            status: "success",
-            message: "Supabase configured",
-          },
-        },
+        services,
+        timeline,
       },
       {
-        status: allHealthy ? 200 : 503,
+        status: overall === "healthy" ? 200 : overall === "error" ? 500 : 503,
       },
     )
   } catch (error) {

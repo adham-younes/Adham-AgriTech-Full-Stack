@@ -19,10 +19,13 @@ import {
   BrainCircuit,
   Handshake,
   Activity,
+  Satellite,
+  Code,
   Menu,
   X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { useTranslation } from "@/lib/i18n/use-language"
 
 interface MobileMenuProps {
   user: any
@@ -30,26 +33,29 @@ interface MobileMenuProps {
 }
 
 const navigation = [
-  { name: "لوحة التحكم", nameEn: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { name: "المزارع", nameEn: "Farms", href: "/dashboard/farms", icon: Sprout },
-  { name: "الحقول", nameEn: "Fields", href: "/dashboard/fields", icon: MapPin },
-  { name: "تحليل التربة", nameEn: "Soil Analysis", href: "/dashboard/soil-analysis", icon: Droplets },
-  { name: "مراقبة المحاصيل", nameEn: "Crop Monitoring", href: "/dashboard/crop-monitoring", icon: Sprout },
-  { name: "الطقس", nameEn: "Weather", href: "/dashboard/weather", icon: Cloud },
-  { name: "الري", nameEn: "Irrigation", href: "/dashboard/irrigation", icon: Droplets },
-  { name: "المساعد الذكي", nameEn: "AI Assistant", href: "/dashboard/ai-assistant", icon: MessageSquare },
-  { name: "تحليلات المحاصيل", nameEn: "Agronomy Insights", href: "/dashboard/agronomy-insights", icon: BrainCircuit },
-  { name: "التقارير", nameEn: "Reports", href: "/dashboard/reports", icon: FileText },
-  { name: "الإشعارات", nameEn: "Notifications", href: "/dashboard/notifications", icon: Bell },
-  { name: "السوق", nameEn: "Marketplace", href: "/dashboard/marketplace", icon: ShoppingCart },
-  { name: "المنتدى", nameEn: "Forum", href: "/dashboard/forum", icon: Users },
-  { name: "حالة الخدمات", nameEn: "Services", href: "/dashboard/services", icon: Activity },
-  { name: "الشركاء", nameEn: "Partners", href: "/partners", icon: Handshake },
+  { translationKey: "navigation.dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { translationKey: "navigation.farms", href: "/dashboard/farms", icon: Sprout },
+  { translationKey: "navigation.fields", href: "/dashboard/fields", icon: MapPin },
+  { translationKey: "navigation.soil_analysis", href: "/dashboard/soil-analysis", icon: Droplets },
+  { translationKey: "navigation.crop_monitoring", href: "/dashboard/crop-monitoring", icon: Sprout },
+  { translationKey: "navigation.weather", href: "/dashboard/weather", icon: Cloud },
+  { translationKey: "navigation.irrigation", href: "/dashboard/irrigation", icon: Droplets },
+  { translationKey: "navigation.ai_assistant", href: "/dashboard/ai-assistant", icon: MessageSquare },
+  { translationKey: "navigation.agronomy_insights", href: "/dashboard/agronomy-insights", icon: BrainCircuit },
+  { translationKey: "navigation.reports", href: "/dashboard/reports", icon: FileText },
+  { translationKey: "navigation.notifications", href: "/dashboard/notifications", icon: Bell },
+  { translationKey: "navigation.marketplace", href: "/dashboard/marketplace", icon: ShoppingCart },
+  { translationKey: "navigation.forum", href: "/dashboard/forum", icon: Users },
+  { translationKey: "navigation.services", href: "/dashboard/services", icon: Activity },
+  { translationKey: "navigation.satellite", href: "/dashboard/satellite", icon: Satellite },
+  { translationKey: "navigation.features", href: "/dashboard/features", icon: Code },
+  { translationKey: "navigation.partners", href: "/partners", icon: Handshake },
 ]
 
 export function MobileMenu({ user, profile }: MobileMenuProps) {
   const [isOpen, setIsOpen] = useState(false)
   const pathname = usePathname()
+  const { t } = useTranslation()
 
   return (
     <>
@@ -90,7 +96,7 @@ export function MobileMenu({ user, profile }: MobileMenuProps) {
                 )}
               >
                 <item.icon className="h-5 w-5" />
-                <span>{item.name}</span>
+                <span>{t(item.translationKey)}</span>
               </Link>
             )
           })}
@@ -108,7 +114,7 @@ export function MobileMenu({ user, profile }: MobileMenuProps) {
             )}
           >
             <Settings className="h-5 w-5" />
-            <span>الإعدادات</span>
+            <span>{t("navigation.settings")}</span>
           </Link>
         </div>
       </div>

@@ -39,7 +39,8 @@
     "start": "Start",
     "stop": "Stop",
     "pause": "Pause",
-    "resume": "Resume"
+    "resume": "Resume",
+    "all": "All"
   },
   "navigation": {
     "dashboard": "Dashboard",
@@ -54,9 +55,83 @@
     "marketplace": "Marketplace",
     "ai_assistant": "AI Assistant",
     "satellite": "Satellite",
+    "agronomy_insights": "Agronomy Insights",
+    "features": "Features",
+    "forum": "Forum",
+    "services": "Services",
+    "partners": "Partners",
     "notifications": "Notifications",
     "profile": "Profile",
     "settings": "Settings"
+  },
+  "branding": {
+    "name": "Adham AgriTech",
+    "tagline": "Smart Agriculture Platform"
+  },
+  "landing": {
+    "hero_title": "Smart Agriculture Platform",
+    "hero_subtitle": "Comprehensive farm management platform fusing AI, satellite intelligence, and sensor telemetry to maximize yield and protect every hectare in real time.",
+    "primary_cta": "Explore Platform",
+    "secondary_cta": "Open 3D Farm Map",
+    "features_title": "Platform Features",
+    "features_subtitle": "Advanced solutions for efficient farm management",
+    "features": {
+      "crop_monitoring": {
+        "title": "Crop Monitoring",
+        "description": "Track crop health using satellite imagery and NDVI/EVI indicators"
+      },
+      "smart_irrigation": {
+        "title": "Smart Irrigation",
+        "description": "Control irrigation systems and schedule watering based on soil and weather data"
+      },
+      "weather": {
+        "title": "Weather Forecast",
+        "description": "Accurate 7-day weather forecasts for better planning of agricultural activities"
+      },
+      "soil": {
+        "title": "Soil Analysis",
+        "description": "Comprehensive soil analysis with smart fertilizer and irrigation recommendations"
+      },
+      "assistant": {
+        "title": "AI Assistant",
+        "description": "Smart agricultural assistant that answers questions and provides personalized advice"
+      },
+      "insights": {
+        "title": "Agronomy Insights",
+        "description": "Proactive agronomic intelligence combining sensors, satellite imagery, and AI alerts"
+      }
+    },
+    "stats": {
+      "active_farms": "Active Farms",
+      "managed_hectares": "Managed Hectares",
+      "productivity_increase": "Productivity Increase"
+    },
+    "cta": {
+      "title": "Ready to improve your farm productivity?",
+      "subtitle": "Join thousands of farmers using Adham AgriTech to manage their farms",
+      "button": "Get Started"
+    },
+    "footer": {
+      "partners": "Our Partners",
+      "rights": "All rights reserved."
+    }
+  },
+  "dashboard_header": {
+    "welcome": "Welcome, {name}",
+    "fallback_name": "User",
+    "role": {
+      "farmer": "Farmer",
+      "engineer": "Agronomist",
+      "manager": "Manager",
+      "default": "Member"
+    },
+    "menu": {
+      "account": "My Account",
+      "profile": "Profile",
+      "settings": "Settings",
+      "sign_out": "Sign out"
+    },
+    "notifications": "Notifications"
   },
   "dashboard": {
     "title": "Main Dashboard",
@@ -212,8 +287,16 @@
   },
   "ai_assistant": {
     "title": "AI Assistant",
+    "subtitle": "Ask any question about farming and crops",
+    "placeholder": "Type your question here...",
+    "examples_title": "Example questions:",
+    "example1": "What is the best time to plant wheat in Egypt?",
+    "example2": "How do I treat nitrogen deficiency in soil?",
+    "example3": "What are the best irrigation methods for summer crops?",
     "ask_question": "Ask a Question",
     "chat_history": "Chat History",
+    "recent_chats": "Recent chats",
+    "no_history": "No chat history yet",
     "recommendations": "Recommendations",
     "diagnosis": "Diagnosis",
     "advice": "Advice",
@@ -222,7 +305,13 @@
     "voice_input": "Voice Input",
     "image_upload": "Upload Image",
     "ai_thinking": "AI is thinking...",
-    "ai_response": "AI Response"
+    "ai_response": "AI Response",
+    "language_toggle": {
+      "label_en": "English",
+      "label_ar": "Arabic",
+      "switch_to_en": "Switch to English",
+      "switch_to_ar": "Switch to Arabic"
+    }
   },
   "satellite": {
     "title": "Satellite",
@@ -242,6 +331,54 @@
     "fair": "Fair",
     "good": "Good",
     "excellent": "Excellent"
+  },
+  "satellite3d": {
+    "title": "3D Farm Intelligence",
+    "subtitle": "Interactive 3D terrain with field-level analytics",
+    "live_view": "Live 3D Map",
+    "analysis_panel": "Field analytics",
+    "ndvi": "NDVI",
+    "moisture": "Moisture",
+    "yield": "Yield potential",
+    "last_updated": "Last update",
+    "select_prompt": "Select a field to view diagnostics",
+    "quick_actions": "Quick actions",
+    "actions": {
+      "ndvi": "NDVI Analysis",
+      "growth": "Growth Tracking",
+      "issues": "Issue Detection",
+      "export": "Export Data"
+    },
+    "summary": {
+      "fields": "Fields monitored",
+      "health": "Average health",
+      "area": "Total area"
+    }
+  },
+  "services_status": {
+    "title": "Services health",
+    "subtitle": "Monitor the health and performance of all integrations",
+    "refresh": "Refresh",
+    "sync_mode": "Sync mode",
+    "sync": "Synchronous",
+    "async": "Asynchronous",
+    "auto_refresh": "Auto refresh",
+    "last_update": "Last update",
+    "overall_status": "Overall status",
+    "latency": "Latency",
+    "status_labels": {
+      "healthy": "Healthy",
+      "degraded": "Degraded",
+      "error": "Error"
+    },
+    "services": {
+      "weather": "Weather service",
+      "sensors": "Sensor network",
+      "copernicus": "Satellite service",
+      "supabase": "Database"
+    },
+    "timeline": "Execution timeline",
+    "timeline_empty": "No recent checks yet"
   },
   "notifications": {
     "title": "Notifications",

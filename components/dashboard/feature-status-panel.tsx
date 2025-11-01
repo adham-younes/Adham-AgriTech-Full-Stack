@@ -7,7 +7,7 @@
 import React, { useState } from 'react';
 import { FeatureInfo } from '@/components/ui/feature-badge';
 import { PLATFORM_FEATURES } from '@/lib/domain/types/feature-status';
-import { useTranslation } from '@/lib/i18n/hooks/useTranslation';
+import { useTranslation } from "@/lib/i18n/use-language"
 
 interface FeatureStatusPanelProps {
   className?: string;
@@ -21,7 +21,7 @@ export const FeatureStatusPanel: React.FC<FeatureStatusPanelProps> = ({
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
 
   const categories = [
-    { id: 'all', label: t('common.all') },
+    { id: 'all', label: t('common.all', { fallback: 'All' }) },
     { id: 'core', label: t('navigation.dashboard') },
     { id: 'advanced', label: t('reports.title') },
     { id: 'experimental', label: t('ai_assistant.title') },
@@ -29,7 +29,7 @@ export const FeatureStatusPanel: React.FC<FeatureStatusPanelProps> = ({
   ];
 
   const statuses = [
-    { id: 'all', label: t('common.all') },
+    { id: 'all', label: t('common.all', { fallback: 'All' }) },
     { id: 'production', label: 'Production Ready' },
     { id: 'beta', label: 'Beta Testing' },
     { id: 'alpha', label: 'Alpha Testing' },

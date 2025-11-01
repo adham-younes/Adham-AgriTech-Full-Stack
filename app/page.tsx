@@ -5,15 +5,60 @@ import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { Sprout, Leaf, Droplets, Cloud, BarChart3, MessageSquare, Sparkles, Shield, Zap } from "lucide-react"
 import LanguageToggle from "@/components/language-toggle"
+import { useTranslation } from "@/lib/i18n/use-language"
 
 // Force redeploy trigger for DNS update
 export default function HomePage() {
+  const { t, language } = useTranslation()
+
+  const formatNumber = (value: number) =>
+    new Intl.NumberFormat(language === "ar" ? "ar-EG" : "en-US").format(value)
+
+  const features = [
+    {
+      icon: <Leaf className="h-6 w-6 sm:h-8 sm:w-8" />,
+      title: t("landing.features.crop_monitoring.title"),
+      description: t("landing.features.crop_monitoring.description"),
+    },
+    {
+      icon: <Droplets className="h-6 w-6 sm:h-8 sm:w-8" />,
+      title: t("landing.features.smart_irrigation.title"),
+      description: t("landing.features.smart_irrigation.description"),
+    },
+    {
+      icon: <Cloud className="h-6 w-6 sm:h-8 sm:w-8" />,
+      title: t("landing.features.weather.title"),
+      description: t("landing.features.weather.description"),
+    },
+    {
+      icon: <BarChart3 className="h-6 w-6 sm:h-8 sm:w-8" />,
+      title: t("landing.features.soil.title"),
+      description: t("landing.features.soil.description"),
+    },
+    {
+      icon: <MessageSquare className="h-6 w-6 sm:h-8 sm:w-8" />,
+      title: t("landing.features.assistant.title"),
+      description: t("landing.features.assistant.description"),
+    },
+    {
+      icon: <Shield className="h-6 w-6 sm:h-8 sm:w-8" />,
+      title: t("landing.features.insights.title"),
+      description: t("landing.features.insights.description"),
+    },
+  ]
+
+  const stats = [
+    { number: `${formatNumber(10000)}+`, label: t("landing.stats.active_farms") },
+    { number: `${formatNumber(50000)}+`, label: t("landing.stats.managed_hectares") },
+    { number: `${formatNumber(30)}%`, label: t("landing.stats.productivity_increase") },
+  ]
+
   return (
     <div className="flex min-h-screen flex-col bg-background">
       {/* Header with language toggle */}
       <header className="sticky top-0 z-50 border-b border-primary/20 bg-background/80 backdrop-blur-xl px-4 sm:px-6 py-4">
         <div className="mx-auto max-w-7xl flex items-center justify-between">
-          <div className="text-xl sm:text-2xl font-bold text-primary">Adham AgriTech</div>
+          <div className="text-xl sm:text-2xl font-bold text-primary">{t("branding.name")}</div>
           <LanguageToggle />
         </div>
       </header>
@@ -34,33 +79,36 @@ export default function HomePage() {
           </div>
 
           <h1 className="mb-4 sm:mb-6 text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-bold tracking-tight bg-gradient-to-b from-white via-white to-white/60 bg-clip-text text-transparent drop-shadow-2xl">
-            Adham AgriTech
+            {t("branding.name")}
           </h1>
           <p className="mb-3 sm:mb-4 text-xl sm:text-3xl font-bold text-primary drop-shadow-glow">
-            Smart Agriculture Platform
+            {t("landing.hero_title")}
           </p>
           <p className="mx-auto mb-8 sm:mb-12 max-w-2xl text-base sm:text-lg text-gray-400 leading-relaxed">
-            Comprehensive farm management platform fusing AI, satellite intelligence, and sensor telemetry to maximize yield, reduce inputs, and protect every hectare in real time
+            {t("landing.hero_subtitle")}
           </p>
 
           <div className="flex flex-col gap-3 sm:gap-4 sm:flex-row sm:justify-center">
             <Button
               asChild
               size="lg"
-              className="text-base sm:text-lg shadow-3d shadow-primary/50 hover:shadow-primary/70 hover:scale-105 transition-all duration-300"
+              className="text-base sm:text-lg shadow-3d shadow-primary/50 hover:shadow-primary/70 hover:scale-105 transition-all duration-300 flex items-center gap-2"
             >
               <Link href="/dashboard">
-                <Sparkles className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
-                Explore Platform
+                <Sparkles className="h-4 w-4 sm:h-5 sm:w-5" />
+                {t("landing.primary_cta")}
               </Link>
             </Button>
             <Button
               asChild
               size="lg"
               variant="outline"
-              className="text-base sm:text-lg glass-card border-primary/30 hover:border-primary/60 hover:scale-105 transition-all duration-300 bg-transparent"
+              className="text-base sm:text-lg glass-card border-primary/30 hover:border-primary/60 hover:scale-105 transition-all duration-300 bg-transparent flex items-center gap-2"
             >
-              <Link href="/dashboard/satellite">View Satellite Map</Link>
+              <Link href="/dashboard/satellite">
+                <Sparkles className="h-4 w-4 sm:h-5 sm:w-5" />
+                {t("landing.secondary_cta")}
+              </Link>
             </Button>
           </div>
         </div>
@@ -71,41 +119,14 @@ export default function HomePage() {
         <div className="mx-auto max-w-6xl relative z-10">
           <div className="mb-12 sm:mb-16 text-center">
             <h2 className="mb-3 sm:mb-4 text-3xl sm:text-4xl md:text-5xl font-bold bg-gradient-to-b from-white to-gray-400 bg-clip-text text-transparent">
-              Platform Features
+              {t("landing.features_title")}
             </h2>
-            <p className="text-base sm:text-lg text-gray-400">Advanced solutions for efficient farm management</p>
+            <p className="text-base sm:text-lg text-gray-400">{t("landing.features_subtitle")}</p>
           </div>
           <div className="grid gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            <FeatureCard
-              icon={<Leaf className="h-6 w-6 sm:h-8 sm:w-8" />}
-              title="Crop Monitoring"
-              description="Track crop health using satellite imagery and NDVI/EVI indicators"
-            />
-            <FeatureCard
-              icon={<Droplets className="h-6 w-6 sm:h-8 sm:w-8" />}
-              title="Smart Irrigation"
-              description="Control irrigation systems and schedule watering based on soil and weather data"
-            />
-            <FeatureCard
-              icon={<Cloud className="h-6 w-6 sm:h-8 sm:w-8" />}
-              title="Weather Forecast"
-              description="Accurate 7-day weather forecasts for better agricultural activity planning"
-            />
-            <FeatureCard
-              icon={<BarChart3 className="h-6 w-6 sm:h-8 sm:w-8" />}
-              title="Soil Analysis"
-              description="Comprehensive soil analysis with smart fertilizer and irrigation recommendations"
-            />
-            <FeatureCard
-              icon={<MessageSquare className="h-6 w-6 sm:h-8 sm:w-8" />}
-              title="AI Assistant"
-              description="Smart agricultural assistant that answers your questions and provides personalized advice"
-            />
-            <FeatureCard
-              icon={<Shield className="h-6 w-6 sm:h-8 sm:w-8" />}
-              title="Agronomy Alerts"
-              description="Predictive insights powered by sensors, satellite data, and AI models to prevent crop losses"
-            />
+            {features.map((feature) => (
+              <FeatureCard key={feature.title} icon={feature.icon} title={feature.title} description={feature.description} />
+            ))}
           </div>
         </div>
       </section>
@@ -114,9 +135,9 @@ export default function HomePage() {
         <div className="absolute inset-0 bg-gradient-to-r from-primary/10 via-emerald-500/10 to-primary/10" />
         <div className="mx-auto max-w-6xl relative z-10">
           <div className="grid gap-6 sm:gap-8 sm:grid-cols-3">
-            <StatCard number="10,000+" label="Active Farms" />
-            <StatCard number="50,000+" label="Hectares Managed" />
-            <StatCard number="30%" label="Productivity Increase" />
+            {stats.map((stat) => (
+              <StatCard key={stat.label} number={stat.number} label={stat.label} />
+            ))}
           </div>
         </div>
       </section>
@@ -127,19 +148,19 @@ export default function HomePage() {
           <div className="glass-card p-8 sm:p-12 rounded-3xl shadow-3d">
             <Zap className="h-12 w-12 sm:h-16 sm:w-16 text-primary mx-auto mb-4 sm:mb-6 drop-shadow-glow" />
             <h2 className="mb-4 sm:mb-6 text-3xl sm:text-4xl md:text-5xl font-bold bg-gradient-to-b from-white to-gray-400 bg-clip-text text-transparent">
-              Ready to Improve Your Farm's Productivity?
+              {t("landing.cta.title")}
             </h2>
             <p className="mb-6 sm:mb-8 text-base sm:text-lg text-gray-400">
-              Join thousands of farmers using Adham AgriTech to manage their farms
+              {t("landing.cta.subtitle")}
             </p>
             <Button
               asChild
               size="lg"
-              className="text-base sm:text-lg shadow-3d shadow-primary/50 hover:shadow-primary/70 hover:scale-105 transition-all duration-300"
+              className="text-base sm:text-lg shadow-3d shadow-primary/50 hover:shadow-primary/70 hover:scale-105 transition-all duration-300 flex items-center gap-2"
             >
               <Link href="/dashboard">
-                <Sparkles className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
-                Get Started
+                <Sparkles className="h-4 w-4 sm:h-5 sm:w-5" />
+                {t("landing.cta.button")}
               </Link>
             </Button>
           </div>
@@ -149,9 +170,9 @@ export default function HomePage() {
       <footer className="border-t border-primary/20 bg-background/50 backdrop-blur-xl px-4 sm:px-6 py-6 sm:py-8">
         <div className="mx-auto max-w-6xl">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4">
-            <p className="text-xs sm:text-sm text-gray-400">© 2025 Adham AgriTech. All rights reserved.</p>
+            <p className="text-xs sm:text-sm text-gray-400">© 2025 {t("branding.name")}. {t("landing.footer.rights")}</p>
             <Link href="/partners" className="text-xs sm:text-sm text-primary hover:text-primary/80 transition-colors">
-              Our Partners
+              {t("landing.footer.partners")}
             </Link>
           </div>
         </div>
