@@ -270,25 +270,27 @@ async function testMapbox() {
 }
 
 /**
- * Test Copernicus Configuration
+ * Test ESD Configuration
  */
-async function testCopernicus() {
-  console.log(`\n${colors.cyan}🛰️  Testing Copernicus Configuration...${colors.reset}`);
-  
-  const clientId = process.env.COPERNICUS_CLIENT_ID;
-  const clientSecret = process.env.COPERNICUS_CLIENT_SECRET;
-  const username = process.env.COPERNICUS_USERNAME;
-  
-  if (!clientId || !clientSecret || !username) {
-    results.skipped.push('Copernicus - Not fully configured');
+async function testESD() {
+  console.log(`\n${colors.cyan}🛰️  Testing ESD Configuration...${colors.reset}`);
+
+  const clientId = process.env.ESD_CLIENT_ID;
+  const clientSecret = process.env.ESD_CLIENT_SECRET;
+  const authUrl = process.env.ESD_AUTH_URL;
+  const apiBaseUrl = process.env.ESD_API_BASE_URL;
+
+  if (!clientId || !clientSecret || !authUrl || !apiBaseUrl) {
+    results.skipped.push('ESD - Not fully configured');
     console.log(`${colors.yellow}⚠️  Skipped - Missing credentials${colors.reset}`);
     return;
   }
 
-  console.log(`${colors.green}✅ Copernicus credentials configured${colors.reset}`);
+  console.log(`${colors.green}✅ ESD credentials configured${colors.reset}`);
   console.log(`   Client ID: ${clientId.substring(0, 8)}...`);
-  console.log(`   Username: ${username}`);
-  results.passed.push('Copernicus Configuration');
+  console.log(`   Auth URL: ${authUrl}`);
+  console.log(`   API Base: ${apiBaseUrl}`);
+  results.passed.push('ESD Configuration');
 }
 
 /**
@@ -493,7 +495,7 @@ async function runTests() {
     await testMapbox();
     
     // Satellite & Geospatial
-    await testCopernicus();
+    await testESD();
     await testGoogleEarthEngine();
     
     // Cloud Services

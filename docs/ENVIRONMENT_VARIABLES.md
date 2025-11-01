@@ -60,29 +60,31 @@ curl https://api.openai.com/v1/models \
 
 ---
 
-### 3. Copernicus Data Space
+### 3. ESD Platform (Earth Satellite Data)
 **الحالة:** ⚠️ يحتاج للتحقق
 
 ```env
-COPERNICUS_CLIENT_ID=your_client_id
-COPERNICUS_SECRET=your_client_secret
+ESD_CLIENT_ID=your_client_id
+ESD_CLIENT_SECRET=your_client_secret
+ESD_AUTH_URL=https://auth.esd.earth/oauth/token
+ESD_API_BASE_URL=https://api.esd.earth/v1
 ```
 
 **الاستخدام:**
-- صور الأقمار الصناعية Sentinel-2
-- حساب مؤشرات NDVI, EVI, NDWI
-- مراقبة صحة المحاصيل
+- صور الأقمار الصناعية عالية الدقة
+- حساب مؤشرات NDVI وبيانات الغطاء النباتي
+- مراقبة صحة المحاصيل وتحليلات النمو
 
 **كيفية الحصول عليه:**
-1. سجل في https://dataspace.copernicus.eu/
-2. أنشئ OAuth client في https://shapps.dataspace.copernicus.eu/dashboard/
-3. احصل على Client ID و Client Secret
+1. سجل في بوابة ESD على https://portal.esd.earth/
+2. أنشئ تطبيق جديد واحصل على بيانات المصادقة (Client ID/Secret)
+3. انسخ نقاط النهاية الخاصة بالمصادقة والـ API من لوحة التحكم
 
 **اختبار الاتصال:**
 ```bash
-curl -X POST "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token" \
-  -d "client_id=$COPERNICUS_CLIENT_ID" \
-  -d "client_secret=$COPERNICUS_SECRET" \
+curl -X POST "$ESD_AUTH_URL" \
+  -d "client_id=$ESD_CLIENT_ID" \
+  -d "client_secret=$ESD_CLIENT_SECRET" \
   -d "grant_type=client_credentials"
 ```
 
@@ -183,10 +185,10 @@ curl "https://api.openweathermap.org/data/2.5/weather?q=Cairo&appid=$OPENWEATHER
 curl https://api.openai.com/v1/models \
   -H "Authorization: Bearer $OPENAI_API_KEY"
 
-# اختبار Copernicus
-curl -X POST "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token" \
-  -d "client_id=$COPERNICUS_CLIENT_ID" \
-  -d "client_secret=$COPERNICUS_SECRET" \
+# اختبار ESD
+curl -X POST "$ESD_AUTH_URL" \
+  -d "client_id=$ESD_CLIENT_ID" \
+  -d "client_secret=$ESD_CLIENT_SECRET" \
   -d "grant_type=client_credentials"
 ```
 
@@ -198,7 +200,7 @@ curl -X POST "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol
 |--------|--------|----------|-----------|
 | OpenWeather | ⚠️ غير مختبر | عالية | مطلوب لبيانات الطقس |
 | OpenAI | ❌ لا يعمل | حرجة | المساعد الذكي معطل |
-| Copernicus | ⚠️ غير مختبر | عالية | صور الأقمار الصناعية |
+| ESD Platform | ⚠️ غير مختبر | عالية | صور الأقمار الصناعية |
 | Mapbox | ⚠️ غير مختبر | متوسطة | الخرائط التفاعلية |
 | Supabase | ⚠️ غير مختبر | حرجة | قاعدة البيانات الرئيسية |
 | Groq AI | ❌ غير مُكون | منخفضة | بديل اختياري |

@@ -177,7 +177,7 @@ export const PLATFORM_FEATURES: Record<string, FeatureInfo> = {
     category: 'advanced',
     version: '0.9.0',
     lastUpdated: '2025-01-21',
-    requirements: ['Mapbox API', 'Copernicus API'],
+    requirements: ['ESD API'],
     limitations: ['Limited resolution', 'Cloud coverage issues'],
     supportLevel: 'limited'
   },
@@ -213,7 +213,7 @@ export const PLATFORM_FEATURES: Record<string, FeatureInfo> = {
     category: 'advanced',
     version: '0.9.0',
     lastUpdated: '2025-02-10',
-    requirements: ['Sensor telemetry', 'Weather service', 'Copernicus API'],
+    requirements: ['Sensor telemetry', 'Weather service', 'ESD API'],
     limitations: ['Requires calibrated devices', 'Satellite refresh subject to cloud cover'],
     supportLevel: 'priority'
   },

@@ -112,7 +112,7 @@ export default function AgronomyInsightsPage() {
                 AI Recommendations
               </CardTitle>
               <CardDescription>
-                Blended models combining ground sensors, Copernicus satellite bands, and seasonal AI forecasting.
+                Blended models combining ground sensors, ESD satellite bands, and seasonal AI forecasting.
               </CardDescription>
             </div>
             <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-400">

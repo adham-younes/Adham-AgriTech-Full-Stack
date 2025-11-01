@@ -54,22 +54,27 @@ Write-Host "  → NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN (preview)" -ForegroundColor Gr
 "sk.eyJ1IjoiYWRoYW15b3VuZXMiLCJhIjoiY21oNG9hazRhMXU3ZDJtcjQ3dHRuc294eCJ9.HxS1sq3AKWkeq4r_Yx73MA" | vercel env add NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN preview
 
 # Satellite Data
-Write-Host ""
-Write-Host "🛰️ Setting Copernicus..." -ForegroundColor Cyan
-Write-Host "  → COPERNICUS_CLIENT_ID (production)" -ForegroundColor Gray
-"74fafc7f-e08c-4683-8497-1e4ae9ed03e5" | vercel env add COPERNICUS_CLIENT_ID production
-Write-Host "  → COPERNICUS_CLIENT_ID (preview)" -ForegroundColor Gray
-"74fafc7f-e08c-4683-8497-1e4ae9ed03e5" | vercel env add COPERNICUS_CLIENT_ID preview
+Write-Host "" 
+Write-Host "🛰️ Setting ESD Platform..." -ForegroundColor Cyan
+Write-Host "  → ESD_CLIENT_ID (production)" -ForegroundColor Gray
+"your-esd-client-id" | vercel env add ESD_CLIENT_ID production
+Write-Host "  → ESD_CLIENT_ID (preview)" -ForegroundColor Gray
+"your-esd-client-id" | vercel env add ESD_CLIENT_ID preview
 
-Write-Host "  → COPERNICUS_CLIENT_SECRET (production)" -ForegroundColor Gray
-"dcf68544-20e4-453f-ash-79597e4c-b1bf-467b-98d6-0ccab5a6ac54" | vercel env add COPERNICUS_CLIENT_SECRET production
-Write-Host "  → COPERNICUS_CLIENT_SECRET (preview)" -ForegroundColor Gray
-"dcf68544-20e4-453f-ash-79597e4c-b1bf-467b-98d6-0ccab5a6ac54" | vercel env add COPERNICUS_CLIENT_SECRET preview
+Write-Host "  → ESD_CLIENT_SECRET (production)" -ForegroundColor Gray
+"your-esd-client-secret" | vercel env add ESD_CLIENT_SECRET production
+Write-Host "  → ESD_CLIENT_SECRET (preview)" -ForegroundColor Gray
+"your-esd-client-secret" | vercel env add ESD_CLIENT_SECRET preview
 
-Write-Host "  → COPERNICUS_USERNAME (production)" -ForegroundColor Gray
-"adhamlouxor@gmail.com" | vercel env add COPERNICUS_USERNAME production
-Write-Host "  → COPERNICUS_USERNAME (preview)" -ForegroundColor Gray
-"adhamlouxor@gmail.com" | vercel env add COPERNICUS_USERNAME preview
+Write-Host "  → ESD_AUTH_URL (production)" -ForegroundColor Gray
+"https://auth.esd.earth/oauth/token" | vercel env add ESD_AUTH_URL production
+Write-Host "  → ESD_AUTH_URL (preview)" -ForegroundColor Gray
+"https://auth.esd.earth/oauth/token" | vercel env add ESD_AUTH_URL preview
+
+Write-Host "  → ESD_API_BASE_URL (production)" -ForegroundColor Gray
+"https://api.esd.earth/v1" | vercel env add ESD_API_BASE_URL production
+Write-Host "  → ESD_API_BASE_URL (preview)" -ForegroundColor Gray
+"https://api.esd.earth/v1" | vercel env add ESD_API_BASE_URL preview
 
 # Firebase Services
 Write-Host ""

@@ -71,29 +71,28 @@ if ($apiKey) {
 }
 Write-Host ""
 
-# Test Copernicus API
-Write-Host "3️⃣  Testing Copernicus API..." -ForegroundColor White
-$clientId = $env:COPERNICUS_CLIENT_ID
-$clientSecret = $env:COPERNICUS_SECRET
-if ($clientId -and $clientSecret) {
+# Test ESD API
+Write-Host "3️⃣  Testing ESD API..." -ForegroundColor White
+$clientId = $env:ESD_CLIENT_ID
+$clientSecret = $env:ESD_CLIENT_SECRET
+$authUrl = $env:ESD_AUTH_URL
+if ($clientId -and $clientSecret -and $authUrl) {
     try {
-        $body = @{
-            client_id = $clientId
-            client_secret = $clientSecret
-            grant_type = "client_credentials"
+        $body = "grant_type=client_credentials&client_id=$clientId&client_secret=$clientSecret"
+        $response = Invoke-RestMethod -Uri $authUrl -Method Post -Body $body -ContentType "application/x-www-form-urlencoded" -ErrorAction Stop
+        Write-Host "   ✅ ESD API: Working" -ForegroundColor Green
+        if ($response.expires_in) {
+            Write-Host "   🔑 Token obtained (expires in $($response.expires_in)s)" -ForegroundColor Gray
         }
-        $response = Invoke-RestMethod -Uri "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token" -Method Post -Body $body -ErrorAction Stop
-        Write-Host "   ✅ Copernicus API: Working" -ForegroundColor Green
-        Write-Host "   🔑 Token obtained (expires in $($response.expires_in)s)" -ForegroundColor Gray
-        $results += @{Service="Copernicus"; Status="✅ Working"}
+        $results += @{Service="ESD"; Status="✅ Working"}
     } catch {
-        Write-Host "   ❌ Copernicus API: Failed" -ForegroundColor Red
+        Write-Host "   ❌ ESD API: Failed" -ForegroundColor Red
         Write-Host "   Error: $($_.Exception.Message)" -ForegroundColor Red
-        $results += @{Service="Copernicus"; Status="❌ Failed"}
+        $results += @{Service="ESD"; Status="❌ Failed"}
     }
 } else {
-    Write-Host "   ⚠️  Copernicus API: Not configured" -ForegroundColor Yellow
-    $results += @{Service="Copernicus"; Status="⚠️ Not configured"}
+    Write-Host "   ⚠️  ESD API: Not configured" -ForegroundColor Yellow
+    $results += @{Service="ESD"; Status="⚠️ Not configured"}
 }
 Write-Host ""
 

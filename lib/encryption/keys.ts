@@ -10,7 +10,14 @@ export function validateApiKeys(): {
 } {
   const required = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY"]
 
-  const optional = ["OPENWEATHER_API_KEY", "OPENAI_API_KEY", "COPERNICUS_CLIENT_ID", "COPERNICUS_CLIENT_SECRET"]
+  const optional = [
+    "OPENWEATHER_API_KEY",
+    "OPENAI_API_KEY",
+    "ESD_CLIENT_ID",
+    "ESD_CLIENT_SECRET",
+    "ESD_AUTH_URL",
+    "ESD_API_BASE_URL"
+  ]
 
   const exposed = ["NEXT_PUBLIC_INFURA_API_KEY", "NEXT_PUBLIC_ETHERSCAN_API_KEY"]
 

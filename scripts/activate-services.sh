@@ -143,10 +143,11 @@ OPENAI_API_KEY=your-openai-api-key-here
 # ❌ Google Earth Engine (مطلوب!)
 GOOGLE_EARTH_ENGINE_API_KEY=your-google-earth-engine-api-key-here
 
-# ✅ Copernicus (مُكوّن)
-COPERNICUS_CLIENT_ID=74fafc7f-e08c-4683-8497-1e4ae9ed03e5
-COPERNICUS_CLIENT_SECRET=dcf68544-20e4-453f-ash-79597e4c-b1bf-467b-98d6-0ccab5a6ac54
-COPERNICUS_USERNAME=adhamlouxor@gmail.com
+# ✅ ESD Platform (مُكوّن)
+ESD_CLIENT_ID=your-esd-client-id
+ESD_CLIENT_SECRET=your-esd-client-secret
+ESD_AUTH_URL=https://auth.esd.earth/oauth/token
+ESD_API_BASE_URL=https://api.esd.earth/v1
 
 # ⚠ Infura (يعمل لكن مكشوف)
 NEXT_PUBLIC_INFURA_API_KEY=c39b028e09be4c268110c1dcc81b3ebc

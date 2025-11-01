@@ -28,7 +28,7 @@ const {
 const followUpTasks = [
   'Queue satellite raster cache refresh',
   'Sync AI assistant localized content',
-  'Schedule Copernicus processing batch verification',
+  'Schedule ESD processing batch verification',
 ];
 
 const lines = [

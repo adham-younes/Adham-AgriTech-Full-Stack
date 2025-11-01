@@ -374,7 +374,7 @@
     "services": {
       "weather": "Weather service",
       "sensors": "Sensor network",
-      "copernicus": "Satellite service",
+      "esd": "Satellite service",
       "supabase": "Database"
     },
     "timeline": "Execution timeline",

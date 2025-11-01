@@ -23,9 +23,9 @@
 - **URL:** https://supabase.com/dashboard/project/mxnkwudqxtgduhenrgvm
 - **Already configured** - No action needed
 
-### Copernicus (Satellite Imagery)
+### ESD Platform (Satellite Imagery)
 - **Status:** ✅ Working 100%
-- **Provider:** European Space Agency (ESA)
+- **Provider:** Earth Satellite Data (ESD)
 - **Already configured** - No action needed
 
 ---
@@ -184,7 +184,7 @@ pnpm run dev
 - Check usage at: https://platform.openai.com/account/usage
 
 ### Satellite imagery not loading?
-- Copernicus keys are already set
+- ESD keys are already set
 - Check browser console for errors
 - Verify at: https://dataspace.copernicus.eu
 
@@ -200,7 +200,7 @@ pnpm run dev
 - **Supabase:** https://supabase.com/dashboard/project/mxnkwudqxtgduhenrgvm/settings/support
 - **OpenWeather:** https://openweathermap.org/faq
 - **OpenAI:** https://help.openai.com/
-- **Copernicus:** https://forum.dataspace.copernicus.eu/
+- **ESD Support:** https://portal.esd.earth/support
 - **Infura:** https://support.infura.io/
 - **Etherscan:** https://etherscan.io/contactus
 

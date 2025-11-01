@@ -1,13 +1,13 @@
 import { testWeatherConnection } from "@/lib/services/weather"
 import { testSensorNetworkConnection } from "@/lib/services/sensors"
-import { testCopernicusConnection } from "@/lib/services/copernicus"
+import { testESDConnection } from "@/lib/services/esd"
 
-type IntegrationKey = "weather" | "sensors" | "copernicus"
+type IntegrationKey = "weather" | "sensors" | "esd"
 
 const serviceChecks: Record<IntegrationKey, () => Promise<{ status: "success" | "error"; message: string }>> = {
   weather: testWeatherConnection,
   sensors: testSensorNetworkConnection,
-  copernicus: testCopernicusConnection,
+  esd: testESDConnection,
 }
 
 async function measureService(key: IntegrationKey) {
