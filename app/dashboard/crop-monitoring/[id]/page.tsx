@@ -31,7 +31,7 @@ export default function CropMonitoringDetailsPage() {
     try {
       const { data, error } = await supabase
         .from("crop_monitoring")
-        .select("*, fields(name, area, crop_type, farms(name, location))")
+        .select("*, fields(name, area, crop_type, farms(name, location, latitude, longitude))")
         .eq("id", params.id)
         .single()
 
@@ -254,8 +254,16 @@ export default function CropMonitoringDetailsPage() {
 
       {monitoring.fields?.farms && (
         <SatelliteMap
-          latitude={monitoring.fields.farms.latitude || 30.0444}
-          longitude={monitoring.fields.farms.longitude || 31.2357}
+          latitude={
+            monitoring.fields.latitude ??
+            monitoring.fields.farms.latitude ??
+            30.0444
+          }
+          longitude={
+            monitoring.fields.longitude ??
+            monitoring.fields.farms.longitude ??
+            31.2357
+          }
           fieldName={monitoring.fields.name}
           ndviValue={monitoring.ndvi_value}
           healthStatus={monitoring.health_status}

@@ -13,6 +13,7 @@ export default function CropMonitoringPage() {
   const [monitoring, setMonitoring] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [lang, setLang] = useState<"ar" | "en">("ar")
+  const [activeMonitoring, setActiveMonitoring] = useState<any | null>(null)
 
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -27,11 +28,12 @@ export default function CropMonitoringPage() {
     try {
       const { data, error } = await supabase
         .from("crop_monitoring")
-        .select("*, fields(name, farms(name))")
+        .select("*, fields(name, farms(name, latitude, longitude))")
         .order("monitoring_date", { ascending: false })
 
       if (error) throw error
       setMonitoring(data || [])
+      setActiveMonitoring(data && data.length > 0 ? data[0] : null)
     } catch (error) {
       console.error("[v0] Error fetching crop monitoring:", error)
     } finally {
@@ -138,13 +140,21 @@ export default function CropMonitoringPage() {
         </Card>
       ) : (
         <div className="space-y-6">
-          {monitoring[0] && (
+          {activeMonitoring && (
             <SatelliteMap
-              latitude={monitoring[0].fields?.latitude || 25.2854}
-              longitude={monitoring[0].fields?.longitude || 32.6421}
-              fieldName={monitoring[0].fields?.name || "Field"}
-              ndviValue={monitoring[0].ndvi_value || 0.5}
-              healthStatus={monitoring[0].health_status || "good"}
+              latitude={
+                activeMonitoring.fields?.latitude ??
+                activeMonitoring.fields?.farms?.latitude ??
+                25.2854
+              }
+              longitude={
+                activeMonitoring.fields?.longitude ??
+                activeMonitoring.fields?.farms?.longitude ??
+                32.6421
+              }
+              fieldName={activeMonitoring.fields?.name || "Field"}
+              ndviValue={activeMonitoring.ndvi_value ?? null}
+              healthStatus={activeMonitoring.health_status || null}
               lang={lang}
             />
           )}
@@ -153,7 +163,15 @@ export default function CropMonitoringPage() {
             {monitoring.map((item) => (
               <Card
                 key={item.id}
-                className="glass-card p-6 border-white/10 hover:border-green-500/50 hover:shadow-glow transition-all group"
+                className={`glass-card p-6 border transition-all group cursor-pointer ${
+                  activeMonitoring?.id === item.id
+                    ? "border-green-500/70 shadow-glow"
+                    : "border-white/10 hover:border-green-500/50 hover:shadow-glow"
+                }`}
+                onMouseEnter={() => setActiveMonitoring(item)}
+                onFocus={() => setActiveMonitoring(item)}
+                onClick={() => setActiveMonitoring(item)}
+                tabIndex={0}
               >
                 <div className="space-y-4">
                   <div>
