@@ -69,12 +69,12 @@ function Write-Success {
     Write-Host "✓ $Message" -ForegroundColor Green
 }
 
-function Write-Error {
+function Write-ErrorMsg {
     param([string]$Message)
     Write-Host "✗ $Message" -ForegroundColor Red
 }
 
-function Write-Info {
+function Write-InfoMsg {
     param([string]$Message)
     Write-Host "ℹ $Message" -ForegroundColor Blue
 }
@@ -87,8 +87,8 @@ try {
     Write-Step "Checking GitHub CLI installation..."
     $ghVersion = gh --version 2>$null
     if ($LASTEXITCODE -ne 0) {
-        Write-Error "GitHub CLI (gh) is not installed!"
-        Write-Info "Install from: https://cli.github.com/"
+        Write-ErrorMsg "GitHub CLI (gh) is not installed!"
+        Write-InfoMsg "Install from: https://cli.github.com/"
         exit 1
     }
     Write-Success "GitHub CLI is installed"
@@ -97,8 +97,8 @@ try {
     Write-Step "Checking GitHub authentication..."
     $authStatus = gh auth status 2>&1
     if ($LASTEXITCODE -ne 0) {
-        Write-Error "Not authenticated with GitHub!"
-        Write-Info "Run: gh auth login"
+        Write-ErrorMsg "Not authenticated with GitHub!"
+        Write-InfoMsg "Run: gh auth login"
         exit 1
     }
     Write-Success "Authenticated with GitHub"
@@ -109,9 +109,9 @@ try {
     if ($secrets -match "CODEX_PAT") {
         Write-Success "CODEX_PAT secret found"
     } else {
-        Write-Error "CODEX_PAT secret not found!"
-        Write-Info "Create a PAT and add it with: gh secret set CODEX_PAT"
-        Write-Info "See CODEX_WRITE_GUIDE.md for instructions"
+        Write-ErrorMsg "CODEX_PAT secret not found!"
+        Write-InfoMsg "Create a PAT and add it with: gh secret set CODEX_PAT"
+        Write-InfoMsg "See CODEX_WRITE_GUIDE.md for instructions"
         exit 1
     }
     
@@ -127,7 +127,7 @@ try {
     $triggerResult = gh workflow run codex-write.yml -f update_type=$UpdateType 2>&1
     
     if ($LASTEXITCODE -ne 0) {
-        Write-Error "Failed to trigger workflow!"
+        Write-ErrorMsg "Failed to trigger workflow!"
         Write-Host $triggerResult
         exit 1
     }
@@ -144,7 +144,7 @@ try {
     $runJson = gh run list --workflow=codex-write.yml --limit 1 --json databaseId,status,conclusion,url,createdAt 2>&1
     
     if ($LASTEXITCODE -ne 0) {
-        Write-Error "Failed to fetch workflow run!"
+        Write-ErrorMsg "Failed to fetch workflow run!"
         Write-Host $runJson
         exit 1
     }
@@ -152,7 +152,7 @@ try {
     $run = $runJson | ConvertFrom-Json | Select-Object -First 1
     
     if (-not $run) {
-        Write-Error "No workflow run found!"
+        Write-ErrorMsg "No workflow run found!"
         exit 1
     }
     
@@ -176,7 +176,7 @@ try {
     # Wait for completion if requested
     if ($Wait) {
         Write-Header "Waiting for Workflow Completion"
-        Write-Info "Press Ctrl+C to stop waiting (workflow will continue running)"
+        Write-InfoMsg "Press Ctrl+C to stop waiting (workflow will continue running)"
         Write-Host ""
         
         $maxWaitTime = 300  # 5 minutes
@@ -192,7 +192,7 @@ try {
                 if ($run.conclusion -eq 'success') {
                     Write-Success "Workflow completed successfully!"
                 } elseif ($run.conclusion -eq 'failure') {
-                    Write-Error "Workflow failed!"
+                    Write-ErrorMsg "Workflow failed!"
                 } else {
                     Write-ColorOutput "Workflow completed with conclusion: $($run.conclusion)" -Color Yellow
                 }
@@ -207,7 +207,7 @@ try {
         if ($elapsed -ge $maxWaitTime) {
             Write-Host ""
             Write-ColorOutput "⏱ Timeout reached. Workflow is still running." -Color Yellow
-            Write-Info "Check status at: $($run.url)"
+            Write-InfoMsg "Check status at: $($run.url)"
         }
         
         Write-Host ""
@@ -215,16 +215,16 @@ try {
     
     # Show next steps
     Write-Header "Next Steps"
-    Write-Info "View workflow logs:"
+    Write-InfoMsg "View workflow logs:"
     Write-ColorOutput "  gh run view $($run.databaseId)" -Color Gray
     Write-Host ""
-    Write-Info "View workflow output:"
+    Write-InfoMsg "View workflow output:"
     Write-ColorOutput "  gh run view $($run.databaseId) --log" -Color Gray
     Write-Host ""
-    Write-Info "List all runs:"
+    Write-InfoMsg "List all runs:"
     Write-ColorOutput "  gh run list --workflow=codex-write.yml" -Color Gray
     Write-Host ""
-    Write-Info "Check updated files:"
+    Write-InfoMsg "Check updated files:"
     Write-ColorOutput "  git pull" -Color Gray
     Write-ColorOutput "  cat docs/architecture/adham-agritech-vision.md" -Color Gray
     Write-Host ""
@@ -234,8 +234,8 @@ try {
     
 } catch {
     Write-Host ""
-    Write-Error "An error occurred: $_"
+    Write-ErrorMsg "An error occurred: $_"
     Write-Host ""
-    Write-Info "For help, see: CODEX_WRITE_GUIDE.md"
+    Write-InfoMsg "For help, see: CODEX_WRITE_GUIDE.md"
     exit 1
 }
