@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState, useEffect } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
@@ -27,6 +27,44 @@ interface SatelliteMapProps {
 }
 
 const DEFAULT_CENTER: [number, number] = [30.0444, 31.2357] // Cairo, Egypt
+
+type TileSource = {
+  id: string
+  url: string
+  attribution: string
+}
+
+const EOS_TILE_LAYER = process.env.NEXT_PUBLIC_EOS_TILE_LAYER?.trim() || "ndvi"
+const EOS_TILE_TIME = process.env.NEXT_PUBLIC_EOS_TILE_TIME?.trim()
+const EOS_TILE_TOKEN = process.env.NEXT_PUBLIC_EOS_TILE_TOKEN?.trim()
+const EOS_TILE_TOKEN_PARAM = process.env.NEXT_PUBLIC_EOS_TILE_TOKEN_PARAM?.trim() || "token"
+const CONFIGURED_EOS_TILE_URL = process.env.NEXT_PUBLIC_EOS_TILE_URL?.trim()
+const EOS_ATTRIBUTION =
+  process.env.NEXT_PUBLIC_EOS_TILE_ATTRIBUTION?.trim() ||
+  '<a href="https://crop-monitoring.eos.com" target="_blank" rel="noopener">EOSDA Crop Monitoring</a>'
+
+const FALLBACK_TILE_SOURCE: TileSource = {
+  id: "esri-world-imagery",
+  url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  attribution: '&copy; <a href="https://www.esri.com/">Esri</a>',
+}
+
+function appendToken(url: string, token?: string, tokenParam: string = "token") {
+  if (!token) return url
+  const separator = url.includes("?") ? "&" : "?"
+  return `${url}${separator}${tokenParam}=${encodeURIComponent(token)}`
+}
+
+const DEFAULT_EOS_TILE_SOURCE: TileSource = {
+  id: "eosda-crop-monitoring",
+  url: appendToken(
+    CONFIGURED_EOS_TILE_URL ||
+      `https://crop-monitoring.eos.com/tiles/${EOS_TILE_LAYER}/${EOS_TILE_TIME ? `${EOS_TILE_TIME}/` : ""}{z}/{x}/{y}.png`,
+    EOS_TILE_TOKEN,
+    EOS_TILE_TOKEN_PARAM,
+  ),
+  attribution: `Imagery © ${EOS_ATTRIBUTION}`,
+}
 
 function RecenterOnChange({ center }: { center: [number, number] }) {
   const map = useMap()
@@ -59,6 +97,12 @@ export function SatelliteMap({
 
   const [mapCenter, setMapCenter] = useState<[number, number]>(initialCenter)
   const [selectedLocation, setSelectedLocation] = useState<[number, number] | null>(null)
+  const [tileSource, setTileSource] = useState<TileSource>(() =>
+    DEFAULT_EOS_TILE_SOURCE.url ? DEFAULT_EOS_TILE_SOURCE : FALLBACK_TILE_SOURCE,
+  )
+  const [usingFallbackTiles, setUsingFallbackTiles] = useState(
+    !DEFAULT_EOS_TILE_SOURCE.url || DEFAULT_EOS_TILE_SOURCE.id === FALLBACK_TILE_SOURCE.id,
+  )
 
   useEffect(() => {
     if (typeof latitude === "number" && typeof longitude === "number") {
@@ -73,6 +117,23 @@ export function SatelliteMap({
     onLocationSelect?.(lat, lng)
   }
 
+  const handleTileError = useCallback(() => {
+    setTileSource((current) => {
+      if (current.id === FALLBACK_TILE_SOURCE.id) {
+        return current
+      }
+
+      console.warn("[satellite-map] EOSDA tile load failed, falling back to Esri imagery", {
+        failedUrl: current.url,
+      })
+      return FALLBACK_TILE_SOURCE
+    })
+  }, [])
+
+  useEffect(() => {
+    setUsingFallbackTiles(tileSource.id === FALLBACK_TILE_SOURCE.id)
+  }, [tileSource.id])
+
   const labels = {
     ar: {
       field: "الحقل",
@@ -82,6 +143,9 @@ export function SatelliteMap({
       latitude: "خط العرض",
       longitude: "خط الطول",
       unknown: "غير متوفر",
+      imagerySource: "مزود الصور",
+      primaryImagery: "EOSDA Crop Monitoring",
+      fallbackImagery: "Esri World Imagery",
       healthStatuses: {
         excellent: "ممتاز",
         good: "جيد",
@@ -98,6 +162,9 @@ export function SatelliteMap({
       latitude: "Latitude",
       longitude: "Longitude",
       unknown: "N/A",
+      imagerySource: "Imagery Source",
+      primaryImagery: "EOSDA Crop Monitoring",
+      fallbackImagery: "Esri World Imagery",
       healthStatuses: {
         excellent: "Excellent",
         good: "Good",
@@ -183,8 +250,10 @@ export function SatelliteMap({
           <RecenterOnChange center={mapCenter} />
           {/* Satellite Layer */}
           <TileLayer
-            url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-            attribution='&copy; <a href="https://www.esri.com/">Esri</a>'
+            key={tileSource.id}
+            url={tileSource.url}
+            attribution={tileSource.attribution}
+            eventHandlers={{ tileerror: handleTileError }}
           />
 
           {/* Roads Layer */}
@@ -248,6 +317,9 @@ export function SatelliteMap({
           )}
         </MapContainer>
       </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        {activeLabels.imagerySource}: {usingFallbackTiles ? activeLabels.fallbackImagery : activeLabels.primaryImagery}
+      </p>
     </div>
   )
 }

@@ -11,8 +11,41 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      AI_MODEL: ${{ secrets.AI_MODEL }}
+      AI_FALLBACK_MODEL: ${{ secrets.AI_FALLBACK_MODEL }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
     steps:
       - uses: actions/checkout@v4
+      - name: Use Node.js 20.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint project
+        run: npm run lint
+      - name: Build project
+        run: npm run build
+      - name: Smoke test AI assistant endpoint
+        if: ${{ env.OPENAI_API_KEY != '' || env.GROQ_API_KEY != '' }}
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ env.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ env.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3003 &
+          NEXT_PID=$!
+          cleanup() {
+            kill $NEXT_PID 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          echo "Waiting for Next.js server to boot..."
+          sleep 12
+          ./scripts/smoke-ai.sh http://127.0.0.1:3003
       - name: Validate
         run: |
           echo "Workflow is working!"

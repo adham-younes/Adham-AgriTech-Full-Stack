@@ -1,4 +1,7 @@
 import { generateText } from "ai"
+import { resolveLanguageModel } from "@/lib/ai/provider-registry"
+
+export const runtime = "nodejs"
 
 export async function POST(request: Request) {
   try {
@@ -50,11 +53,14 @@ Provide detailed recommendations on:
 
 Make the recommendations practical and specific for Egyptian farmers.`
 
+    const modelId = process.env.AI_MODEL || process.env.AI_PRIMARY_MODEL || "groq/llama-3.3-70b-versatile"
+    const { model } = resolveLanguageModel(modelId)
+
     const { text } = await generateText({
-      model: "groq/llama-3.3-70b-versatile",
+      model,
       prompt,
       temperature: 0.7,
-      maxTokens: 1000,
+      maxOutputTokens: 1000,
     })
 
     return Response.json({ recommendations: text })

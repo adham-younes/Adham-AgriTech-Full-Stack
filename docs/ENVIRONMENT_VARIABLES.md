@@ -30,6 +30,28 @@ curl "https://api.openweathermap.org/data/2.5/weather?q=Cairo&appid=YOUR_API_KEY
 
 ---
 
+### 2.1 إعدادات الموديلات للمساعد الذكي
+**الحالة:** ✅ اختياري بحسب المزود المتاح
+
+```env
+AI_MODEL=groq/llama-3.3-70b-versatile
+AI_FALLBACK_MODEL=openai/gpt-4o-mini
+AI_FALLBACK_WINDOW_MS=600000 # (اختياري) نافذة مراقبة السقوط إلى الاحتياطي بالمللي ثانية
+AI_FALLBACK_ALERT_THRESHOLD=5 # (اختياري) عدد مرات التراجع قبل إطلاق تحذير
+```
+
+**الاستخدام:**
+- تحديد الموديل الأساسي للمساعد الذكي (يمكن تجاوزه في الطلب)
+- تحديد موديل احتياطي متوافق عند ظهور رسالة Unsupported model version
+- التحكم في حساسية التنبيه في السجلات عند تكرار التراجع للموديل الاحتياطي
+
+**ملاحظات:**
+- يدعم الصيغة `<provider>/<model>` مثل `groq/llama-3.3-70b-versatile` أو `openai/gpt-4o-mini`
+- إذا لم يتم تحديد القيم، يستخدم المساعد الموديل الافتراضي Groq مع احتياطي OpenAI
+- يحتاج كل مزود إلى المفتاح الخاص به (`GROQ_API_KEY` أو `OPENAI_API_KEY`)
+
+---
+
 ### 2. OpenAI API
 **الحالة:** ❌ لا يعمل - يحتاج تفعيل
 
@@ -155,6 +177,33 @@ NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=pk.eyJ1...
 ```bash
 curl "https://api.mapbox.com/geocoding/v5/mapbox.places/Cairo.json?access_token=$MAPBOX_TOKEN"
 ```
+
+---
+
+### 5.1 إعدادات مزود الخرائط (EOSDA Crop Monitoring)
+**الحالة:** ✅ يفضّل ضبطها عند توفر حساب EOSDA
+
+```env
+NEXT_PUBLIC_EOS_TILE_URL=https://crop-monitoring.eos.com/tiles/ndvi/{z}/{x}/{y}.png
+NEXT_PUBLIC_EOS_TILE_TOKEN=your_eosda_tile_token # (اختياري)
+NEXT_PUBLIC_EOS_TILE_TOKEN_PARAM=token # (اختياري، اسم معلمة التوكن)
+NEXT_PUBLIC_EOS_TILE_LAYER=ndvi # (اختياري)
+NEXT_PUBLIC_EOS_TILE_TIME=current # (اختياري، تاريخ المشهد)
+NEXT_PUBLIC_EOS_TILE_ATTRIBUTION=<a href="https://crop-monitoring.eos.com" target="_blank" rel="noopener">EOSDA Crop Monitoring</a>
+```
+
+**الاستخدام:**
+- تعيين طبقة صور الأقمار الصناعية الافتراضية لخرائط الحقول
+- إضافة توكن الوصول إذا كانت طبقة EOSDA تتطلب مصادقة
+- تخصيص الطبقة (`NDVI`، `EVI`، …) وتاريخ المشهد عند الحاجة
+- التحكم بنص الإسناد الظاهر أسفل الخريطة
+
+**المزايا:**
+- تفعيل صور EOSDA مع fallback تلقائي إلى Esri World Imagery عند حدوث أخطاء في التحميل
+- مرونة في تغيير المزود دون تعديل الكود
+
+**ملاحظة:**
+- في حال عدم توفر توكن أو فشل التحميل، سيتم استخدام طبقة Esri الاحتياطية مع إشعار في وحدة التحكم
 
 ---
 
