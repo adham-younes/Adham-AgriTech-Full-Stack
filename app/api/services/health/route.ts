@@ -1,13 +1,22 @@
 import { testWeatherConnection } from "@/lib/services/weather"
 import { testSensorNetworkConnection } from "@/lib/services/sensors"
-import { testESDConnection } from "@/lib/services/esd"
+import { isEOSDAConfigured } from "@/lib/services/eosda"
 
-type IntegrationKey = "weather" | "sensors" | "esd"
+type IntegrationKey =
+  | "weather"
+  | "sensors"
+  | "satellite_eosda"
 
 const serviceChecks: Record<IntegrationKey, () => Promise<{ status: "success" | "error"; message: string }>> = {
   weather: testWeatherConnection,
   sensors: testSensorNetworkConnection,
-  esd: testESDConnection,
+  satellite_eosda: async () => {
+    const configured = isEOSDAConfigured()
+    return {
+      status: configured ? "success" : "error",
+      message: configured ? "EOSDA configured" : "EOSDA API key not configured"
+    }
+  },
 }
 
 async function measureService(key: IntegrationKey) {
