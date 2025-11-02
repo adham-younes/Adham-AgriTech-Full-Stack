@@ -59,6 +59,17 @@ pnpm run dev
 http://localhost:3003
 ```
 
+### 6. تفعيل فحص الأسرار محلياً
+```bash
+python3 -m pip install -r requirements-dev.txt
+pre-commit install
+detect-secrets scan > .secrets.baseline
+```
+بعدها شغّل الفاحص قبل أي دفع (push):
+```bash
+pre-commit run --all-files
+```
+
 ## 📝 معايير الكود
 
 ### TypeScript
