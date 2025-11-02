@@ -13,6 +13,16 @@ jobs:
   test-integrations:
     name: Test All API Integrations
     runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      INFURA_PROJECT_ID: ${{ secrets.INFURA_PROJECT_ID }}
+      ETHERSCAN_API_KEY: ${{ secrets.ETHERSCAN_API_KEY }}
+      OPENWEATHER_API_KEY: ${{ secrets.OPENWEATHER_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
+      COPERNICUS_CLIENT_ID: ${{ secrets.COPERNICUS_CLIENT_ID }}
+      COPERNICUS_SECRET: ${{ secrets.COPERNICUS_SECRET }}
     
     steps:
       - name: Checkout repository
@@ -29,9 +39,6 @@ jobs:
 
       - name: Test OpenWeather API
         id: openweather
-        continue-on-error: true
-        env:
-          OPENWEATHER_API_KEY: ${{ secrets.OPENWEATHER_API_KEY }}
         run: |
           echo "Testing OpenWeather API..."
           RESPONSE=$(curl -s -w "\n%{http_code}" "https://api.openweathermap.org/data/2.5/weather?q=Cairo&appid=${OPENWEATHER_API_KEY}")
@@ -50,9 +57,6 @@ jobs:
 
       - name: Test OpenAI API
         id: openai
-        continue-on-error: true
-        env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           echo "Testing OpenAI API..."
           RESPONSE=$(curl -s -w "\n%{http_code}" https://api.openai.com/v1/models \
@@ -70,10 +74,6 @@ jobs:
 
       - name: Test Copernicus OAuth
         id: copernicus
-        continue-on-error: true
-        env:
-          COPERNICUS_CLIENT_ID: ${{ secrets.COPERNICUS_CLIENT_ID }}
-          COPERNICUS_SECRET: ${{ secrets.COPERNICUS_SECRET }}
         run: |
           echo "Testing Copernicus API..."
           # Test authentication endpoint
@@ -97,9 +97,6 @@ jobs:
 
       - name: Test Mapbox API
         id: mapbox
-        continue-on-error: true
-        env:
-          MAPBOX_TOKEN: ${{ secrets.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN }}
         run: |
           echo "Testing Mapbox API..."
           RESPONSE=$(curl -s -w "\n%{http_code}" \
@@ -117,22 +114,18 @@ jobs:
 
       - name: Test Supabase Connection
         id: supabase
-        continue-on-error: true
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
         run: |
           echo "Testing Supabase API..."
-          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ]; then
+          if [ -z "$SUPABASE_URL" ]; then
             echo "❌ Supabase: URL not configured"
             echo "status=failed" >> $GITHUB_OUTPUT
             exit 0
           fi
           
           RESPONSE=$(curl -s -w "\n%{http_code}" \
-            -H "apikey: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}" \
-            -H "Authorization: Bearer ${NEXT_PUBLIC_SUPABASE_ANON_KEY}" \
-            "${NEXT_PUBLIC_SUPABASE_URL}/rest/v1/")
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+            "${SUPABASE_URL}/rest/v1/")
           HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
           
           if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "404" ]; then
@@ -207,7 +200,7 @@ jobs:
             [ "${{ steps.openweather.outputs.status }}" != "success" ] && echo "- Verify OPENWEATHER_API_KEY is valid and active" >> report.md
             [ "${{ steps.openai.outputs.status }}" != "success" ] && echo "- Verify OPENAI_API_KEY is valid and has billing enabled" >> report.md
             [ "${{ steps.copernicus.outputs.status }}" != "success" ] && echo "- Verify COPERNICUS_CLIENT_ID and COPERNICUS_SECRET are correct" >> report.md
-            [ "${{ steps.mapbox.outputs.status }}" != "success" ] && echo "- Verify NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN is valid" >> report.md
+            [ "${{ steps.mapbox.outputs.status }}" != "success" ] && echo "- Verify MAPBOX_TOKEN is valid" >> report.md
             [ "${{ steps.supabase.outputs.status }}" != "success" ] && echo "- Verify Supabase URL and anon key are configured" >> report.md
           fi
           
