@@ -176,8 +176,8 @@ vercel
 
 ### متغيرات البيئة المطلوبة للنشر
 ```
-NEXT_PUBLIC_SUPABASE_URL=your-supabase-url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
+SUPABASE_URL=__SUPABASE_URL__
+SUPABASE_ANON_KEY=__SUPABASE_ANON_KEY__
 OPENWEATHER_API_KEY=your-openweather-api-key
 OPENAI_API_KEY=your-openai-api-key
 GOOGLE_EARTH_ENGINE_API_KEY=your-google-earth-engine-api-key

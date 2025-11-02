@@ -4,6 +4,23 @@
 
 هذا المستند يوثق جميع متغيرات البيئة المطلوبة لتشغيل منصة Adham AgriTech.
 
+## 🔐 الخريطة المعيارية للمتغيرات
+
+| المتغير المعياري | الغرض | التعريض | الأسماء السابقة المتوافقة |
+|------------------|-------|---------|-----------------------------|
+| `SUPABASE_URL` | عنوان مشروع Supabase | ✅ (يُعاد نشره إلى `NEXT_PUBLIC_SUPABASE_URL`) | `NEXT_PUBLIC_SUPABASE_URL` |
+| `SUPABASE_ANON_KEY` | مفتاح anon للواجهة | ✅ (يُعاد نشره إلى `NEXT_PUBLIC_SUPABASE_ANON_KEY`) | `NEXT_PUBLIC_SUPABASE_ANON_KEY` |
+| `SUPABASE_SERVICE_ROLE_KEY` | مهام الخلفية | ❌ | — |
+| `OPENAI_API_KEY` | التكامل مع OpenAI | ❌ | — |
+| `OPENWEATHER_API_KEY` | الطقس | ✅ (خادم فقط) | — |
+| `MAPBOX_TOKEN` | الخرائط التفاعلية | ✅ (يُعاد نشره إلى `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN`) | `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` |
+| `INFURA_PROJECT_ID` | اتصال Ethereum | ❌ | — |
+| `ETHERSCAN_API_KEY` | فحص السلسلة | ❌ | `NEXT_PUBLIC_ETHERSCAN_API_KEY` (قديماً) |
+| `VERCEL_ORG_ID` | النشر | ❌ | — |
+| `VERCEL_PROJECT_ID` | النشر | ❌ | — |
+
+> **ملاحظة:** عند تشغيل التطبيق، يتم تصدير المتغيرات المعيارية أعلاه إلى متغيرات `NEXT_PUBLIC_*` تلقائياً عبر إعدادات `next.config.mjs` لضمان توافق الواجهة الأمامية.
+
 ## 🔑 المتغيرات المُكونة حالياً
 
 ### 1. OpenWeather API
@@ -34,7 +51,7 @@ curl "https://api.openweathermap.org/data/2.5/weather?q=Cairo&appid=YOUR_API_KEY
 **الحالة:** ❌ لا يعمل - يحتاج تفعيل
 
 ```env
-OPENAI_API_KEY=sk-...
+OPENAI_API_KEY=__OPENAI_API_KEY__
 ```
 
 **الاستخدام:**
@@ -94,7 +111,8 @@ curl -X POST "$ESD_AUTH_URL" \
 **الحالة:** ⚠️ يحتاج للتحقق
 
 ```env
-NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=pk.eyJ1...
+MAPBOX_TOKEN=__MAPBOX_TOKEN__
+# يعاد نشره للواجهة عبر NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN
 ```
 
 **الاستخدام:**
@@ -118,8 +136,8 @@ curl "https://api.mapbox.com/geocoding/v5/mapbox.places/Cairo.json?access_token=
 **الحالة:** ⚠️ يحتاج للتحقق
 
 ```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+SUPABASE_URL=__SUPABASE_URL__
+SUPABASE_ANON_KEY=__SUPABASE_ANON_KEY__
 ```
 
 **الاستخدام:**
@@ -158,8 +176,8 @@ https://console.groq.com/keys
 
 ### Infura (Blockchain)
 ```env
-NEXT_PUBLIC_INFURA_API_KEY=your_infura_key
-NEXT_PUBLIC_SEPOLIA_RPC_URL=https://sepolia.infura.io/v3/YOUR_KEY
+INFURA_PROJECT_ID=__INFURA_PROJECT_ID__
+SEPOLIA_RPC_URL=https://sepolia.infura.io/v3/__INFURA_PROJECT_ID__
 ```
 
 **الاستخدام:**
