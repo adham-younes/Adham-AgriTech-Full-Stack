@@ -21,6 +21,7 @@
     "paths": {
       "@/*": ["./*"],
       "ai": ["lib/ai-compat"],
+      "ai/react": ["node_modules/@ai-sdk/react/dist/index"],
       "ai/*": ["node_modules/ai/*"]
     }
   },

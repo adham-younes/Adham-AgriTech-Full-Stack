@@ -22,7 +22,7 @@ const nextConfig = {
     config.resolve.alias = {
       ...(config.resolve.alias ?? {}),
       "ai$": path.resolve(__dirname, "lib/ai-compat.ts"),
-      "ai/react$": path.resolve(__dirname, "node_modules/ai/react/dist/index.js"),
+      "ai/react$": path.resolve(__dirname, "node_modules/@ai-sdk/react/dist/index.js"),
       "ai/dist/index$": path.resolve(__dirname, "node_modules/ai/dist/index.js"),
     }
     return config

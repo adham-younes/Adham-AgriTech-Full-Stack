@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Loader2, Send, Sparkles, User, Bot } from "lucide-react"
-import { useChat, type Message } from "ai"
+import { useChat } from "ai/react"
+import type { UIMessage } from "ai/react"
 import { useTranslation } from "@/lib/i18n/use-language"
 
 export default function AIAssistantPage() {
@@ -22,7 +23,7 @@ export default function AIAssistantPage() {
   const { messages, input, handleInputChange, handleSubmit, isLoading } = useChat({
     api: "/api/ai-assistant",
     body: { language },
-    onFinish: async (message: Message) => {
+    onFinish: async (message: UIMessage) => {
       try {
         const {
           data: { user },
