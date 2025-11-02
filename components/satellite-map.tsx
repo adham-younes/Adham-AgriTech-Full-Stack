@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState, useEffect } from "react"
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet"
+import { MapContainer, TileLayer, Marker, Popup, ImageOverlay, useMap } from "react-leaflet"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
 
@@ -24,6 +24,14 @@ interface SatelliteMapProps {
   height?: string
   showControls?: boolean
   onLocationSelect?: (lat: number, lng: number) => void
+}
+
+interface OverlayState {
+  url: string
+  bounds: [[number, number], [number, number]]
+  source?: string | null
+  capturedAt?: string | null
+  cloudCoverage?: number | null
 }
 
 const DEFAULT_CENTER: [number, number] = [30.0444, 31.2357] // Cairo, Egypt
@@ -59,6 +67,10 @@ export function SatelliteMap({
 
   const [mapCenter, setMapCenter] = useState<[number, number]>(initialCenter)
   const [selectedLocation, setSelectedLocation] = useState<[number, number] | null>(null)
+  const [overlay, setOverlay] = useState<OverlayState | null>(null)
+  const [overlayError, setOverlayError] = useState<string | null>(null)
+  const [isLoadingOverlay, setIsLoadingOverlay] = useState(false)
+  const [lastOverlayFetch, setLastOverlayFetch] = useState<string | null>(null)
 
   useEffect(() => {
     if (typeof latitude === "number" && typeof longitude === "number") {
@@ -66,6 +78,85 @@ export function SatelliteMap({
       setMapCenter(nextCenter)
     }
   }, [latitude, longitude])
+
+  useEffect(() => {
+    if (typeof latitude !== "number" || typeof longitude !== "number") {
+      setOverlay(null)
+      setOverlayError(null)
+      return
+    }
+
+    const controller = new AbortController()
+
+    const loadOverlay = async () => {
+      try {
+        setIsLoadingOverlay(true)
+        setOverlayError(null)
+
+        const params = new URLSearchParams({
+          lat: latitude.toString(),
+          lng: longitude.toString(),
+          zoom: zoom.toString(),
+          width: "1024",
+          height: "1024",
+        })
+
+        const response = await fetch(`/api/satellite-image?${params.toString()}`, {
+          signal: controller.signal,
+        })
+
+        if (!response.ok) {
+          const errorBody = await response.text()
+          throw new Error(errorBody || "Failed to load satellite imagery")
+        }
+
+        const payload = await response.json()
+        const image = payload?.image
+
+        if (!image || !image.url || !image.bounds) {
+          throw new Error("Satellite imagery payload missing required fields")
+        }
+
+        const bounds = image.bounds as {
+          north: number
+          south: number
+          east: number
+          west: number
+        }
+
+        const overlayBounds: [[number, number], [number, number]] = [
+          [bounds.south, bounds.west],
+          [bounds.north, bounds.east],
+        ]
+
+        setOverlay({
+          url: image.url,
+          bounds: overlayBounds,
+          source: image.source ?? response.headers.get("x-satellite-source"),
+          capturedAt: image.date ?? image.capturedAt ?? null,
+          cloudCoverage: image.cloud_coverage ?? image.cloudCoverage ?? null,
+        })
+        setLastOverlayFetch(new Date().toISOString())
+      } catch (error) {
+        if (controller.signal.aborted) {
+          return
+        }
+        const message = error instanceof Error ? error.message : "Unknown error"
+        setOverlay(null)
+        setOverlayError(message)
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoadingOverlay(false)
+        }
+      }
+    }
+
+    loadOverlay()
+
+    return () => {
+      controller.abort()
+    }
+  }, [latitude, longitude, zoom])
 
   const handleMapClick = (e: any) => {
     const { lat, lng } = e.latlng
@@ -181,18 +272,22 @@ export function SatelliteMap({
           onClick={handleMapClick}
         >
           <RecenterOnChange center={mapCenter} />
-          {/* Satellite Layer */}
+          {/* Contextual base map */}
           <TileLayer
-            url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-            attribution='&copy; <a href="https://www.esri.com/">Esri</a>'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution='&copy; <a href="https://www.openstreetmap.org/">OpenStreetMap</a> contributors'
+            opacity={0.35}
           />
 
-          {/* Roads Layer */}
-          <TileLayer
-            url="https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}"
-            attribution='&copy; <a href="https://www.esri.com/">Esri</a>'
-            opacity={0.7}
-          />
+          {/* EOSDA Crop Monitoring overlay */}
+          {overlay && (
+            <ImageOverlay
+              url={overlay.url}
+              bounds={overlay.bounds}
+              opacity={0.95}
+              className="saturate-125 contrast-110"
+            />
+          )}
 
           {/* Field Marker */}
           {fieldPosition && (
@@ -248,6 +343,74 @@ export function SatelliteMap({
           )}
         </MapContainer>
       </div>
+
+      <div className="mt-3 text-xs text-muted-foreground space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span>
+            {lang === "ar" ? "مزود الصور:" : "Imagery provider:"}{" "}
+            <a
+              href="https://crop-monitoring.eos.com"
+              target="_blank"
+              rel="noreferrer"
+              className="text-primary hover:underline"
+            >
+              EOSDA Crop Monitoring
+            </a>
+          </span>
+          {overlay?.source && (
+            <span className="rounded bg-primary/10 px-2 py-0.5 text-primary">
+              {lang === "ar" ? `المصدر: ${overlay.source}` : `Source: ${overlay.source}`}
+            </span>
+          )}
+          {isLoadingOverlay && (
+            <span className="rounded bg-amber-100/60 px-2 py-0.5 text-amber-700">
+              {lang === "ar" ? "جارٍ تحميل صور الأقمار الصناعية..." : "Loading satellite imagery..."}
+            </span>
+          )}
+        </div>
+        {overlay?.capturedAt && (
+          <div>
+            {lang === "ar"
+              ? `تاريخ الالتقاط: ${new Date(overlay.capturedAt).toLocaleString("ar-EG")}`
+              : `Captured at: ${new Date(overlay.capturedAt).toLocaleString("en-US")}`}
+          </div>
+        )}
+        {typeof overlay?.cloudCoverage === "number" && (
+          <div>
+            {lang === "ar"
+              ? `نسبة الغطاء السحابي: ${overlay.cloudCoverage.toFixed(1)}%`
+              : `Cloud coverage: ${overlay.cloudCoverage.toFixed(1)}%`}
+          </div>
+        )}
+        {lastOverlayFetch && (
+          <div>
+            {lang === "ar"
+              ? `آخر تحديث: ${new Date(lastOverlayFetch).toLocaleString("ar-EG")}`
+              : `Last refreshed: ${new Date(lastOverlayFetch).toLocaleString("en-US")}`}
+          </div>
+        )}
+        {overlayError && (
+          <div className="text-destructive">
+            {lang === "ar"
+              ? `تعذر تحميل صور EOSDA: ${overlayError}`
+              : `Unable to load EOSDA imagery: ${overlayError}`}
+          </div>
+        )}
+      </div>
+
+      {selectedLocation && (
+        <div className="mt-4 bg-primary/10 text-primary rounded-lg p-4 text-sm">
+          <p className="font-semibold">{activeLabels.selectedLocation}</p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <p>
+              <span className="font-medium">{activeLabels.latitude}:</span> {selectedLocation[0].toFixed(6)}
+            </p>
+            <p>
+              <span className="font-medium">{activeLabels.longitude}:</span> {selectedLocation[1].toFixed(6)}
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
