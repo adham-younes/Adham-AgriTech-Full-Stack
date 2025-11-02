@@ -8,6 +8,11 @@ import {
   fetchESDSatelliteImage,
   isESDConfigured
 } from '../../services/esd';
+import {
+  fetchEOSDANDVI,
+  fetchEOSDASatelliteImage,
+  isEOSDAConfigured
+} from '../../services/eosda';
 
 export interface SatelliteImage {
   id: string;
@@ -20,7 +25,7 @@ export interface SatelliteImage {
   };
   resolution: number;
   date: string;
-  source: 'esd';
+  source: 'eosda' | 'esd';
   cloud_coverage?: number;
 }
 
@@ -60,23 +65,71 @@ export class SatelliteService {
     }
 
     try {
-      const esdImage = await fetchESDSatelliteImage({
-        center,
-        zoom,
-        size
-      });
+      let satelliteImage: SatelliteImage;
 
-      const satelliteImage: SatelliteImage = {
-        id:
-          esdImage.id ||
-          `sat_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        url: esdImage.url,
-        bounds: esdImage.bounds || this.calculateBounds(center, zoom),
-        resolution: esdImage.resolution || this.calculateResolution(zoom),
-        date: esdImage.capturedAt || new Date().toISOString(),
-        source: 'esd',
-        cloud_coverage: esdImage.cloudCoverage
-      };
+      // Try EOSDA first if configured
+      if (isEOSDAConfigured()) {
+        try {
+          const eosdaImage = await fetchEOSDASatelliteImage({
+            center,
+            zoom,
+            size
+          });
+
+          satelliteImage = {
+            id:
+              eosdaImage.id ||
+              `sat_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+            url: eosdaImage.url,
+            bounds: eosdaImage.bounds || this.calculateBounds(center, zoom),
+            resolution: eosdaImage.resolution || this.calculateResolution(zoom),
+            date: eosdaImage.capturedAt || new Date().toISOString(),
+            source: 'eosda',
+            cloud_coverage: eosdaImage.cloudCoverage
+          };
+        } catch (eosdaError) {
+          console.warn('EOSDA failed, falling back to ESD:', eosdaError);
+          // Fall back to ESD
+          const esdImage = await fetchESDSatelliteImage({
+            center,
+            zoom,
+            size
+          });
+
+          satelliteImage = {
+            id:
+              esdImage.id ||
+              `sat_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+            url: esdImage.url,
+            bounds: esdImage.bounds || this.calculateBounds(center, zoom),
+            resolution: esdImage.resolution || this.calculateResolution(zoom),
+            date: esdImage.capturedAt || new Date().toISOString(),
+            source: 'esd',
+            cloud_coverage: esdImage.cloudCoverage
+          };
+        }
+      } else if (isESDConfigured()) {
+        // Use ESD if EOSDA is not configured
+        const esdImage = await fetchESDSatelliteImage({
+          center,
+          zoom,
+          size
+        });
+
+        satelliteImage = {
+          id:
+            esdImage.id ||
+            `sat_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          url: esdImage.url,
+          bounds: esdImage.bounds || this.calculateBounds(center, zoom),
+          resolution: esdImage.resolution || this.calculateResolution(zoom),
+          date: esdImage.capturedAt || new Date().toISOString(),
+          source: 'esd',
+          cloud_coverage: esdImage.cloudCoverage
+        };
+      } else {
+        throw new Error('No satellite API configured (EOSDA or ESD)');
+      }
 
       // حفظ في التخزين المؤقت
       this.cache.set(cacheKey, {
@@ -134,21 +187,66 @@ export class SatelliteService {
     }
 
     try {
-      const ndviData = await fetchESDNDVIImage({
-        center,
-        dateRange
-      });
+      let ndviImage: NDVIImage;
 
-      const ndviImage: NDVIImage = {
-        id:
-          ndviData.id ||
-          `ndvi_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        url: ndviData.url,
-        bounds: ndviData.bounds || this.calculateBounds(center, 12),
-        ndvi_value: ndviData.ndvi_value,
-        vegetation_health: this.calculateVegetationHealth(ndviData.ndvi_value),
-        date: ndviData.date
-      };
+      // Try EOSDA first if configured
+      if (isEOSDAConfigured()) {
+        try {
+          const eosdaData = await fetchEOSDANDVI({
+            center,
+            startDate: dateRange.start,
+            endDate: dateRange.end
+          });
+
+          ndviImage = {
+            id:
+              eosdaData.id ||
+              `ndvi_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+            url: eosdaData.url,
+            bounds: eosdaData.bounds || this.calculateBounds(center, 12),
+            ndvi_value: eosdaData.ndvi_value,
+            vegetation_health: this.calculateVegetationHealth(eosdaData.ndvi_value),
+            date: eosdaData.date
+          };
+        } catch (eosdaError) {
+          console.warn('EOSDA NDVI failed, falling back to ESD:', eosdaError);
+          // Fall back to ESD
+          const ndviData = await fetchESDNDVIImage({
+            center,
+            dateRange
+          });
+
+          ndviImage = {
+            id:
+              ndviData.id ||
+              `ndvi_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+            url: ndviData.url,
+            bounds: ndviData.bounds || this.calculateBounds(center, 12),
+            ndvi_value: ndviData.ndvi_value,
+            vegetation_health: this.calculateVegetationHealth(ndviData.ndvi_value),
+            date: ndviData.date
+          };
+        }
+      } else if (isESDConfigured()) {
+        // Use ESD if EOSDA is not configured
+        const ndviData = await fetchESDNDVIImage({
+          center,
+          dateRange
+        });
+
+        ndviImage = {
+          id:
+            ndviData.id ||
+            `ndvi_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          url: ndviData.url,
+          bounds: ndviData.bounds || this.calculateBounds(center, 12),
+          ndvi_value: ndviData.ndvi_value,
+          vegetation_health: this.calculateVegetationHealth(ndviData.ndvi_value),
+          date: ndviData.date
+        };
+      } else {
+        throw new Error('No satellite API configured (EOSDA or ESD)');
+      }
 
       // حفظ في التخزين المؤقت
       this.cache.set(cacheKey, {

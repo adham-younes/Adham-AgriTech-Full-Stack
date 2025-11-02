@@ -60,8 +60,53 @@ curl https://api.openai.com/v1/models \
 
 ---
 
-### 3. ESD Platform (Earth Satellite Data)
-**الحالة:** ⚠️ يحتاج للتحقق
+### 3. EOSDA Platform (Earth Observing System Data API)
+**الحالة:** ✅ مُكوّن
+
+```env
+EOSDA_API_KEY=apk.cefa9921669b0857be282894813d1213ed88c5e8299e29a5e91db105464aa232
+EOSDA_API_BASE_URL=https://api.eos.com/api/data/v1
+```
+
+**الاستخدام:**
+- 🔎 البحث عن مشاهد الأقمار الصناعية لـ AOI
+- 📊 الحصول على بيانات إحصائيات مؤشرات النبات
+- 🥬 تصور مؤشرات النبات لـ AOI
+- 🏞 عرض الصور النقطية مع قناع السحب
+- 💦 الحصول على بيانات رطوبة التربة
+- 🌦 الحصول على بيانات الطقس (التنبؤ، التاريخي، الحالي)
+- 🗺 إنشاء خرائط الغطاء النباتي والإنتاجية
+- ⛰ عرض خرائط DEM
+
+**الميزات:**
+- صور الأقمار الصناعية عالية الدقة
+- حساب مؤشرات NDVI وبيانات الغطاء النباتي
+- مراقبة صحة المحاصيل وتحليلات النمو
+- بيانات طقس شاملة
+- إحصائيات مفصلة للمؤشرات
+
+**كيفية الحصول عليه:**
+1. سجل في https://eos.com/api/
+2. احصل على API Key من لوحة التحكم
+3. راجع الوثائق في https://doc.eos.com/docs/
+
+**الوثائق:**
+- [EOSDA API Connect](https://doc.eos.com/docs/start-build-with-EOSDA-API-Connect/)
+- [Search API](https://doc.eos.com/docs/search-api/)
+- [Imagery API](https://doc.eos.com/docs/imagery-api/)
+- [Statistics API](https://doc.eos.com/docs/statistics-api/)
+- [Weather API](https://doc.eos.com/docs/weather-api/)
+
+**اختبار الاتصال:**
+```bash
+curl -X GET "https://api.eos.com/api/data/v1/search" \
+  -H "API-KEY: $EOSDA_API_KEY"
+```
+
+---
+
+### 4. ESD Platform (Earth Satellite Data) - Fallback
+**الحالة:** ⚠️ احتياطي
 
 ```env
 ESD_CLIENT_ID=your_client_id
@@ -71,14 +116,13 @@ ESD_API_BASE_URL=https://api.esd.earth/v1
 ```
 
 **الاستخدام:**
+- احتياطي إذا فشل EOSDA
 - صور الأقمار الصناعية عالية الدقة
 - حساب مؤشرات NDVI وبيانات الغطاء النباتي
-- مراقبة صحة المحاصيل وتحليلات النمو
 
 **كيفية الحصول عليه:**
 1. سجل في بوابة ESD على https://portal.esd.earth/
-2. أنشئ تطبيق جديد واحصل على بيانات المصادقة (Client ID/Secret)
-3. انسخ نقاط النهاية الخاصة بالمصادقة والـ API من لوحة التحكم
+2. أنشئ تطبيق جديد واحصل على بيانات المصادقة
 
 **اختبار الاتصال:**
 ```bash
@@ -90,7 +134,7 @@ curl -X POST "$ESD_AUTH_URL" \
 
 ---
 
-### 4. Mapbox
+### 5. Mapbox
 **الحالة:** ⚠️ يحتاج للتحقق
 
 ```env
@@ -114,7 +158,7 @@ curl "https://api.mapbox.com/geocoding/v5/mapbox.places/Cairo.json?access_token=
 
 ---
 
-### 5. Supabase
+### 6. Supabase
 **الحالة:** ⚠️ يحتاج للتحقق
 
 ```env
