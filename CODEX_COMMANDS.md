@@ -242,6 +242,54 @@ cd /workspace && git pull origin main && npm run build && npx vercel --prod
 
 ---
 
+## 🤖 **أوامر CODEx Write Workflow**
+
+### 🚀 **تشغيل Workflow (PowerShell)**
+```powershell
+# تحديث رؤية المنصة
+.\run-codex-write.ps1
+
+# تحديث المعمارية
+.\run-codex-write.ps1 -UpdateType architecture
+
+# تحديث مع الانتظار
+.\run-codex-write.ps1 -Wait
+```
+
+### 🔧 **إعداد CODEX_PAT**
+```powershell
+# تشغيل معالج الإعداد
+.\setup-codex-pat.ps1
+```
+
+### 📊 **مراقبة Workflow**
+```bash
+# عرض قائمة التشغيلات
+gh run list --workflow=codex-write.yml
+
+# عرض تشغيل محدد
+gh run view
+
+# عرض السجلات
+gh run view --log
+```
+
+### ✅ **التحقق من التحديثات**
+```bash
+# سحب التغييرات
+git pull
+
+# عرض ملف الرؤية المحدث
+cat docs/architecture/adham-agritech-vision.md
+
+# عرض سجل التغييرات
+git log --author="codex-bot" --oneline -5
+```
+
+---
+
 **🎉 Codex جاهز للعمل!**
 
 > **نصيحة:** انسخ والصق الأوامر مباشرة في Codex للحصول على أفضل النتائج
+> 
+> **جديد:** استخدم CODEx Write Workflow لتحديث الوثائق تلقائياً! راجع `CODEX_WRITE_GUIDE.md` للتفاصيل
