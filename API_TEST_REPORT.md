@@ -30,7 +30,7 @@
 
 ### 1️⃣ Supabase - قاعدة البيانات
 ```bash
-curl https://mxnkwudqxtgduhenrgvm.supabase.co/rest/v1/
+curl __SUPABASE_URL__/rest/v1/
 ```
 - **النتيجة:** ✅ 200 OK
 - **الوظائف:** قاعدة بيانات، مصادقة، تخزين
@@ -74,7 +74,7 @@ curl https://api-sepolia.etherscan.io/api?module=account&action=balance
 
 ### 6️⃣ OpenWeather - بيانات الطقس
 ```bash
-curl https://api.openweathermap.org/data/2.5/weather?q=Cairo&appid=bf14cf140dd3f8ddfd62b4fd9f6f9795
+curl https://api.openweathermap.org/data/2.5/weather?q=Cairo&appid=__OPENWEATHER_API_KEY__
 ```
 - **النتيجة:** ✅ 200 OK
 - **درجة الحرارة:** 28.42°C في القاهرة

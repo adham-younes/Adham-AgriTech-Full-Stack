@@ -131,8 +131,8 @@ create_env_if_not_exists() {
 # ===========================================
 
 # ✅ Supabase (يعمل)
-NEXT_PUBLIC_SUPABASE_URL=https://mxnkwudqxtgduhenrgvm.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14bmt3dWRxeHRnZHVoZW5yZ3ZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMzODkwMDUsImV4cCI6MjA2ODk2NTAwNX0.yVugFF3oc0aRry4UddG8pGdarX0iNUq6g_ZrZJdz3gc
+NEXT_PUBLIC_SUPABASE_URL=__SUPABASE_URL__
+NEXT_PUBLIC_SUPABASE_ANON_KEY=__SUPABASE_ANON_KEY__
 
 # ❌ OpenWeather (مطلوب!)
 OPENWEATHER_API_KEY=your-openweather-api-key-here
@@ -227,7 +227,7 @@ test_all_apis() {
     local results=()
     
     # اختبار Supabase
-    if test_api_with_headers "Supabase" "https://mxnkwudqxtgduhenrgvm.supabase.co/rest/v1/" "apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14bmt3dWRxeHRnZHVoZW5yZ3ZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMzODkwMDUsImV4cCI6MjA2ODk2NTAwNX0.yVugFF3oc0aRry4UddG8pGdarX0iNUq6g_ZrZJdz3gc"; then
+    if test_api_with_headers "Supabase" "__SUPABASE_URL__/rest/v1/" "apikey: __SUPABASE_ANON_KEY__"; then
         results+=("Supabase: ✅")
     else
         results+=("Supabase: ❌")

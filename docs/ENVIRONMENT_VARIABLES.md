@@ -34,7 +34,7 @@ curl "https://api.openweathermap.org/data/2.5/weather?q=Cairo&appid=YOUR_API_KEY
 **الحالة:** ❌ لا يعمل - يحتاج تفعيل
 
 ```env
-OPENAI_API_KEY=sk-...
+OPENAI_API_KEY=__OPENAI_API_KEY__
 ```
 
 **الاستخدام:**
@@ -118,8 +118,8 @@ curl "https://api.mapbox.com/geocoding/v5/mapbox.places/Cairo.json?access_token=
 **الحالة:** ⚠️ يحتاج للتحقق
 
 ```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+NEXT_PUBLIC_SUPABASE_URL=__SUPABASE_URL__
+NEXT_PUBLIC_SUPABASE_ANON_KEY=__SUPABASE_ANON_KEY__
 ```
 
 **الاستخدام:**
@@ -144,7 +144,7 @@ curl "$SUPABASE_URL/rest/v1/" \
 
 ### Groq AI (اختياري)
 ```env
-GROQ_API_KEY=gsk_...
+GROQ_API_KEY=__GROQ_API_KEY__
 ```
 
 **الاستخدام:**

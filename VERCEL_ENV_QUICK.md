@@ -17,49 +17,49 @@
 ### 1. NEXT_PUBLIC_SUPABASE_URL
 ```
 Name: NEXT_PUBLIC_SUPABASE_URL
-Value: https://mxnkwudqxtgduhenrgvm.supabase.co
+Value: __SUPABASE_URL__
 Environments: Production, Preview, Development
 ```
 
 ### 2. NEXT_PUBLIC_SUPABASE_ANON_KEY
 ```
 Name: NEXT_PUBLIC_SUPABASE_ANON_KEY
-Value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14bmt3dWRxeHRnZHVoZW5yZ3ZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMzODkwMDUsImV4cCI6MjA2ODk2NTAwNX0.yVugFF3oc0aRry4UddG8pGdarX0iNUq6g_ZrZJdz3gc
+Value: __SUPABASE_ANON_KEY__
 Environments: Production, Preview, Development
 ```
 
 ### 3. SUPABASE_SERVICE_ROLE_KEY
 ```
 Name: SUPABASE_SERVICE_ROLE_KEY
-Value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14bmt3dWRxeHRnZHVoZW5yZ3ZtIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1MzM4OTAwNSwiZXhwIjoyMDY4OTY1MDA1fQ.7iSorPwuXP2i7ry7PKAW9WjS7vNR1Gjl5htndn6A7KQ
+Value: __SUPABASE_SERVICE_ROLE_KEY__
 Environments: Production, Preview, Development
 ```
 
 ### 4. OPENAI_API_KEY
 ```
 Name: OPENAI_API_KEY
-Value: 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
+Value: __OPENAI_API_KEY__
 Environments: Production, Preview, Development
 ```
 
 ### 5. GROQ_API_KEY
 ```
 Name: GROQ_API_KEY
-Value: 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
+Value: __GROQ_API_KEY__
 Environments: Production, Preview, Development
 ```
 
 ### 6. OPENWEATHER_API_KEY
 ```
 Name: OPENWEATHER_API_KEY
-Value: bf14cf140dd3f8ddfd62b4fd9f6f9795
+Value: __OPENWEATHER_API_KEY__
 Environments: Production, Preview, Development
 ```
 
 ### 7. NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN
 ```
 Name: NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN
-Value: sk.eyJ1IjoiYWRoYW15b3VuZXMiLCJhIjoiY21oNG9hazRhMXU3ZDJtcjQ3dHRuc294eCJ9.HxS1sq3AKWkeq4r_Yx73MA
+Value: __MAPBOX_TOKEN__
 Environments: Production, Preview, Development
 ```
 
@@ -94,14 +94,14 @@ Environments: Production, Preview, Development
 ### 11. EOSDA_API_KEY
 ```
 Name: EOSDA_API_KEY
-Value: apk.cefa9921669b0857be282894813d1213ed88c5e8299e29a5e91db105464aa232
+Value: __EOSDA_API_KEY__
 Environments: Production, Preview, Development
 ```
 
 ### 12. NEXT_PUBLIC_FIREBASE_API_KEY
 ```
 Name: NEXT_PUBLIC_FIREBASE_API_KEY
-Value: AIzaSyC3xSrW3F8ib0DztV4WPVWtG_7qLpEOlPY
+Value: __FIREBASE_API_KEY__
 Environments: Production, Preview, Development
 ```
 

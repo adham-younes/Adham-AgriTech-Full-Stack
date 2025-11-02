@@ -167,7 +167,7 @@ node scripts/test-apis.js
 
 - **النطاق:** https://adham-agritech.com
 - **GitHub:** https://github.com/your-username/adham-agritech
-- **Supabase:** https://supabase.com/dashboard/project/mxnkwudqxtgduhenrgvm
+- **Supabase:** https://supabase.com/dashboard/project/__SUPABASE_PROJECT__
 - **Vercel:** https://vercel.com/dashboard
 
 ## 📞 الدعم

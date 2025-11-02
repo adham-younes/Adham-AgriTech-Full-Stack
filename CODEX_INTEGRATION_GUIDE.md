@@ -65,7 +65,7 @@ NPM_VERSION="9.x"
 
 ### 🌤️ **OpenWeather API**
 ```bash
-OPENWEATHER_API_KEY="bf14cf140dd3f8ddfd62b4fd9f6f9795"
+OPENWEATHER_API_KEY="__OPENWEATHER_API_KEY__"
 OPENWEATHER_BASE_URL="https://api.openweathermap.org/data/2.5"
 OPENWEATHER_UNITS="metric"
 OPENWEATHER_LANG="ar"

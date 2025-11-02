@@ -1,0 +1,28 @@
+# Sensitive variables previously committed (values removed)
+
+.env.local:13 NEXT_PUBLIC_SUPABASE_URL (production project URL)
+.env.local:14 NEXT_PUBLIC_SUPABASE_ANON_KEY (supabase anon token)
+.env.local:15 SUPABASE_SERVICE_ROLE_KEY (supabase service role secret)
+.env.local:18 OPENAI_API_KEY (OpenAI service account key)
+.env.local:19 GROQ_API_KEY (Groq API key)
+.env.local:25 OPENWEATHER_API_KEY (OpenWeather secret)
+.env.local:30 NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN (Mapbox token)
+.env.local:36 COPERNICUS_CLIENT_ID / COPERNICUS_CLIENT_SECRET (Copernicus OAuth credentials)
+.env.local:39 EOSDA_API_KEY (EOSDA satellite API key)
+.env.local:42-59 FIREBASE_* including PRIVATE_KEY (Firebase service account credentials)
+.env.local:71-73 VERCEL_* (Vercel org/project id and token)
+.env.local:107-110 INSFORGE_* (Insforge API keys)
+
+.env.example:22 OPENWEATHER_API_KEY contained production key
+.env.example:30 NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN contained production token
+
+.docs/ENVIRONMENT_VARIABLES.md:122 NEXT_PUBLIC_SUPABASE_ANON_KEY snippet exposed live key
+VERCEL_ENV_QUICK.md:20-41 Supabase URL and OpenAI key published with actual values
+VERCEL_ENVIRONMENT_GUIDE.md:36-62 Supabase URL and OpenAI key published with actual values
+GITHUB_SECRETS_GUIDE.md:28-53 Supabase URL and OpenAI key published with actual values
+UPLOAD_SECRETS_GUIDE.md:31-103 Supabase URL and OpenAI key published with actual values
+API_KEYS_GUIDE.md:45-63 Supabase project identifiers published with actual values
+vercel-env-setup.sh / .ps1 / vercel-env-setup-fixed.ps1: hardcoded Supabase URL and OpenAI key
+scripts/activate-services.sh:230 Supabase anon key embedded in curl command
+API_TEST_REPORT.md:33 Supabase REST endpoint with production project id
+PROJECT_SUMMARY.md:170 Supabase dashboard link to live project

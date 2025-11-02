@@ -15,13 +15,13 @@ Write-Host "📦 Adding correct Supabase keys..." -ForegroundColor Cyan
 
 # Add NEXT_PUBLIC_SUPABASE_URL
 Write-Host "   → NEXT_PUBLIC_SUPABASE_URL" -ForegroundColor White
-"https://mxnkwudqxtgduhenrgvm.supabase.co" | vercel env add NEXT_PUBLIC_SUPABASE_URL production --force
-"https://mxnkwudqxtgduhenrgvm.supabase.co" | vercel env add NEXT_PUBLIC_SUPABASE_URL preview --force
+"__SUPABASE_URL__" | vercel env add NEXT_PUBLIC_SUPABASE_URL production --force
+"__SUPABASE_URL__" | vercel env add NEXT_PUBLIC_SUPABASE_URL preview --force
 
 # Add NEXT_PUBLIC_SUPABASE_ANON_KEY
 Write-Host "   → NEXT_PUBLIC_SUPABASE_ANON_KEY" -ForegroundColor White
-"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14bmt3dWRxeHRnZHVoZW5yZ3ZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMzODkwMDUsImV4cCI6MjA2ODk2NTAwNX0.yVugFF3oc0aRry4UddG8pGdarX0iNUq6g_ZrZJdz3gc" | vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production
-"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14bmt3dWRxeHRnZHVoZW5yZ3ZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMzODkwMDUsImV4cCI6MjA2ODk2NTAwNX0.yVugFF3oc0aRry4UddG8pGdarX0iNUq6g_ZrZJdz3gc" | vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY preview
+"__SUPABASE_ANON_KEY__" | vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production
+"__SUPABASE_ANON_KEY__" | vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY preview
 
 Write-Host ""
 Write-Host "✅ Supabase keys have been updated!" -ForegroundColor Green

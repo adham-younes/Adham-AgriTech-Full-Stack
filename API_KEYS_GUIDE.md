@@ -42,12 +42,12 @@
 *الحالة:* ✅ *يعمل بنجاح 100%*
 
 ```env
-NEXT_PUBLIC_SUPABASE_URL=https://mxnkwudqxtgduhenrgvm.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14bmt3dWRxeHRnZHVoZW5yZ3ZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMzODkwMDUsImV4cCI6MjA2ODk2NTAwNX0.yVugFF3oc0aRry4UddG8pGdarX0iNUq6g_ZrZJdz3gc
+NEXT_PUBLIC_SUPABASE_URL=__SUPABASE_URL__
+NEXT_PUBLIC_SUPABASE_ANON_KEY=__SUPABASE_ANON_KEY__
 ```
 
 *التفاصيل:*
-- *المشروع:* mxnkwudqxtgduhenrgvm.supabase.co
+- *المشروع:* __SUPABASE_PROJECT__.supabase.co
 - *الصلاحية:* حتى 2068 (43+ سنة)
 - *الحد المجاني:* 500MB قاعدة + 1GB تخزين + 2GB نقل
 
@@ -58,9 +58,9 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzd
 - ✅ تحديثات الوقت الفعلي
 
 *الروابط:*
-- Dashboard: https://supabase.com/dashboard/project/mxnkwudqxtgduhenrgvm
-- Database: https://supabase.com/dashboard/project/mxnkwudqxtgduhenrgvm/editor
-- Auth: https://supabase.com/dashboard/project/mxnkwudqxtgduhenrgvm/auth/users
+- Dashboard: https://supabase.com/dashboard/project/__SUPABASE_PROJECT__
+- Database: https://supabase.com/dashboard/project/__SUPABASE_PROJECT__/editor
+- Auth: https://supabase.com/dashboard/project/__SUPABASE_PROJECT__/auth/users
 
 *الأمان:* ✅ آمن للنشر (Public Anon Key)
 
@@ -110,7 +110,7 @@ ESD_API_BASE_URL=https://api.esd.earth/v1
 *الحالة:* ✅ *يعمل بنجاح 100%*
 
 ```env
-OPENAI_API_KEY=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
+OPENAI_API_KEY=__OPENAI_API_KEY__
 ```
 
 *التفاصيل:*
@@ -284,12 +284,12 @@ NEXT_PUBLIC_CHAIN_ID=11155111
 
 ```bash
 # تحقق من Supabase
-curl https://mxnkwudqxtgduhenrgvm.supabase.co/rest/v1/
+curl __SUPABASE_URL__/rest/v1/
 
 # تحقق من OpenAI
 curl https://api.openai.com/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer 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" \
+  -H "Authorization: Bearer __OPENAI_API_KEY__" \
   -d '{
     "model": "gpt-4o-mini",
     "messages": [{"role": "user", "content": "مرحباً"}],
@@ -410,7 +410,7 @@ http://localhost:3003
 
 *إذا واجهت مشاكل:*
 
-1. *Supabase:* https://supabase.com/dashboard/project/mxnkwudqxtgduhenrgvm/settings/support
+1. *Supabase:* https://supabase.com/dashboard/project/__SUPABASE_PROJECT__/settings/support
 2. *OpenWeather:* https://openweathermap.org/faq
 3. *OpenAI:* https://help.openai.com/
 4. *ESD Support:* https://portal.esd.earth/support

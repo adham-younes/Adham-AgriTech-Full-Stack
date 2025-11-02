@@ -12,7 +12,7 @@ The following API keys were exposed in `ALL_ENVIRONMENT_VARIABLES.env` and **MUS
 **Current:** `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...`
 
 **How to rotate:**
-1. Go to: https://supabase.com/dashboard/project/mxnkwudqxtgduhenrgvm/settings/api
+1. Go to: https://supabase.com/dashboard/project/__SUPABASE_PROJECT__/settings/api
 2. Click "Reset Service Role Key"
 3. Copy new key
 4. Update:
@@ -24,7 +24,7 @@ The following API keys were exposed in `ALL_ENVIRONMENT_VARIABLES.env` and **MUS
 ---
 
 ### 2. **OpenAI API Key** 🔴 CRITICAL
-**Current:** `sk-svcacct-mUkw4QS8ZfSW23rlA3Sv...`
+**Current:** `__OPENAI_API_KEY__...`
 
 **How to rotate:**
 1. Go to: https://platform.openai.com/api-keys
@@ -39,7 +39,7 @@ The following API keys were exposed in `ALL_ENVIRONMENT_VARIABLES.env` and **MUS
 ---
 
 ### 3. **Groq API Key** 🟠 HIGH
-**Current:** `gsk_neDKXU583k0iiYPbak6z...`
+**Current:** `__GROQ_API_KEY__`
 
 **How to rotate:**
 1. Go to: https://console.groq.com/keys
@@ -54,7 +54,7 @@ The following API keys were exposed in `ALL_ENVIRONMENT_VARIABLES.env` and **MUS
 ---
 
 ### 4. **EOSDA API Key** 🟠 HIGH
-**Current:** `apk.cefa9921669b0857be28...`
+**Current:** `__EOSDA_API_KEY__...`
 
 **How to rotate:**
 1. Go to: https://eos.com/dashboard
@@ -107,7 +107,7 @@ The following API keys were exposed in `ALL_ENVIRONMENT_VARIABLES.env` and **MUS
 ---
 
 ### 8. **OpenWeather API Key** 🟢 LOW
-**Current:** `bf14cf140dd3f8ddfd62b4fd9f6f9795`
+**Current:** `__OPENWEATHER_API_KEY__`
 
 **How to rotate:**
 1. Go to: https://home.openweathermap.org/api_keys

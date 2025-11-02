@@ -9,24 +9,24 @@ Write-Host ""
 
 # Database & Authentication
 Write-Host "📦 Setting Supabase variables..." -ForegroundColor Cyan
-"https://mxnkwudqxtgduhenrgvm.supabase.co" | vercel env add NEXT_PUBLIC_SUPABASE_URL production
-"https://mxnkwudqxtgduhenrgvm.supabase.co" | vercel env add NEXT_PUBLIC_SUPABASE_URL preview
-"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14bmt3dWRxeHRnZHVoZW5yZ3ZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzQ5MjM4NzAsImV4cCI6MjA1MDQ5OTg3MH0.YLbYwqN8BQ3wXqLzQkRvK7J9X2mP1nR4sT5vU6wX8yA" | vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production
-"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14bmt3dWRxeHRnZHVoZW5yZ3ZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzQ5MjM4NzAsImV4cCI6MjA1MDQ5OTg3MH0.YLbYwqN8BQ3wXqLzQkRvK7J9X2mP1nR4sT5vU6wX8yA" | vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY preview
+"__SUPABASE_URL__" | vercel env add NEXT_PUBLIC_SUPABASE_URL production
+"__SUPABASE_URL__" | vercel env add NEXT_PUBLIC_SUPABASE_URL preview
+"__SUPABASE_ANON_KEY__" | vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production
+"__SUPABASE_ANON_KEY__" | vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY preview
 
 # Weather API
 Write-Host "🌤️ Setting Weather API..." -ForegroundColor Cyan
-"bf14cf140dd3f8ddfd62b4fd9f6f9795" | vercel env add OPENWEATHER_API_KEY production preview
+"__OPENWEATHER_API_KEY__" | vercel env add OPENWEATHER_API_KEY production preview
 
 # AI Services
 Write-Host "🤖 Setting AI Services..." -ForegroundColor Cyan
-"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" | vercel env add GROQ_API_KEY production preview
-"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" | vercel env add OPENAI_API_KEY production preview
-"AIzaSyCjVqxv4vy8gXy3O0BNEp9dAB_UBKI2mh0" | vercel env add GOOGLE_AI_API_KEY production preview
+"__GROQ_API_KEY__" | vercel env add GROQ_API_KEY production preview
+"__OPENAI_API_KEY__" | vercel env add OPENAI_API_KEY production preview
+"__GOOGLE_AI_API_KEY__" | vercel env add GOOGLE_AI_API_KEY production preview
 
 # Mapping Service
 Write-Host "🗺️ Setting Mapbox..." -ForegroundColor Cyan
-"sk.eyJ1IjoiYWRoYW15b3VuZXMiLCJhIjoiY21oNG9hazRhMXU3ZDJtcjQ3dHRuc294eCJ9.HxS1sq3AKWkeq4r_Yx73MA" | vercel env add NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN production preview
+"__MAPBOX_TOKEN__" | vercel env add NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN production preview
 
 # Satellite Data
 Write-Host "🛰️ Setting ESD Platform..." -ForegroundColor Cyan
@@ -37,7 +37,7 @@ Write-Host "🛰️ Setting ESD Platform..." -ForegroundColor Cyan
 
 # Firebase Services
 Write-Host "🔥 Setting Firebase..." -ForegroundColor Cyan
-"AIzaSyC3xSrW3F8ib0DztV4WPVWtG_7qLpEOlPY" | vercel env add NEXT_PUBLIC_FIREBASE_API_KEY production preview
+"__FIREBASE_API_KEY__" | vercel env add NEXT_PUBLIC_FIREBASE_API_KEY production preview
 "adham-agritech-529b0.firebaseapp.com" | vercel env add NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN production preview
 "adham-agritech-529b0" | vercel env add NEXT_PUBLIC_FIREBASE_PROJECT_ID production preview
 "adham-agritech-529b0.firebasestorage.app" | vercel env add NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET production preview
