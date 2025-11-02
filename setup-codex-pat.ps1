@@ -42,17 +42,17 @@ function Write-Success {
     Write-Host "✓ $Message" -ForegroundColor Green
 }
 
-function Write-Error {
+function Write-ErrorMsg {
     param([string]$Message)
     Write-Host "✗ $Message" -ForegroundColor Red
 }
 
-function Write-Info {
+function Write-InfoMsg {
     param([string]$Message)
     Write-Host "ℹ $Message" -ForegroundColor Blue
 }
 
-function Write-Warning {
+function Write-WarningMsg {
     param([string]$Message)
     Write-Host "⚠ $Message" -ForegroundColor Yellow
 }
@@ -64,9 +64,9 @@ Write-Header "CODEx PAT Setup Wizard"
 Write-Step 1 "Checking GitHub CLI installation"
 $ghVersion = gh --version 2>$null
 if ($LASTEXITCODE -ne 0) {
-    Write-Error "GitHub CLI (gh) is not installed!"
+    Write-ErrorMsg "GitHub CLI (gh) is not installed!"
     Write-Host ""
-    Write-Info "Please install GitHub CLI from: https://cli.github.com/"
+    Write-InfoMsg "Please install GitHub CLI from: https://cli.github.com/"
     Write-Host ""
     Write-ColorOutput "After installation, run this script again." -Color Yellow
     exit 1
@@ -78,15 +78,15 @@ Write-ColorOutput "  Version: $($ghVersion -split "`n" | Select-Object -First 1)
 Write-Step 2 "Checking GitHub authentication"
 $authStatus = gh auth status 2>&1
 if ($LASTEXITCODE -ne 0) {
-    Write-Warning "Not authenticated with GitHub"
+    Write-WarningMsg "Not authenticated with GitHub"
     Write-Host ""
-    Write-Info "Launching GitHub authentication..."
+    Write-InfoMsg "Launching GitHub authentication..."
     Write-Host ""
     
     gh auth login
     
     if ($LASTEXITCODE -ne 0) {
-        Write-Error "Authentication failed!"
+        Write-ErrorMsg "Authentication failed!"
         exit 1
     }
     
@@ -99,12 +99,12 @@ if ($LASTEXITCODE -ne 0) {
 Write-Step 3 "Checking for existing CODEX_PAT secret"
 $secrets = gh secret list 2>&1 | Out-String
 if ($secrets -match "CODEX_PAT") {
-    Write-Warning "CODEX_PAT secret already exists!"
+    Write-WarningMsg "CODEX_PAT secret already exists!"
     Write-Host ""
     $overwrite = Read-Host "Do you want to overwrite it? (y/N)"
     
     if ($overwrite -ne 'y' -and $overwrite -ne 'Y') {
-        Write-Info "Keeping existing secret. Setup cancelled."
+        Write-InfoMsg "Keeping existing secret. Setup cancelled."
         exit 0
     }
     Write-Host ""
@@ -120,7 +120,7 @@ Write-ColorOutput "  ✓ repo (Full control of private repositories)" -Color Gre
 Write-ColorOutput "  ✓ workflow (Update GitHub Action workflows)" -Color Green
 Write-Host ""
 
-Write-Info "Opening GitHub token creation page in your browser..."
+Write-InfoMsg "Opening GitHub token creation page in your browser..."
 Write-Host ""
 
 # Open PAT creation page
@@ -139,7 +139,7 @@ Write-ColorOutput "4. Click 'Generate token'" -Color White
 Write-ColorOutput "5. Copy the token (you won't see it again!)" -Color White
 Write-Host ""
 
-Write-Warning "IMPORTANT: Copy the token before closing the browser tab!"
+Write-WarningMsg "IMPORTANT: Copy the token before closing the browser tab!"
 Write-Host ""
 
 # Wait for user to create token
@@ -150,7 +150,7 @@ Write-Host ""
 Write-Step 4 "Adding CODEX_PAT secret to repository"
 Write-Host ""
 Write-ColorOutput "Paste your Personal Access Token below:" -Color Yellow
-Write-Warning "The token will be hidden as you type"
+Write-WarningMsg "The token will be hidden as you type"
 Write-Host ""
 
 # Read token securely
@@ -160,28 +160,28 @@ $tokenPlain = [Runtime.InteropServices.Marshal]::PtrToStringAuto(
 )
 
 if ([string]::IsNullOrWhiteSpace($tokenPlain)) {
-    Write-Error "No token provided!"
+    Write-ErrorMsg "No token provided!"
     exit 1
 }
 
 # Validate token format (should start with ghp_)
 if ($tokenPlain -notmatch '^ghp_[a-zA-Z0-9]+$') {
-    Write-Warning "Token format doesn't match expected pattern (ghp_...)"
+    Write-WarningMsg "Token format doesn't match expected pattern (ghp_...)"
     Write-Host ""
     $continue = Read-Host "Continue anyway? (y/N)"
     if ($continue -ne 'y' -and $continue -ne 'Y') {
-        Write-Info "Setup cancelled."
+        Write-InfoMsg "Setup cancelled."
         exit 0
     }
 }
 
 # Add secret
 Write-Host ""
-Write-Info "Adding secret to repository..."
+Write-InfoMsg "Adding secret to repository..."
 $tokenPlain | gh secret set CODEX_PAT
 
 if ($LASTEXITCODE -ne 0) {
-    Write-Error "Failed to add secret!"
+    Write-ErrorMsg "Failed to add secret!"
     exit 1
 }
 
@@ -193,7 +193,7 @@ $secrets = gh secret list 2>&1 | Out-String
 if ($secrets -match "CODEX_PAT") {
     Write-Success "Secret verified!"
 } else {
-    Write-Error "Secret verification failed!"
+    Write-ErrorMsg "Secret verification failed!"
     exit 1
 }
 
@@ -216,14 +216,14 @@ Write-ColorOutput "3. View workflow runs:" -Color White
 Write-ColorOutput "   gh run list --workflow=codex-write.yml" -Color Gray
 Write-Host ""
 
-Write-Info "For more information, see: CODEX_WRITE_GUIDE.md"
+Write-InfoMsg "For more information, see: CODEX_WRITE_GUIDE.md"
 Write-Host ""
 
 # Ask if user wants to test now
 $test = Read-Host "Do you want to test the workflow now? (y/N)"
 if ($test -eq 'y' -or $test -eq 'Y') {
     Write-Host ""
-    Write-Info "Launching test workflow..."
+    Write-InfoMsg "Launching test workflow..."
     Write-Host ""
     
     if (Test-Path ".\run-codex-write.ps1") {
@@ -231,7 +231,7 @@ if ($test -eq 'y' -or $test -eq 'Y') {
     } else {
         gh workflow run codex-write.yml -f update_type=vision
         Write-Success "Workflow triggered!"
-        Write-Info "Check status with: gh run list --workflow=codex-write.yml"
+        Write-InfoMsg "Check status with: gh run list --workflow=codex-write.yml"
     }
 }
 
