@@ -99,11 +99,13 @@ function clamp(value, min, max) {
 }
 
 async function fetchDeployments({ token, project, teamId, limit, target, waitSeconds }) {
-  const params = new URLSearchParams({
-    projectId: project,
-    project,
-    limit: String(limit),
-  })
+  const params = new URLSearchParams({ limit: String(limit) })
+  if (isProjectId(project)) {
+    params.set("projectId", project)
+  } else {
+    params.set("project", project)
+    params.set("app", project)
+  }
   if (teamId) params.set("teamId", teamId)
   if (target) params.set("target", target)
 
@@ -140,6 +142,10 @@ async function fetchDeployments({ token, project, teamId, limit, target, waitSec
 
   const summary = summarize(decorated)
   return { summary, deployments: decorated }
+}
+
+function isProjectId(value) {
+  return typeof value === "string" && value.startsWith("prj_")
 }
 
 async function fetchSingleDeployment(uid, token, teamId) {
