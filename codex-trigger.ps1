@@ -36,10 +36,16 @@ if ($secrets -notmatch "CODEX_PAT") {
 Write-Host "OK: Secret found" -ForegroundColor Green
 
 Write-Host "Triggering workflow ($UpdateType)..." -ForegroundColor Yellow
-gh workflow run codex-write.yml -f update_type=$UpdateType
+Write-Host "  Using: codex-write-simple.yml" -ForegroundColor Gray
+gh workflow run codex-write-simple.yml -f update_type=$UpdateType
 if ($LASTEXITCODE -ne 0) {
     Write-Host "ERROR: Failed to trigger workflow" -ForegroundColor Red
-    exit 1
+    Write-Host "  Trying original workflow..." -ForegroundColor Yellow
+    gh workflow run codex-write.yml -f update_type=$UpdateType
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "ERROR: Both workflows failed" -ForegroundColor Red
+        exit 1
+    }
 }
 Write-Host "OK: Workflow triggered" -ForegroundColor Green
 
