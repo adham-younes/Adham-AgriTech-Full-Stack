@@ -32,12 +32,12 @@ Provide clear and helpful answers in English.`
     const model = await getAIModelWithFallback()
     provider = aiProviderRegistry.getProvider()
 
-    const result = await streamText({
+    const result = streamText({
       model,
       system: systemPrompt,
       messages,
       temperature: 0.7,
-      maxTokens: 1000,
+      maxOutputTokens: 1000,
     })
 
     const response = result.toDataStreamResponse()
@@ -80,12 +80,12 @@ Provide clear and helpful answers in English.`
 
 Provide clear and helpful answers in English.`
 
-        const result = await streamText({
+        const result = streamText({
           model: fallbackModel,
           system: systemPrompt,
           messages,
           temperature: 0.7,
-          maxTokens: 1000,
+          maxOutputTokens: 1000,
         })
 
         const response = result.toDataStreamResponse()

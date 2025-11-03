@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Loader2, Send, Sparkles, User, Bot } from "lucide-react"
-import { useChat, type Message } from "ai"
+import { useChat, type UIMessage as Message } from "@ai-sdk/react"
 import { useTranslation } from "@/lib/i18n/use-language"
 
 export default function AIAssistantPage() {

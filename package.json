@@ -36,6 +36,10 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
+    "@ai-sdk/google": "^2.0.0",
+    "@ai-sdk/groq": "^2.0.0",
+    "@ai-sdk/openai": "^2.0.0",
+    "@ai-sdk/react": "^2.0.86",
     "@hookform/resolvers": "^3.10.0",
     "@radix-ui/react-accordion": "1.2.2",
     "@radix-ui/react-alert-dialog": "1.1.4",
@@ -68,10 +72,7 @@
     "@supabase/supabase-js": "latest",
     "@types/leaflet": "^1.9.21",
     "@vercel/analytics": "latest",
-    "@ai-sdk/openai": "^1.0.2",
-    "@ai-sdk/groq": "^1.0.2",
-    "@ai-sdk/google": "^1.0.2",
-    "ai": "^4.0.12",
+    "ai": "^5.0.86",
     "autoprefixer": "^10.4.20",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -83,7 +84,7 @@
     "leaflet": "^1.9.4",
     "lucide-react": "^0.454.0",
     "maplibre-gl": "^3.6.2",
-    "next": "15.2.4",
+    "next": "^15.2.4",
     "next-themes": "latest",
     "react": "^18",
     "react-day-picker": "9.8.0",
@@ -97,9 +98,10 @@
     "tailwind-merge": "^2.5.5",
     "tailwindcss-animate": "^1.0.7",
     "vaul": "^0.9.9",
-    "zod": "^3.25.76"
+    "zod": "^4.1.8"
   },
   "devDependencies": {
+    "@ai-sdk/codemod": "^2.0.11",
     "@tailwindcss/postcss": "^4.1.9",
     "@types/node": "^22",
     "@types/react": "^18",

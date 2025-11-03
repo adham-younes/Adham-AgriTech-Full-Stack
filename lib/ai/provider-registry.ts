@@ -26,7 +26,7 @@ export class AIProviderRegistry {
       this.providers.push({
         name: 'openai',
         model: process.env.OPENAI_MODEL || 'gpt-4',
-        client: openai(process.env.OPENAI_MODEL || 'gpt-4'),
+        client: openai.chat(process.env.OPENAI_MODEL || 'gpt-4'),
         isAvailable: true
       })
     }
