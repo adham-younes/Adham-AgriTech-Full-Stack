@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from "react"
 import maplibregl from "maplibre-gl"
-import "maplibre-gl/dist/maplibre-gl.css"
 import { demoFields } from "@/lib/maps/demo-fields"
 
 interface FarmAnalyticsMapProps {

@@ -1,5 +1,6 @@
-// EOSDA API Integration for satellite imagery and analytics
-// Documentation: https://doc.eos.com/docs/start-build-with-EOSDA-API-Connect/
+// EOS Data Analytics API Integration for satellite imagery and analytics
+// Documentation: https://doc.eos.com/
+// API Base: https://api.eos.com
 
 export interface EOSDASatelliteImageRequest {
   center: { latitude: number; longitude: number }
@@ -55,7 +56,7 @@ let cachedToken: TokenCache | null = null
 
 function getEOSDAConfig() {
   const apiKey = process.env.EOSDA_API_KEY
-  const apiBaseUrl = process.env.EOSDA_API_BASE_URL || 'https://api.eos.com/api/data/v1'
+  const apiBaseUrl = process.env.EOSDA_API_BASE_URL || 'https://api.eos.com'
 
   return {
     apiKey,
@@ -106,7 +107,8 @@ async function requestFromEOSDA<T>(
     ...init,
     headers: {
       'Content-Type': 'application/json',
-      'API-KEY': token,
+      'Authorization': `Bearer ${token}`,
+      'X-Api-Key': token,
       ...(init?.headers || {}),
     },
   })
