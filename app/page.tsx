@@ -1,3 +1,14 @@
+import { redirect } from 'next/navigation'
+
+export default function HomePage() {
+  redirect('/auth/login')
+  
+  // The rest of the component is kept for reference but won't be reached
+  return null
+}
+
+/*
+// Original landing page code is preserved but commented out
 "use client"
 
 import type React from "react"
@@ -7,8 +18,7 @@ import { Sprout, Leaf, Droplets, Cloud, BarChart3, MessageSquare, Sparkles, Shie
 import LanguageToggle from "@/components/language-toggle"
 import { useTranslation } from "@/lib/i18n/use-language"
 
-// Force redeploy trigger for DNS update
-export default function HomePage() {
+function LandingPage() {
   const { t, language } = useTranslation()
 
   const formatNumber = (value: number) =>

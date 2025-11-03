@@ -1,15 +1,18 @@
-// AI Provider Registry for centralized AI service management
-// Handles fallback logic and provider selection
-
-import { openai } from '@ai-sdk/openai'
-import { groq } from '@ai-sdk/groq'
-import { google } from '@ai-sdk/google'
+import type { LanguageModel } from "ai"
+import { createGroq } from "@ai-sdk/groq"
+import { createOpenAI } from "@ai-sdk/openai"
+import { createGoogleGenerativeAI } from "@ai-sdk/google"
 
 export interface AIProvider {
   name: string
-  model: string
-  client: any
+  modelId: string
+  getModel: () => LanguageModel
   isAvailable: boolean
+}
+
+interface ActiveModel {
+  provider: AIProvider
+  model: LanguageModel
 }
 
 export class AIProviderRegistry {
@@ -21,104 +24,129 @@ export class AIProviderRegistry {
   }
 
   private initializeProviders() {
-    // Initialize OpenAI if API key is available
-    if (process.env.OPENAI_API_KEY) {
-      this.providers.push({
-        name: 'openai',
-        model: process.env.OPENAI_MODEL || 'gpt-4',
-        client: openai.chat(process.env.OPENAI_MODEL || 'gpt-4'),
-        isAvailable: true
-      })
-    }
-
-    // Initialize Groq if API key is available
+    // Prefer Groq for primary inference if configured
     if (process.env.GROQ_API_KEY) {
+      const groqClient = createGroq({ apiKey: process.env.GROQ_API_KEY })
+      const groqModel = process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile"
       this.providers.push({
-        name: 'groq',
-        model: 'groq/llama-3.3-70b-versatile',
-        client: groq('llama-3.3-70b-versatile'),
-        isAvailable: true
+        name: "groq",
+        modelId: groqModel,
+        getModel: () => groqClient(groqModel),
+        isAvailable: true,
       })
     }
 
-    // Initialize Google AI if API key is available
+    if (process.env.OPENAI_API_KEY) {
+      const openaiClient = createOpenAI({ apiKey: process.env.OPENAI_API_KEY })
+      const openaiModel = process.env.OPENAI_MODEL ?? "gpt-4o-mini"
+      this.providers.push({
+        name: "openai",
+        modelId: openaiModel,
+        getModel: () => openaiClient(openaiModel),
+        isAvailable: true,
+      })
+    }
+
     if (process.env.GOOGLE_AI_API_KEY) {
+      const googleClient = createGoogleGenerativeAI({ apiKey: process.env.GOOGLE_AI_API_KEY })
+      const googleModel = process.env.GOOGLE_AI_MODEL ?? "gemini-1.5-pro-latest"
       this.providers.push({
-        name: 'google',
-        model: 'gemini-1.5-pro',
-        client: google('gemini-1.5-pro'),
-        isAvailable: true
+        name: "google",
+        modelId: googleModel,
+        getModel: () => googleClient(googleModel),
+        isAvailable: true,
       })
     }
 
-    console.log(`[AI Registry] Initialized ${this.providers.length} providers:`, 
-      this.providers.map(p => p.name).join(', '))
-  }
-
-  public getProvider(): AIProvider {
     if (this.providers.length === 0) {
-      throw new Error('No AI providers available. Please configure at least one AI service.')
+      console.warn("[AI Registry] No providers configured. Set at least one API key.")
+      return
     }
 
-    const provider = this.providers[this.currentProviderIndex]
-    console.log(`[AI Registry] Using provider: ${provider.name} (${provider.model})`)
-    return provider
+    console.log(
+      `[AI Registry] Initialized ${this.providers.length} providers:`,
+      this.providers.map((p) => `${p.name}:${p.modelId}`).join(", "),
+    )
   }
 
-  public async tryNextProvider(): Promise<AIProvider> {
-    if (this.providers.length <= 1) {
-      throw new Error('No fallback providers available')
+  private resolveActiveProvider(): AIProvider {
+    if (this.providers.length === 0) {
+      throw new Error("No AI providers available. Please configure at least one AI service.")
     }
 
-    this.currentProviderIndex = (this.currentProviderIndex + 1) % this.providers.length
-    const nextProvider = this.providers[this.currentProviderIndex]
-    
-    console.log(`[AI Registry] Falling back to: ${nextProvider.name} (${nextProvider.model})`)
-    return nextProvider
+    let inspected = 0
+    while (inspected < this.providers.length) {
+      const provider = this.providers[this.currentProviderIndex]
+      if (provider.isAvailable) {
+        console.log(`[AI Registry] Using provider: ${provider.name} (${provider.modelId})`)
+        return provider
+      }
+      inspected += 1
+      this.currentProviderIndex = (this.currentProviderIndex + 1) % this.providers.length
+    }
+
+    throw new Error("No AI providers are currently marked as available.")
+  }
+
+  public getActiveModel(): ActiveModel {
+    const provider = this.resolveActiveProvider()
+    return { provider, model: provider.getModel() }
+  }
+
+  public tryNextModel(): ActiveModel {
+    if (this.providers.length <= 1) {
+      throw new Error("No fallback providers available")
+    }
+
+    const startIndex = this.currentProviderIndex
+    let inspected = 0
+
+    do {
+      this.currentProviderIndex = (this.currentProviderIndex + 1) % this.providers.length
+      inspected += 1
+      const candidate = this.providers[this.currentProviderIndex]
+      if (candidate.isAvailable) {
+        console.log(`[AI Registry] Falling back to: ${candidate.name} (${candidate.modelId})`)
+        return { provider: candidate, model: candidate.getModel() }
+      }
+    } while (inspected < this.providers.length && this.currentProviderIndex !== startIndex)
+
+    throw new Error("No fallback providers available")
+  }
+
+  public markCurrentProviderUnavailable(): void {
+    if (this.providers.length === 0) {
+      return
+    }
+    const provider = this.providers[this.currentProviderIndex]
+    provider.isAvailable = false
+    console.warn(`[AI Registry] Marked provider as unavailable: ${provider.name} (${provider.modelId})`)
   }
 
   public getAvailableProviders(): AIProvider[] {
-    return this.providers.filter(p => p.isAvailable)
+    return this.providers.filter((p) => p.isAvailable)
   }
 
   public getProviderStatus(): { name: string; model: string; available: boolean }[] {
-    return this.providers.map(p => ({
+    return this.providers.map((p) => ({
       name: p.name,
-      model: p.model,
-      available: p.isAvailable
+      model: p.modelId,
+      available: p.isAvailable,
     }))
   }
 
   public resetProviderIndex(): void {
     this.currentProviderIndex = 0
+    this.providers.forEach((provider) => {
+      provider.isAvailable = true
+    })
   }
 }
 
-// Singleton instance
 export const aiProviderRegistry = new AIProviderRegistry()
 
-// Helper function to get AI model with fallback
-export async function getAIModelWithFallback() {
-  try {
-    const provider = aiProviderRegistry.getProvider()
-    return provider.client
-  } catch (error) {
-    console.error('[AI Registry] Error getting provider:', error)
-    
-    // Try fallback providers
-    try {
-      const fallbackProvider = await aiProviderRegistry.tryNextProvider()
-      return fallbackProvider.client
-    } catch (fallbackError) {
-      console.error('[AI Registry] All providers failed:', fallbackError)
-      throw new Error('All AI providers are unavailable')
-    }
-  }
-}
-
-// Function to add response headers with provider info
 export function addProviderHeaders(response: Response, provider: AIProvider): Response {
-  response.headers.set('X-AI-Provider', provider.name)
-  response.headers.set('X-AI-Model', provider.model)
+  response.headers.set("X-AI-Provider", provider.name)
+  response.headers.set("X-AI-Model", provider.modelId)
   return response
 }
