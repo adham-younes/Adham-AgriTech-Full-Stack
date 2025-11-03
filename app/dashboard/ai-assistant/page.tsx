@@ -1,47 +1,77 @@
 "use client"
 
-import { useState, useEffect, useRef, useMemo } from "react"
+import { useState, useEffect, useRef, useMemo, type ChangeEvent, type FormEvent } from "react"
 import { createBrowserClient } from "@supabase/ssr"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { Loader2, Send, Sparkles, User, Bot } from "lucide-react"
+import { Loader2, Send, Sparkles, User, Bot, Upload, X } from "lucide-react"
 import { useChat, type UIMessage as Message } from "@ai-sdk/react"
 import { useTranslation } from "@/lib/i18n/use-language"
 
+interface ImageAttachment {
+  name: string
+  data: string
+  type: string
+  size: number
+}
+
 export default function AIAssistantPage() {
   const { t, language, direction, toggleLanguage } = useTranslation()
+  const isArabic = language === "ar"
   const [chatHistory, setChatHistory] = useState<any[]>([])
+  const [attachments, setAttachments] = useState<ImageAttachment[]>([])
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const supabase = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-  )
+  const supabase = useMemo(() => {
+    try {
+      const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+      const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+      if (!url || !anon) {
+        return null
+      }
+      return createBrowserClient(url, anon)
+    } catch (error) {
+      console.warn("[AI Assistant] Supabase client unavailable:", error)
+      return null
+    }
+  }, [])
 
-  const { messages, input, handleInputChange, handleSubmit, isLoading } = useChat({
+  const {
+    messages,
+    input,
+    handleInputChange,
+    handleSubmit,
+    sendMessage,
+    isLoading,
+  } = useChat({
     api: "/api/ai-assistant",
-    body: { language },
+    body: { language, images: attachments },
     onFinish: async (message: Message) => {
       try {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser()
-        if (user) {
-          const lastUserMessage = messages
-            .slice()
-            .reverse()
-            .find((item) => item.role === "user")?.content
+        if (supabase) {
+          const {
+            data: { user },
+          } = await supabase.auth.getUser()
+          if (user) {
+            const lastUserMessage = messages
+              .slice()
+              .reverse()
+              .find((item) => item.role === "user")?.content
 
-          await supabase.from("ai_chat_history").insert({
-            user_id: user.id,
-            message: lastUserMessage ?? "",
-            response: message.content,
-            language,
-          })
+            await supabase.from("ai_chat_history").insert({
+              user_id: user.id,
+              message: lastUserMessage ?? "",
+              response: message.content,
+              language,
+            })
+          }
         }
       } catch (error) {
         console.error("[v0] Error saving chat history:", error)
+      } finally {
+        setAttachments([])
       }
     },
   })
@@ -51,11 +81,15 @@ export default function AIAssistantPage() {
   }, [messages])
 
   useEffect(() => {
-    loadChatHistory()
-  }, [])
+    if (supabase) {
+      void loadChatHistory()
+    }
+  }, [supabase])
 
   async function loadChatHistory() {
     try {
+      if (!supabase) return
+
       const {
         data: { user },
       } = await supabase.auth.getUser()
@@ -84,15 +118,68 @@ export default function AIAssistantPage() {
     [language, t],
   )
 
-  const languageToggleLabel =
-    language === "ar"
-      ? t("ai_assistant.language_toggle.label_en")
-      : t("ai_assistant.language_toggle.label_ar")
+  const languageToggleLabel = isArabic
+    ? t("ai_assistant.language_toggle.label_en")
+    : t("ai_assistant.language_toggle.label_ar")
 
-  const languageToggleAriaLabel =
-    language === "ar"
-      ? t("ai_assistant.language_toggle.switch_to_en")
-      : t("ai_assistant.language_toggle.switch_to_ar")
+  const languageToggleAriaLabel = isArabic
+    ? t("ai_assistant.language_toggle.switch_to_en")
+    : t("ai_assistant.language_toggle.switch_to_ar")
+
+  const addImageLabel = isArabic ? "أضف صوراً أو نتائج مختبر" : "Add imagery or lab photos"
+  const attachmentHelper = isArabic
+    ? "ارفع صور النباتات أو التربة أو الآفات (حتى 4 ملفات) لتحليلها بالذكاء الاصطناعي."
+    : "Upload up to four images of crops, soil, or pests for AI analysis."
+
+  const handleFormSubmit = async (event?: FormEvent<HTMLFormElement>) => {
+    event?.preventDefault?.()
+
+    if (!input?.trim() && attachments.length > 0) {
+      const defaultPrompt = isArabic
+        ? "حلل الصور المرفوعة وحدد حالة المحصول والتربة مع الحلول المقترحة."
+        : "Analyse the attached imagery, diagnose crop and soil status, and recommend precise actions."
+
+      await sendMessage({
+        role: "user",
+        content: defaultPrompt,
+      })
+      return
+    }
+
+    handleSubmit(event)
+  }
+
+  const handleFileSelection = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? [])
+    if (files.length === 0) return
+
+    const remainingSlots = Math.max(0, 4 - attachments.length)
+    const selectedFiles = files.slice(0, remainingSlots)
+
+    selectedFiles.forEach((file) => {
+      const reader = new FileReader()
+      reader.onload = () => {
+        if (typeof reader.result === "string") {
+          setAttachments((prev) => [
+            ...prev,
+            {
+              name: file.name,
+              data: reader.result,
+              type: file.type,
+              size: file.size,
+            },
+          ])
+        }
+      }
+      reader.readAsDataURL(file)
+    })
+
+    event.target.value = ""
+  }
+
+  const handleRemoveAttachment = (index: number) => {
+    setAttachments((prev) => prev.filter((_, attachmentIndex) => attachmentIndex !== index))
+  }
 
   return (
     <div className="space-y-6" dir={direction}>
@@ -191,17 +278,86 @@ export default function AIAssistantPage() {
               )}
             </div>
 
-            <form onSubmit={handleSubmit} className="p-4 border-t">
+            <form onSubmit={handleFormSubmit} className="p-4 border-t space-y-3">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleFileSelection}
+                className="hidden"
+              />
+
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs text-muted-foreground">
+                <span>{attachmentHelper}</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="gap-2"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={attachments.length >= 4 || isLoading}
+                >
+                  <Upload className="h-4 w-4" />
+                  {addImageLabel}
+                </Button>
+              </div>
+
+              {attachments.length > 0 && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {attachments.map((attachment, index) => (
+                    <div
+                      key={`${attachment.name}-${index}`}
+                      className="relative rounded-lg border border-primary/20 bg-muted/40 p-3 pr-9"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveAttachment(index)}
+                        className="absolute right-2 top-2 rounded-full bg-background/80 p-1 text-muted-foreground hover:text-destructive"
+                        aria-label={isArabic ? "إزالة الصورة" : "Remove image"}
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                      <div className="flex items-center gap-3">
+                        <div className="h-12 w-12 overflow-hidden rounded-md border border-primary/10 bg-background/60">
+                          <img
+                            src={attachment.data}
+                            alt={attachment.name}
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium">{attachment.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {(attachment.size / 1024).toFixed(1)} KB • {attachment.type || "image"}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <Input
                   value={input}
                   onChange={handleInputChange}
-                  placeholder={t("ai_assistant.placeholder")}
+                  placeholder={
+                    attachments.length > 0
+                      ? isArabic
+                        ? "اشرح الصور المرفوعة أو اترك الحقل فارغاً للتحليل التلقائي"
+                        : "Add notes about the uploaded imagery or leave blank for automatic analysis"
+                      : t("ai_assistant.placeholder")
+                  }
                   disabled={isLoading}
                   className="flex-1"
                   dir={direction}
                 />
-                <Button type="submit" disabled={isLoading || !input?.trim()} className="gap-2">
+                <Button
+                  type="submit"
+                  disabled={isLoading || (!input?.trim() && attachments.length === 0)}
+                  className="gap-2"
+                >
                   {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                   {t("ai_assistant.send")}
                 </Button>
@@ -227,7 +383,8 @@ export default function AIAssistantPage() {
                     <p className="text-sm font-medium line-clamp-2 mb-1">{chat.message}</p>
                     <p className="text-xs text-muted-foreground">
                       {new Date(chat.created_at).toLocaleDateString(
-                        language === "ar" ? "ar-EG" : "en-US",
+                        isArabic ? "ar-EG" : "en-US",
+                        { dateStyle: "medium", timeStyle: "short" },
                       )}
                     </p>
                   </div>

@@ -44,6 +44,7 @@ export function FarmAnalyticsMap({ selectedFieldId, onFieldSelect, height = 520 
   const mapContainerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const mapReadyRef = useRef(false)
+  const usingFallbackRef = useRef(provider !== "eosda")
 
   const styleSpecification = useMemo<StyleSpecification | string>(() => {
     if (!satelliteTiles) {
@@ -90,8 +91,27 @@ export function FarmAnalyticsMap({ selectedFieldId, onFieldSelect, height = 520 
 
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right")
 
+    map.on("error", (event) => {
+      if (
+        provider === "eosda" &&
+        !usingFallbackRef.current &&
+        (event?.sourceId === "satellite" || event?.source?.id === "satellite")
+      ) {
+        const satelliteSource = map.getSource("satellite") as (maplibregl.RasterSource & {
+          setTiles?: (tiles: string[]) => void
+        }) | undefined
+
+        if (satelliteSource?.setTiles) {
+          console.warn("[FarmAnalyticsMap] EOSDA tiles unavailable, switching to Esri fallback")
+          satelliteSource.setTiles([ESRI_TILE_URL])
+          usingFallbackRef.current = true
+          map.triggerRepaint()
+        }
+      }
+    })
+
     map.on("styledata", () => {
-      if (satelliteTiles && provider === "esri") {
+      if (provider === "esri" || usingFallbackRef.current) {
         map.setPaintProperty("satellite-base", "raster-brightness-max", 1.05)
         map.setPaintProperty("satellite-base", "raster-contrast", 0.05)
       }
@@ -211,6 +231,7 @@ export function FarmAnalyticsMap({ selectedFieldId, onFieldSelect, height = 520 
       map.remove()
       mapRef.current = null
       mapReadyRef.current = false
+      usingFallbackRef.current = provider !== "eosda"
     }
   }, [onFieldSelect, styleSpecification])
 

@@ -21,15 +21,32 @@ export class AIProviderRegistry {
   }
 
   private initializeProviders() {
-    if (process.env.OPENAI_API_KEY) {
-      const modelName = process.env.OPENAI_MODEL || "gpt-4o-mini"
-      const openaiClient = createOpenAI({
-        apiKey: process.env.OPENAI_API_KEY,
+    const registered: AIProvider[] = []
+
+    if (process.env.AI_GATEWAY_API_KEY && process.env.AI_GATEWAY_URL) {
+      const modelName = process.env.AI_GATEWAY_MODEL || "gpt-4o-mini"
+      const gatewayClient = createOpenAI({
+        apiKey: process.env.AI_GATEWAY_API_KEY,
+        baseURL: process.env.AI_GATEWAY_URL,
       })
-      this.providers.push({
-        name: "openai",
+      registered.push({
+        name: "gateway",
         model: modelName,
-        client: openaiClient(modelName),
+        client: gatewayClient(modelName),
+        isAvailable: true,
+      })
+    }
+
+    if (process.env.GROK_API_KEY) {
+      const modelName = process.env.GROK_MODEL || "grok-2-latest"
+      const grokClient = createOpenAI({
+        apiKey: process.env.GROK_API_KEY,
+        baseURL: process.env.GROK_BASE_URL || "https://api.x.ai/v1",
+      })
+      registered.push({
+        name: "grok",
+        model: modelName,
+        client: grokClient(modelName),
         isAvailable: true,
       })
     }
@@ -39,10 +56,23 @@ export class AIProviderRegistry {
       const groqClient = createGroq({
         apiKey: process.env.GROQ_API_KEY,
       })
-      this.providers.push({
+      registered.push({
         name: "groq",
         model: modelName,
         client: groqClient(modelName),
+        isAvailable: true,
+      })
+    }
+
+    if (process.env.OPENAI_API_KEY) {
+      const modelName = process.env.OPENAI_MODEL || "gpt-4o-mini"
+      const openaiClient = createOpenAI({
+        apiKey: process.env.OPENAI_API_KEY,
+      })
+      registered.push({
+        name: "openai",
+        model: modelName,
+        client: openaiClient(modelName),
         isAvailable: true,
       })
     }
@@ -52,13 +82,15 @@ export class AIProviderRegistry {
       const googleClient = createGoogleGenerativeAI({
         apiKey: process.env.GOOGLE_AI_API_KEY,
       })
-      this.providers.push({
+      registered.push({
         name: "google",
         model: modelName,
         client: googleClient(modelName),
         isAvailable: true,
       })
     }
+
+    this.providers = registered
 
     console.log(
       `[AI Registry] Initialized ${this.providers.length} providers:`,
@@ -138,6 +170,12 @@ export class AIProviderRegistry {
 
   public resetProviderIndex(): void {
     this.currentProviderIndex = 0
+  }
+
+  public restoreProviders(): void {
+    this.providers.forEach((provider) => {
+      provider.isAvailable = true
+    })
   }
 }
 
