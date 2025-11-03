@@ -52,7 +52,7 @@ export class AIProviderRegistry {
     }
 
     if (process.env.GROQ_API_KEY) {
-      const modelName = process.env.GROQ_MODEL || "llama-3.3-70b-versatile"
+      const modelName = process.env.GROQ_MODEL || "qwen/qwen3-32b"
       const groqClient = createGroq({
         apiKey: process.env.GROQ_API_KEY,
       })

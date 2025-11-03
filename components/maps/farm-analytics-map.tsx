@@ -1,258 +1,240 @@
 "use client"
 
-import { useEffect, useMemo, useRef } from "react"
-import maplibregl, { type StyleSpecification } from "maplibre-gl"
-import { demoFields } from "@/lib/maps/demo-fields"
+import { useEffect, useMemo, useRef, useState } from "react"
+import maplibregl from "maplibre-gl"
+import type { FeatureCollection, Polygon } from "geojson"
+import area from "@turf/area"
+
+interface FieldAnalytics {
+  id: string
+  name: string
+  geometry?: GeoJSON.Polygon | null
+  centroid?: [number, number] | null
+  ndvi?: number | null
+  moisture?: number | null
+  yieldPotential?: number | null
+  lastUpdated?: string | null
+}
 
 interface FarmAnalyticsMapProps {
+  fields?: FieldAnalytics[]
   selectedFieldId?: string | null
   onFieldSelect?: (fieldId: string) => void
   height?: number
 }
 
-const EOSDA_TILE_KEY =
-  process.env.NEXT_PUBLIC_EOSDA_TILE_API_KEY ?? process.env.NEXT_PUBLIC_EOSDA_API_KEY
-const DEFAULT_PROVIDER = (
-  process.env.NEXT_PUBLIC_SATELLITE_PROVIDER ??
-  process.env.NEXT_PUBLIC_DEFAULT_SATELLITE_PROVIDER ??
-  (EOSDA_TILE_KEY ? "eosda" : "esri")
-).toLowerCase()
+interface InternalFeatureProperties {
+  id: string
+  name: string
+  ndvi: number | null
+  moisture: number | null
+  yieldPotential: number | null
+  lastUpdated: string | null
+  areaHa: number | null
+}
 
-const ESRI_TILE_URL =
-  "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+const SATELLITE_STYLE = "https://demotiles.maplibre.org/style.json"
 
-const provider =
-  DEFAULT_PROVIDER === "eosda" && EOSDA_TILE_KEY
-    ? "eosda"
-    : DEFAULT_PROVIDER === "esri"
-      ? "esri"
-      : EOSDA_TILE_KEY
-        ? "eosda"
-        : "esri"
+function fallbackPolygon(center: [number, number], sizeMeters = 150): GeoJSON.Polygon {
+  const [lat, lng] = center
+  const earthCircumference = 40075017
+  const dLat = (sizeMeters / earthCircumference) * 360
+  const dLng = dLat / Math.cos((lat * Math.PI) / 180)
 
-const satelliteTiles =
-  provider === "eosda" && EOSDA_TILE_KEY
-    ? `https://tiles.eosda.com/v1/satellite/{z}/{x}/{y}?apikey=${EOSDA_TILE_KEY}`
-    : ESRI_TILE_URL
+  return {
+    type: "Polygon",
+    coordinates: [
+      [
+        [lng - dLng, lat - dLat],
+        [lng + dLng, lat - dLat],
+        [lng + dLng, lat + dLat],
+        [lng - dLng, lat + dLat],
+        [lng - dLng, lat - dLat],
+      ],
+    ],
+  }
+}
 
-const satelliteAttribution =
-  provider === "eosda"
-    ? "Imagery © EOS Data Analytics"
-    : "Imagery © Esri, Maxar, Earthstar Geographics"
+function computeCentroid(polygon: GeoJSON.Polygon): [number, number] {
+  const coords = polygon.coordinates[0]
+  let sumLat = 0
+  let sumLng = 0
+  let count = 0
+  coords.forEach(([lng, lat]) => {
+    sumLat += lat
+    sumLng += lng
+    count += 1
+  })
+  return [sumLat / count, sumLng / count]
+}
 
-export function FarmAnalyticsMap({ selectedFieldId, onFieldSelect, height = 520 }: FarmAnalyticsMapProps) {
-  const mapContainerRef = useRef<HTMLDivElement | null>(null)
-  const mapRef = useRef<maplibregl.Map | null>(null)
-  const mapReadyRef = useRef(false)
-  const usingFallbackRef = useRef(provider !== "eosda")
+function buildFeatureCollection(fields: FieldAnalytics[]): FeatureCollection<Polygon, InternalFeatureProperties> {
+  const features = fields.map((field, index) => {
+    let geometry = field.geometry ?? null
+    let centroid = field.centroid ?? null
 
-  const styleSpecification = useMemo<StyleSpecification | string>(() => {
-    if (!satelliteTiles) {
-      return "https://demotiles.maplibre.org/style.json"
+    if (!geometry) {
+      const fallbackCenter: [number, number] =
+        centroid ?? [(30.02 + index * 0.002) % 85, (31.23 + index * 0.002) % 180]
+      geometry = fallbackPolygon(fallbackCenter)
     }
+
+    if (!centroid) {
+      centroid = computeCentroid(geometry)
+    }
+
+    const areaHa = geometry ? area(geometry) / 10_000 : null
 
     return {
-      version: 8,
-      glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
-      sources: {
-        satellite: {
-          type: "raster",
-          tiles: [satelliteTiles],
-          tileSize: 256,
-          attribution: satelliteAttribution,
-        },
+      type: "Feature" as const,
+      geometry,
+      properties: {
+        id: field.id,
+        name: field.name,
+        ndvi: field.ndvi ?? null,
+        moisture: field.moisture ?? null,
+        yieldPotential: field.yieldPotential ?? null,
+        lastUpdated: field.lastUpdated ?? null,
+        areaHa,
       },
-      layers: [
-        {
-          id: "satellite-base",
-          type: "raster",
-          source: "satellite",
-          minzoom: 0,
-          maxzoom: 22,
-        },
-      ],
     }
-  }, [])
+  })
+
+  return {
+    type: "FeatureCollection",
+    features,
+  }
+}
+
+export function FarmAnalyticsMap({
+  fields = [],
+  selectedFieldId,
+  onFieldSelect,
+  height = 520,
+}: FarmAnalyticsMapProps) {
+  const mapContainerRef = useRef<HTMLDivElement | null>(null)
+  const mapRef = useRef<maplibregl.Map | null>(null)
+  const [isReady, setIsReady] = useState(false)
+
+  const featureCollection = useMemo(() => buildFeatureCollection(fields), [fields])
+
+  const defaultCenter = useMemo<[number, number]>(() => {
+    if (featureCollection.features.length === 0) return [30.0444, 31.2357]
+    const first = featureCollection.features[0]
+    return computeCentroid(first.geometry)
+  }, [featureCollection])
 
   useEffect(() => {
     if (!mapContainerRef.current) return
 
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
-      style: styleSpecification,
-      center: demoFields[0]?.center ?? [31.2357, 30.0444],
-      zoom: 11,
-      pitch: 55,
-      bearing: -20,
-      antialias: true,
+      style: SATELLITE_STYLE,
+      center: defaultCenter.slice().reverse() as [number, number],
+      zoom: 12,
+      attributionControl: false,
     })
 
     mapRef.current = map
 
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right")
-
-    map.on("error", (event) => {
-      if (
-        provider === "eosda" &&
-        !usingFallbackRef.current &&
-        (event?.sourceId === "satellite" || event?.source?.id === "satellite")
-      ) {
-        const satelliteSource = map.getSource("satellite") as (maplibregl.RasterSource & {
-          setTiles?: (tiles: string[]) => void
-        }) | undefined
-
-        if (satelliteSource?.setTiles) {
-          console.warn("[FarmAnalyticsMap] EOSDA tiles unavailable, switching to Esri fallback")
-          satelliteSource.setTiles([ESRI_TILE_URL])
-          usingFallbackRef.current = true
-          map.triggerRepaint()
-        }
-      }
-    })
-
-    map.on("styledata", () => {
-      if (provider === "esri" || usingFallbackRef.current) {
-        map.setPaintProperty("satellite-base", "raster-brightness-max", 1.05)
-        map.setPaintProperty("satellite-base", "raster-contrast", 0.05)
-      }
-    })
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), "top-right")
 
     map.on("load", () => {
-      mapReadyRef.current = true
-
-      if (satelliteTiles) {
-        map.setFog({
-          "range": [0.5, 10],
-          "color": "rgba(11, 25, 45, 0.6)",
-          "horizon-blend": 0.15,
-        })
-      }
-
-      // Note: Terrain disabled as demo tiles may not be available
-      // Uncomment and configure with valid terrain source if needed
-      // map.addSource("terrain-dem", {
-      //   type: "raster-dem",
-      //   url: "https://demotiles.maplibre.org/terrain-tiles/tiles.json",
-      //   tileSize: 256,
-      //   maxzoom: 14,
-      // })
-      // map.setTerrain({ source: "terrain-dem", exaggeration: 1.4 })
-
-      const geojson = {
-        type: "FeatureCollection" as const,
-        features: demoFields.map((field) => ({
-          type: "Feature" as const,
-          id: field.id,
-          properties: {
-            id: field.id,
-            name: field.name,
-            crop: field.crop,
-            ndvi: field.ndvi,
-            health: field.health,
-            yield: field.yieldPotential,
-          },
-          geometry: {
-            type: "Polygon" as const,
-            coordinates: [field.polygon],
-          },
-        })),
-      }
-
-      if (!map.getSource("farm-fields")) {
-        map.addSource("farm-fields", {
-          type: "geojson",
-          data: geojson,
-          promoteId: "id",
-        })
-      }
+      map.addSource("fields-polygons", {
+        type: "geojson",
+        data: featureCollection,
+      })
 
       map.addLayer({
-        id: "field-extrusions",
-        type: "fill-extrusion",
-        source: "farm-fields",
+        id: "field-fill",
+        type: "fill",
+        source: "fields-polygons",
         paint: {
-          "fill-extrusion-color": [
-            "interpolate",
-            ["linear"],
-            ["get", "ndvi"],
-            0.4,
-            "#f59e0b",
-            0.6,
-            "#84cc16",
-            0.8,
-            "#22c55e",
-            1,
-            "#16a34a",
+          "fill-color": [
+            "case",
+            ["has", "ndvi"],
+            [
+              "interpolate",
+              ["linear"],
+              ["coalesce", ["get", "ndvi"], 0],
+              0,
+              "#ef4444",
+              0.4,
+              "#fbbf24",
+              0.7,
+              "#34d399",
+              1,
+              "#22c55e",
+            ],
+            "#0ea5e9",
           ],
-          "fill-extrusion-height": ["*", ["get", "yield"], 6],
-          "fill-extrusion-opacity": 0.82,
+          "fill-opacity": 0.45,
         },
       })
 
       map.addLayer({
         id: "field-outline",
         type: "line",
-        source: "farm-fields",
+        source: "fields-polygons",
         paint: {
-          "line-color": "#10b981",
-          "line-width": 1.5,
-          "line-opacity": 0.8,
+          "line-color": [
+            "case",
+            ["==", ["get", "id"], selectedFieldId ?? ""],
+            "#22d3ee",
+            "#fb7185",
+          ],
+          "line-width": [
+            "case",
+            ["==", ["get", "id"], selectedFieldId ?? ""],
+            4,
+            2,
+          ],
         },
       })
 
-      map.addLayer({
-        id: "field-selected",
-        type: "line",
-        source: "farm-fields",
-        paint: {
-          "line-color": "#38bdf8",
-          "line-width": 3,
-        },
-        filter: ["==", ["get", "id"], ""],
-      })
-
-      map.on("click", "field-extrusions", (event) => {
+      map.on("click", "field-fill", (event) => {
         const feature = event.features?.[0]
-        if (feature?.id) {
-          onFieldSelect?.(String(feature.id))
+        if (feature?.properties?.id && onFieldSelect) {
+          onFieldSelect(String(feature.properties.id))
         }
       })
 
-      map.on("mousemove", "field-extrusions", () => {
-        map.getCanvas().style.cursor = "pointer"
-      })
-
-      map.on("mouseleave", "field-extrusions", () => {
-        map.getCanvas().style.cursor = ""
-      })
+      setIsReady(true)
     })
 
     return () => {
       map.remove()
       mapRef.current = null
-      mapReadyRef.current = false
-      usingFallbackRef.current = provider !== "eosda"
     }
-  }, [onFieldSelect, styleSpecification])
+  }, [defaultCenter, featureCollection, onFieldSelect, selectedFieldId])
 
   useEffect(() => {
-    if (!mapRef.current || !mapReadyRef.current) return
+    if (!isReady || !mapRef.current) return
     const map = mapRef.current
-    if (map.getLayer("field-selected")) {
-      map.setFilter("field-selected", ["==", ["get", "id"], selectedFieldId ?? ""])
+    const source = map.getSource("fields-polygons") as maplibregl.GeoJSONSource | undefined
+    if (source) {
+      source.setData(featureCollection)
     }
 
-    const field = demoFields.find((item) => item.id === selectedFieldId)
-    if (field) {
-      map.easeTo({
-        center: field.center,
-        zoom: 13,
-        duration: 900,
-        essential: true,
-      })
+    if (selectedFieldId) {
+      const targetFeature = featureCollection.features.find(
+        (feature) => feature.properties?.id === selectedFieldId,
+      )
+      if (targetFeature) {
+        const bounds = new maplibregl.LngLatBounds()
+        targetFeature.geometry.coordinates[0].forEach(([lng, lat]) => bounds.extend([lng, lat]))
+        if (bounds.isValid()) {
+          map.fitBounds(bounds, { padding: 60, duration: 600 })
+        }
+      }
     }
-  }, [selectedFieldId])
+  }, [featureCollection, isReady, selectedFieldId])
 
-  return <div ref={mapContainerRef} className="w-full rounded-3xl border border-white/10" style={{ height }} />
+  return (
+    <div
+      ref={mapContainerRef}
+      className="w-full overflow-hidden rounded-3xl border border-white/10 shadow-3xl"
+      style={{ height }}
+    />
+  )
 }
-

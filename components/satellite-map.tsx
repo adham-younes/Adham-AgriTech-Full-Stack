@@ -42,6 +42,7 @@ interface SatelliteMapProps {
   height?: string
   showControls?: boolean
   allowProviderSwitch?: boolean
+  showGeolocate?: boolean
   onLocationSelect?: (lat: number, lng: number) => void
 }
 
@@ -70,6 +71,7 @@ export function SatelliteMap({
   height = "400px",
   showControls = false,
   allowProviderSwitch = true,
+  showGeolocate = false,
   onLocationSelect,
 }: SatelliteMapProps) {
   const initialCenter = useMemo(() => {
@@ -83,6 +85,7 @@ export function SatelliteMap({
   const [selectedLocation, setSelectedLocation] = useState<[number, number] | null>(null)
   const [satelliteProvider, setSatelliteProvider] = useState<SatelliteProvider>(initialProvider)
   const [providerAlert, setProviderAlert] = useState<ProviderAlert>(initialProviderAlert)
+  const [isLocating, setIsLocating] = useState(false)
 
   useEffect(() => {
     console.log(`[SatelliteMap] Using provider: ${satelliteProvider}`)
@@ -216,6 +219,36 @@ export function SatelliteMap({
     return health
   }
 
+  const handleUseMyLocation = () => {
+    if (!showGeolocate) return
+    if (typeof window === "undefined" || !navigator.geolocation) {
+      setProviderAlert("tile-error")
+      console.warn("[SatelliteMap] Geolocation not supported on this device")
+      return
+    }
+
+    setIsLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const coords: [number, number] = [position.coords.latitude, position.coords.longitude]
+        setMapCenter(coords)
+        setSelectedLocation(coords)
+        onLocationSelect?.(coords[0], coords[1])
+        setIsLocating(false)
+      },
+      (error) => {
+        console.error("[SatelliteMap] Geolocation error:", error)
+        setIsLocating(false)
+        setProviderAlert("tile-error")
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 8000,
+        maximumAge: 0,
+      },
+    )
+  }
+
   return (
     <div className="w-full">
       {/* Provider Info */}
@@ -272,6 +305,30 @@ export function SatelliteMap({
               {activeLabels.actions.esri}
             </button>
           </div>
+        </div>
+      )}
+
+      {showGeolocate && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <button
+            type="button"
+            onClick={handleUseMyLocation}
+            className="rounded-full bg-primary/20 px-3 py-1 font-medium text-primary transition hover:bg-primary/30 disabled:opacity-60"
+            disabled={isLocating}
+          >
+            {isLocating
+              ? lang === "ar"
+                ? "جاري تحديد موقعك..."
+                : "Locating..."
+              : lang === "ar"
+                ? "استخدم موقعي الحالي"
+                : "Use my current location"}
+          </button>
+          <span>
+            {lang === "ar"
+              ? "انقر على الخريطة لتحديد الحقل أو استخدم موقعك الحالي."
+              : "Tap the map to drop a pin or use your current location."}
+          </span>
         </div>
       )}
 
