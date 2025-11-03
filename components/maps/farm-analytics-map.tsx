@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useRef } from "react"
-import maplibregl from "maplibre-gl"
+import { useEffect, useMemo, useRef } from "react"
+import maplibregl, { type StyleSpecification } from "maplibre-gl"
 import { demoFields } from "@/lib/maps/demo-fields"
 
 interface FarmAnalyticsMapProps {
@@ -10,17 +10,75 @@ interface FarmAnalyticsMapProps {
   height?: number
 }
 
+const EOSDA_TILE_KEY =
+  process.env.NEXT_PUBLIC_EOSDA_TILE_API_KEY ?? process.env.NEXT_PUBLIC_EOSDA_API_KEY
+const DEFAULT_PROVIDER = (
+  process.env.NEXT_PUBLIC_SATELLITE_PROVIDER ??
+  process.env.NEXT_PUBLIC_DEFAULT_SATELLITE_PROVIDER ??
+  (EOSDA_TILE_KEY ? "eosda" : "esri")
+).toLowerCase()
+
+const ESRI_TILE_URL =
+  "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+
+const provider =
+  DEFAULT_PROVIDER === "eosda" && EOSDA_TILE_KEY
+    ? "eosda"
+    : DEFAULT_PROVIDER === "esri"
+      ? "esri"
+      : EOSDA_TILE_KEY
+        ? "eosda"
+        : "esri"
+
+const satelliteTiles =
+  provider === "eosda" && EOSDA_TILE_KEY
+    ? `https://tiles.eosda.com/v1/satellite/{z}/{x}/{y}?apikey=${EOSDA_TILE_KEY}`
+    : ESRI_TILE_URL
+
+const satelliteAttribution =
+  provider === "eosda"
+    ? "Imagery © EOS Data Analytics"
+    : "Imagery © Esri, Maxar, Earthstar Geographics"
+
 export function FarmAnalyticsMap({ selectedFieldId, onFieldSelect, height = 520 }: FarmAnalyticsMapProps) {
   const mapContainerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const mapReadyRef = useRef(false)
+
+  const styleSpecification = useMemo<StyleSpecification | string>(() => {
+    if (!satelliteTiles) {
+      return "https://demotiles.maplibre.org/style.json"
+    }
+
+    return {
+      version: 8,
+      glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
+      sources: {
+        satellite: {
+          type: "raster",
+          tiles: [satelliteTiles],
+          tileSize: 256,
+          attribution: satelliteAttribution,
+        },
+      },
+      layers: [
+        {
+          id: "satellite-base",
+          type: "raster",
+          source: "satellite",
+          minzoom: 0,
+          maxzoom: 22,
+        },
+      ],
+    }
+  }, [])
 
   useEffect(() => {
     if (!mapContainerRef.current) return
 
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
-      style: "https://demotiles.maplibre.org/style.json",
+      style: styleSpecification,
       center: demoFields[0]?.center ?? [31.2357, 30.0444],
       zoom: 11,
       pitch: 55,
@@ -32,8 +90,23 @@ export function FarmAnalyticsMap({ selectedFieldId, onFieldSelect, height = 520 
 
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right")
 
+    map.on("styledata", () => {
+      if (satelliteTiles && provider === "esri") {
+        map.setPaintProperty("satellite-base", "raster-brightness-max", 1.05)
+        map.setPaintProperty("satellite-base", "raster-contrast", 0.05)
+      }
+    })
+
     map.on("load", () => {
       mapReadyRef.current = true
+
+      if (satelliteTiles) {
+        map.setFog({
+          "range": [0.5, 10],
+          "color": "rgba(11, 25, 45, 0.6)",
+          "horizon-blend": 0.15,
+        })
+      }
 
       // Note: Terrain disabled as demo tiles may not be available
       // Uncomment and configure with valid terrain source if needed
@@ -139,7 +212,7 @@ export function FarmAnalyticsMap({ selectedFieldId, onFieldSelect, height = 520 
       mapRef.current = null
       mapReadyRef.current = false
     }
-  }, [onFieldSelect])
+  }, [onFieldSelect, styleSpecification])
 
   useEffect(() => {
     if (!mapRef.current || !mapReadyRef.current) return

@@ -69,13 +69,23 @@ export default function PartnersPage() {
             {agriPartners.map((partner) => (
               <div key={partner.name} className="glass-card hover-lift group rounded-2xl p-8">
                 <div className="mb-6 flex h-20 w-full items-center justify-center">
-                  <Image
-                    src={partner.logo || "/placeholder.svg"}
-                    alt={partner.name}
-                    width={140}
-                    height={50}
-                    className="h-auto w-full max-w-[140px] object-contain opacity-70 transition-opacity group-hover:opacity-100"
-                  />
+                  {partner.logo ? (
+                    <Image
+                      src={partner.logo}
+                      alt={partner.name}
+                      width={140}
+                      height={50}
+                      className="h-auto w-full max-w-[140px] object-contain opacity-70 transition-opacity group-hover:opacity-100"
+                    />
+                  ) : (
+                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary shadow-inner">
+                      {partner.name
+                        .split(" ")
+                        .slice(0, 2)
+                        .map((part) => part.charAt(0))
+                        .join("")}
+                    </div>
+                  )}
                 </div>
                 <h3 className="mb-2 text-center text-lg font-semibold">{partner.name}</h3>
                 <p className="mb-4 text-center text-sm text-muted-foreground">{partner.description}</p>
@@ -131,43 +141,53 @@ export default function PartnersPage() {
 
 const techPartners = [
   {
-    name: "Google Earth Engine",
-    logo: "https://www.gstatic.com/images/branding/product/1x/earth_engine_64dp.png",
-    description: "خدمات الأقمار الصناعية والتحليل الجغرافي",
-  },
-  {
     name: "OpenAI",
-    logo: "https://cdn.openai.com/API/docs/images/openai-logo.png",
-    description: "الذكاء الاصطناعي والمساعد الذكي",
+    logo: "/partners/global/openai.svg",
+    description: "نموذج المساعد الذكي المتخصص بالزراعة",
   },
   {
-    name: "Microsoft Azure",
-    logo: "https://www.microsoft.com/favicon.ico",
-    description: "الحوسبة السحابية والبنية التحتية",
+    name: "Google Earth Engine",
+    logo: "/partners/global/google-earth-engine.svg",
+    description: "تحليل جغرافي متقدم ودمج بيانات الأقمار الصناعية",
   },
   {
-    name: "Ethereum",
-    logo: "https://ethereum.org/favicon.ico",
-    description: "تقنية البلوكتشين والعقود الذكية",
+    name: "NASA",
+    logo: "/partners/global/nasa.svg",
+    description: "صور أقمار صناعية عالية الدقة لرصد الغطاء النباتي",
+  },
+  {
+    name: "EOS Data Analytics",
+    logo: "/partners/global/eosda.svg",
+    description: "تحليلات NDVI والكلوروفيل للمحاصيل المصرية",
+  },
+  {
+    name: "Planet Labs",
+    logo: "/partners/global/planet.svg",
+    description: "صور يومية فائقة الدقة لمتابعة الحقول لحظة بلحظة",
+  },
+  {
+    name: "Copernicus Sentinel",
+    logo: "/partners/global/sentinel.png",
+    description: "تغطية شاملة للمزارع عبر برنامج Sentinel الأوروبي",
   },
 ]
 
 const agriPartners = [
   {
     name: "وزارة الزراعة المصرية",
-    logo: "https://www.agr.gov.eg/favicon.ico",
-    description: "الشريك الحكومي الرسمي",
+    logo: null,
+    description: "الشريك الحكومي الداعم للمنصة",
     services: ["الدعم الفني", "التدريب", "الإرشاد الزراعي"],
   },
   {
     name: "شركة الأسمدة المصرية",
-    logo: "https://www.efco.com.eg/favicon.ico",
+    logo: null,
     description: "توريد الأسمدة والمبيدات",
     services: ["أسمدة عضوية", "مبيدات آمنة", "استشارات"],
   },
   {
     name: "بنك التنمية الزراعي",
-    logo: "https://www.adb.gov.eg/favicon.ico",
+    logo: null,
     description: "التمويل والقروض الزراعية",
     services: ["قروض ميسرة", "تأمين المحاصيل", "دعم مالي"],
   },

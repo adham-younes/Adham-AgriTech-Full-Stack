@@ -9,9 +9,10 @@ import "leaflet/dist/leaflet.css"
 type SatelliteProvider = "eosda" | "esri"
 type ProviderAlert = "missing-key" | "tile-error" | null
 
-const EOSDA_TILE_API_KEY = process.env.NEXT_PUBLIC_EOSDA_TILE_API_KEY
-const EOSDA_TILE_URL = EOSDA_TILE_API_KEY
-  ? `https://tiles.eosda.com/v1/satellite/{z}/{x}/{y}?apikey=${EOSDA_TILE_API_KEY}`
+const EOSDA_PUBLIC_KEY =
+  process.env.NEXT_PUBLIC_EOSDA_TILE_API_KEY ?? process.env.NEXT_PUBLIC_EOSDA_API_KEY
+const EOSDA_TILE_URL = EOSDA_PUBLIC_KEY
+  ? `https://tiles.eosda.com/v1/satellite/{z}/{x}/{y}?apikey=${EOSDA_PUBLIC_KEY}`
   : null
 const ESRI_TILE_URL =
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
@@ -40,6 +41,7 @@ interface SatelliteMapProps {
   zoom?: number
   height?: string
   showControls?: boolean
+  allowProviderSwitch?: boolean
   onLocationSelect?: (lat: number, lng: number) => void
 }
 
@@ -67,6 +69,7 @@ export function SatelliteMap({
   zoom = 13,
   height = "400px",
   showControls = false,
+  allowProviderSwitch = true,
   onLocationSelect,
 }: SatelliteMapProps) {
   const initialCenter = useMemo(() => {
@@ -139,6 +142,11 @@ export function SatelliteMap({
         missingKey: "مفتاح EOSDA غير مهيأ، تم استخدام النسخة الاحتياطية",
         tileError: "تعذر تحميل بلاطات EOSDA، تم التحويل إلى النسخة الاحتياطية",
       },
+      actions: {
+        selectProvider: "اختيار مزود الصور",
+        eosda: "صور EOSDA",
+        esri: "صور Esri",
+      },
       healthStatuses: {
         excellent: "ممتاز",
         good: "جيد",
@@ -161,6 +169,11 @@ export function SatelliteMap({
       providerAlerts: {
         missingKey: "EOSDA tile key missing, using fallback imagery",
         tileError: "Failed to load EOSDA tiles, switched to fallback",
+      },
+      actions: {
+        selectProvider: "Select imagery provider",
+        eosda: "EOSDA imagery",
+        esri: "Esri imagery",
       },
       healthStatuses: {
         excellent: "Excellent",
@@ -224,6 +237,43 @@ export function SatelliteMap({
           )}
         </div>
       </div>
+
+      {allowProviderSwitch && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span className="font-medium">{activeLabels.actions.selectProvider}</span>
+          <div className="flex gap-2 rounded-full border border-primary/30 bg-background/80 p-1">
+            <button
+              type="button"
+              onClick={() => {
+                if (EOSDA_TILE_URL) {
+                  setSatelliteProvider("eosda")
+                } else {
+                  setProviderAlert("missing-key")
+                }
+              }}
+              className={`rounded-full px-3 py-1 transition ${
+                satelliteProvider === "eosda"
+                  ? "bg-primary text-primary-foreground shadow"
+                  : "text-muted-foreground hover:text-primary"
+              }`}
+              disabled={!EOSDA_TILE_URL}
+            >
+              {activeLabels.actions.eosda}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSatelliteProvider("esri")}
+              className={`rounded-full px-3 py-1 transition ${
+                satelliteProvider === "esri"
+                  ? "bg-primary text-primary-foreground shadow"
+                  : "text-muted-foreground hover:text-primary"
+              }`}
+            >
+              {activeLabels.actions.esri}
+            </button>
+          </div>
+        </div>
+      )}
 
       {showControls && (
         <div className="mb-4 flex flex-wrap gap-2">
