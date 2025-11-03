@@ -201,7 +201,7 @@ export default function AIAssistantPage() {
                   className="flex-1"
                   dir={direction}
                 />
-                <Button type="submit" disabled={isLoading || !input.trim()} className="gap-2">
+                <Button type="submit" disabled={isLoading || !input?.trim()} className="gap-2">
                   {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                   {t("ai_assistant.send")}
                 </Button>

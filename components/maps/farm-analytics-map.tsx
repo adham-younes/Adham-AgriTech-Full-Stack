@@ -35,26 +35,15 @@ export function FarmAnalyticsMap({ selectedFieldId, onFieldSelect, height = 520 
     map.on("load", () => {
       mapReadyRef.current = true
 
-      map.addSource("terrain-dem", {
-        type: "raster-dem",
-        url: "https://demotiles.maplibre.org/terrain-dem/tiles.json",
-        tileSize: 256,
-        maxzoom: 14,
-      })
-
-      map.setTerrain({ source: "terrain-dem", exaggeration: 1.4 })
-
-      if (!map.getLayer("sky")) {
-        map.addLayer({
-          id: "sky",
-          type: "sky",
-          paint: {
-            "sky-type": "atmosphere",
-            "sky-atmosphere-sun": [0.0, 0.0],
-            "sky-atmosphere-sun-intensity": 15,
-          },
-        })
-      }
+      // Note: Terrain disabled as demo tiles may not be available
+      // Uncomment and configure with valid terrain source if needed
+      // map.addSource("terrain-dem", {
+      //   type: "raster-dem",
+      //   url: "https://demotiles.maplibre.org/terrain-tiles/tiles.json",
+      //   tileSize: 256,
+      //   maxzoom: 14,
+      // })
+      // map.setTerrain({ source: "terrain-dem", exaggeration: 1.4 })
 
       const geojson = {
         type: "FeatureCollection" as const,
