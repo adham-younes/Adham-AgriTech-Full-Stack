@@ -57,37 +57,67 @@ function makeRequest(url, options = {}) {
   });
 }
 
+function requireEnv(variable, { service, docs }) {
+  const value = process.env[variable];
+  if (!value || value.trim().length === 0) {
+    log(`⚠️  ${service}: Missing ${variable}, skipping test`, 'yellow');
+    if (docs) {
+      log(`   See: ${docs}`, 'yellow');
+    }
+    return null;
+  }
+  return value;
+}
+
 async function testSupabase() {
+  log('\n🔍 Testing Supabase...', 'blue');
+  const supabaseKey = requireEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', {
+    service: 'Supabase',
+    docs: 'https://supabase.com/dashboard/project/_/settings/api'
+  });
+
+  if (!supabaseKey) {
+    return { status: 'skipped' };
+  }
+
   try {
-    log('\n🔍 Testing Supabase...', 'blue');
     const response = await makeRequest('https://mxnkwudqxtgduhenrgvm.supabase.co/rest/v1/', {
       headers: {
-        'apikey': process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-        'Authorization': `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`
+        'apikey': supabaseKey,
+        'Authorization': `Bearer ${supabaseKey}`
       }
     });
-    
+
     if (response.status === 200) {
       log('✅ Supabase: Working perfectly!', 'green');
-      return true;
-    } else {
-      log(`❌ Supabase: Error ${response.status}`, 'red');
-      return false;
+      return { status: 'passed' };
     }
+
+    log(`❌ Supabase: Error ${response.status}`, 'red');
+    return { status: 'failed' };
   } catch (error) {
     log(`❌ Supabase: ${error.message}`, 'red');
-    return false;
+    return { status: 'failed' };
   }
 }
 
 async function testOpenAI() {
+  log('\n🤖 Testing OpenAI...', 'blue');
+  const apiKey = requireEnv('OPENAI_API_KEY', {
+    service: 'OpenAI',
+    docs: 'https://platform.openai.com/account/api-keys'
+  });
+
+  if (!apiKey) {
+    return { status: 'skipped' };
+  }
+
   try {
-    log('\n🤖 Testing OpenAI...', 'blue');
     const response = await makeRequest('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`
+        'Authorization': `Bearer ${apiKey}`
       },
       body: JSON.stringify({
         model: 'gpt-4o-mini',
@@ -95,19 +125,19 @@ async function testOpenAI() {
         max_tokens: 50
       })
     });
-    
+
     if (response.status === 200 && response.data.choices) {
       log('✅ OpenAI: Working perfectly!', 'green');
       log(`   Response: ${response.data.choices[0].message.content}`, 'green');
-      return true;
-    } else {
-      log(`❌ OpenAI: Error ${response.status}`, 'red');
-      log(`   Response: ${JSON.stringify(response.data)}`, 'red');
-      return false;
+      return { status: 'passed' };
     }
+
+    log(`❌ OpenAI: Error ${response.status}`, 'red');
+    log(`   Response: ${JSON.stringify(response.data)}`, 'red');
+    return { status: 'failed' };
   } catch (error) {
     log(`❌ OpenAI: ${error.message}`, 'red');
-    return false;
+    return { status: 'failed' };
   }
 }
 
@@ -126,67 +156,88 @@ async function testInfura() {
         id: 1
       })
     });
-    
+
     if (response.status === 200 && response.data.result) {
       log('✅ Infura: Working perfectly!', 'green');
       log(`   Latest block: ${parseInt(response.data.result, 16)}`, 'green');
-      return true;
-    } else {
-      log(`❌ Infura: Error ${response.status}`, 'red');
-      return false;
+      return { status: 'passed' };
     }
+
+    log(`❌ Infura: Error ${response.status}`, 'red');
+    return { status: 'failed' };
   } catch (error) {
-    log(`❌ Infura: ${error.message}`, 'red');
-    return false;
+    const rawMessage = error?.message || error;
+    const message = typeof rawMessage === 'string' ? rawMessage : String(rawMessage);
+    if (message.includes('AggregateError')) {
+      log('⚠️  Infura: Network error occurred, skipping test', 'yellow');
+      return { status: 'skipped', error: message };
+    }
+
+    log(`❌ Infura: ${message}`, 'red');
+    return { status: 'failed', error: message };
   }
 }
 
 async function testEtherscan() {
+  log('\n🔍 Testing Etherscan...', 'blue');
+  const apiKey = requireEnv('NEXT_PUBLIC_ETHERSCAN_API_KEY', {
+    service: 'Etherscan',
+    docs: 'https://docs.etherscan.io/getting-started/viewing-api-usage-statistics'
+  });
+
+  if (!apiKey) {
+    return { status: 'skipped' };
+  }
+
   try {
-    log('\n🔍 Testing Etherscan...', 'blue');
-    const response = await makeRequest(`https://api-sepolia.etherscan.io/api?module=account&action=balance&address=0xAff150d1F86D37c13b6b764f3F62569f4fE27c89&apikey=${process.env.NEXT_PUBLIC_ETHERSCAN_API_KEY}`);
-    
+    const response = await makeRequest(`https://api-sepolia.etherscan.io/api?module=account&action=balance&address=0xAff150d1F86D37c13b6b764f3F62569f4fE27c89&apikey=${apiKey}`);
+
     if (response.status === 200) {
       if (response.data.status === '1') {
         log('✅ Etherscan: Working perfectly!', 'green');
         log(`   Balance: ${response.data.result} wei`, 'green');
-        return true;
-      } else {
-        log(`⚠️  Etherscan: ${response.data.message}`, 'yellow');
-        return false;
+        return { status: 'passed' };
       }
-    } else {
-      log(`❌ Etherscan: Error ${response.status}`, 'red');
-      return false;
+
+      log(`⚠️  Etherscan: ${response.data.message}`, 'yellow');
+      return { status: 'failed' };
     }
+
+    log(`❌ Etherscan: Error ${response.status}`, 'red');
+    return { status: 'failed' };
   } catch (error) {
     log(`❌ Etherscan: ${error.message}`, 'red');
-    return false;
+    return { status: 'failed' };
   }
 }
 
 async function testOpenWeather() {
+  log('\n🌤️  Testing OpenWeather...', 'blue');
+  const apiKey = requireEnv('OPENWEATHER_API_KEY', {
+    service: 'OpenWeather',
+    docs: 'https://openweathermap.org/api'
+  });
+
+  if (!apiKey || apiKey === 'your-openweather-api-key-here') {
+    log('⚠️  OpenWeather: API key not configured', 'yellow');
+    log('   Please get your API key from: https://openweathermap.org/api', 'yellow');
+    return { status: 'skipped' };
+  }
+
   try {
-    log('\n🌤️  Testing OpenWeather...', 'blue');
-    if (!process.env.OPENWEATHER_API_KEY || process.env.OPENWEATHER_API_KEY === 'your-openweather-api-key-here') {
-      log('❌ OpenWeather: API key not configured', 'red');
-      log('   Please get your API key from: https://openweathermap.org/api', 'yellow');
-      return false;
-    }
-    
-    const response = await makeRequest(`https://api.openweathermap.org/data/2.5/weather?q=Luxor,EG&appid=${process.env.OPENWEATHER_API_KEY}&units=metric&lang=ar`);
-    
+    const response = await makeRequest(`https://api.openweathermap.org/data/2.5/weather?q=Luxor,EG&appid=${apiKey}&units=metric&lang=ar`);
+
     if (response.status === 200 && response.data.main) {
       log('✅ OpenWeather: Working perfectly!', 'green');
       log(`   Temperature: ${response.data.main.temp}°C`, 'green');
-      return true;
-    } else {
-      log(`❌ OpenWeather: Error ${response.status}`, 'red');
-      return false;
+      return { status: 'passed' };
     }
+
+    log(`❌ OpenWeather: Error ${response.status}`, 'red');
+    return { status: 'failed' };
   } catch (error) {
     log(`❌ OpenWeather: ${error.message}`, 'red');
-    return false;
+    return { status: 'failed' };
   }
 }
 
@@ -201,21 +252,44 @@ async function main() {
     etherscan: await testEtherscan(),
     openweather: await testOpenWeather()
   };
-  
-  const working = Object.values(results).filter(Boolean).length;
+
+  const counters = Object.values(results).reduce(
+    (acc, result) => {
+      const status = result?.status ?? 'failed';
+      acc[status] = (acc[status] || 0) + 1;
+      return acc;
+    },
+    { passed: 0, failed: 0, skipped: 0 }
+  );
+
   const total = Object.keys(results).length;
-  
+
   log('\n📊 Summary:', 'bold');
   log('==========', 'bold');
-  log(`✅ Working: ${working}/${total} APIs`, working === total ? 'green' : 'yellow');
-  
-  if (working < total) {
+  log(`✅ Passed: ${counters.passed}`, counters.passed === total ? 'green' : 'yellow');
+  if (counters.failed) {
+    log(`❌ Failed: ${counters.failed}`, 'red');
+  }
+  if (counters.skipped) {
+    log(`⏭️  Skipped: ${counters.skipped}`, 'yellow');
+  }
+
+  if (counters.failed || counters.skipped) {
     log('\n🔧 Next Steps:', 'yellow');
-    if (!results.openweather) {
-      log('1. Get OpenWeather API key: https://openweathermap.org/api', 'yellow');
+    if (results.openweather.status !== 'passed') {
+      log('- Configure OpenWeather API key: https://openweathermap.org/api', 'yellow');
     }
-    if (!results.etherscan) {
-      log('2. Update Etherscan to V2 API', 'yellow');
+    if (results.etherscan.status !== 'passed') {
+      log('- Ensure Etherscan API key is set and valid (V2 API recommended)', 'yellow');
+    }
+    if (results.supabase.status === 'skipped') {
+      log('- Add NEXT_PUBLIC_SUPABASE_ANON_KEY to your environment', 'yellow');
+    }
+    if (results.openai.status === 'skipped') {
+      log('- Add OPENAI_API_KEY to enable AI features', 'yellow');
+    }
+    if (results.infura.status !== 'passed') {
+      log('- Check Infura project configuration and network connectivity', 'yellow');
     }
   }
   
