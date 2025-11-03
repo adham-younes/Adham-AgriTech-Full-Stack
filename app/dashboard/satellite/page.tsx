@@ -1,13 +1,25 @@
 "use client"
 
+import dynamic from "next/dynamic"
 import { useMemo, useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Activity, Droplets, Leaf, LineChart, Download, Eye } from "lucide-react"
-import { FarmAnalyticsMap } from "@/components/maps/farm-analytics-map"
 import { demoFields } from "@/lib/maps/demo-fields"
 import { useTranslation } from "@/lib/i18n/use-language"
+
+const FarmAnalyticsMap = dynamic(
+  () => import("@/components/maps/farm-analytics-map").then((mod) => mod.FarmAnalyticsMap),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-[520px] w-full items-center justify-center rounded-3xl border border-white/10 bg-muted/40 text-sm text-muted-foreground">
+        Loading interactive map...
+      </div>
+    ),
+  },
+)
 
 export default function SatellitePage() {
   const { t, language } = useTranslation()

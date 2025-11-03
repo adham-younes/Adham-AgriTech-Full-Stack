@@ -1,5 +1,6 @@
 "use client"
 
+import dynamic from "next/dynamic"
 import { useState, useEffect } from "react"
 import { useParams } from "next/navigation"
 import { createBrowserClient } from "@supabase/ssr"
@@ -10,7 +11,15 @@ import { Progress } from "@/components/ui/progress"
 import { ArrowLeft, Loader2, MapPin } from "lucide-react"
 import Link from "next/link"
 import Image from "next/image"
-import { SatelliteMap } from "@/components/satellite-map"
+
+const SatelliteMap = dynamic(() => import("@/components/satellite-map").then((mod) => mod.SatelliteMap), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[400px] w-full items-center justify-center rounded-xl border border-primary/20 bg-muted/40 text-sm text-muted-foreground">
+      Loading satellite map...
+    </div>
+  ),
+})
 
 export default function CropMonitoringDetailsPage() {
   const params = useParams()

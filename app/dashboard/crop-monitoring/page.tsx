@@ -1,5 +1,6 @@
 "use client"
 
+import dynamic from "next/dynamic"
 import { useState, useEffect } from "react"
 import { createBrowserClient } from "@supabase/ssr"
 import { Button } from "@/components/ui/button"
@@ -7,7 +8,15 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Plus, Loader2, TrendingUp } from "lucide-react"
 import Link from "next/link"
-import { SatelliteMap } from "@/components/satellite-map"
+
+const SatelliteMap = dynamic(() => import("@/components/satellite-map").then((mod) => mod.SatelliteMap), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[400px] w-full items-center justify-center rounded-xl border border-primary/20 bg-muted/40 text-sm text-muted-foreground">
+      تحميل خريطة القمر الصناعي...
+    </div>
+  ),
+})
 
 export default function CropMonitoringPage() {
   const [monitoring, setMonitoring] = useState<any[]>([])
