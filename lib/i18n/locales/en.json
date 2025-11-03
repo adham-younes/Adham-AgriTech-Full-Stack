@@ -374,8 +374,11 @@
     "services": {
       "weather": "Weather service",
       "sensors": "Sensor network",
-      "esd": "Satellite service",
-      "supabase": "Database"
+      "supabase": "Database",
+      "ai_groq": "AI Service (Groq)",
+      "mapping_mapbox": "Map Service (Mapbox)",
+      "satellite_copernicus": "Satellite (Copernicus)",
+      "satellite_eosda": "Satellite (EOSDA)"
     },
     "timeline": "Execution timeline",
     "timeline_empty": "No recent checks yet"

@@ -5,6 +5,18 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
 
+// EOSDA Configuration
+const EOSDA_TILE_URL = "https://tiles.eosda.com/v1/satellite/{z}/{x}/{y}?apikey=apk.cefa9921669b0857be282894813d1213ed88c5e8299e29a5e91db105464aa232"
+const ESRI_TILE_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+
+// Get satellite provider from environment
+const getSatelliteProvider = () => {
+  if (typeof window !== 'undefined') {
+    return process.env.NEXT_PUBLIC_SATELLITE_PROVIDER || 'esri'
+  }
+  return 'esri'
+}
+
 // Fix for default markers in React Leaflet
 delete (L.Icon.Default.prototype as any)._getIconUrl
 L.Icon.Default.mergeOptions({
@@ -59,6 +71,15 @@ export function SatelliteMap({
 
   const [mapCenter, setMapCenter] = useState<[number, number]>(initialCenter)
   const [selectedLocation, setSelectedLocation] = useState<[number, number] | null>(null)
+  const [satelliteProvider, setSatelliteProvider] = useState<'eosda' | 'esri'>('esri')
+  const [providerError, setProviderError] = useState<string | null>(null)
+
+  // Initialize satellite provider
+  useEffect(() => {
+    const provider = getSatelliteProvider()
+    setSatelliteProvider(provider as 'eosda' | 'esri')
+    console.log(`[SatelliteMap] Using provider: ${provider}`)
+  }, [])
 
   useEffect(() => {
     if (typeof latitude === "number" && typeof longitude === "number") {
@@ -73,6 +94,30 @@ export function SatelliteMap({
     onLocationSelect?.(lat, lng)
   }
 
+  // Handle provider fallback
+  const handleProviderError = (error: string) => {
+    console.error(`[SatelliteMap] Provider ${satelliteProvider} error:`, error)
+    setProviderError(error)
+    
+    if (satelliteProvider === 'eosda') {
+      console.log('[SatelliteMap] Falling back to Esri')
+      setSatelliteProvider('esri')
+      setProviderError(null)
+    }
+  }
+
+  // Get tile URL based on current provider
+  const getTileUrl = () => {
+    return satelliteProvider === 'eosda' ? EOSDA_TILE_URL : ESRI_TILE_URL
+  }
+
+  // Get attribution based on current provider
+  const getAttribution = () => {
+    return satelliteProvider === 'eosda' 
+      ? '&copy; <a href="https://eosda.com/">EOSDA</a>'
+      : '&copy; <a href="https://www.esri.com/">Esri</a>'
+  }
+
   const labels = {
     ar: {
       field: "الحقل",
@@ -82,6 +127,7 @@ export function SatelliteMap({
       latitude: "خط العرض",
       longitude: "خط الطول",
       unknown: "غير متوفر",
+      provider: "مزود الصور",
       healthStatuses: {
         excellent: "ممتاز",
         good: "جيد",
@@ -98,6 +144,7 @@ export function SatelliteMap({
       latitude: "Latitude",
       longitude: "Longitude",
       unknown: "N/A",
+      provider: "Image Provider",
       healthStatuses: {
         excellent: "Excellent",
         good: "Good",
@@ -141,6 +188,21 @@ export function SatelliteMap({
 
   return (
     <div className="w-full">
+      {/* Provider Info */}
+      <div className="mb-2 flex items-center justify-between">
+        <div className="text-xs text-muted-foreground">
+          {activeLabels.provider}: <span className="font-medium">{satelliteProvider.toUpperCase()}</span>
+          {providerError && (
+            <span className="ml-2 text-red-500">({providerError})</span>
+          )}
+        </div>
+        {satelliteProvider === 'esri' && (
+          <div className="text-xs text-orange-500">
+            {lang === 'ar' ? 'احتياطي' : 'Fallback'}
+          </div>
+        )}
+      </div>
+
       {showControls && (
         <div className="mb-4 flex flex-wrap gap-2">
           <button
@@ -183,8 +245,13 @@ export function SatelliteMap({
           <RecenterOnChange center={mapCenter} />
           {/* Satellite Layer */}
           <TileLayer
-            url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-            attribution='&copy; <a href="https://www.esri.com/">Esri</a>'
+            url={getTileUrl()}
+            attribution={getAttribution()}
+            eventHandlers={{
+              tileerror: (error) => {
+                handleProviderError('Tile loading failed')
+              },
+            }}
           />
 
           {/* Roads Layer */}

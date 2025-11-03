@@ -48,6 +48,9 @@ interface TokenCache {
   expiresAt: number
 }
 
+// Token cache for future use when implementing OAuth flow
+// Currently using API key directly, but structure is ready for token caching
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 let cachedToken: TokenCache | null = null
 
 function getEOSDAConfig() {
