@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import maplibregl from "maplibre-gl"
 // @ts-expect-error - mapbox-gl-draw types are limited but compatible with maplibre
 import MapboxDraw from "mapbox-gl-draw"
-import "@mapbox/mapbox-gl-draw/dist/mapbox-gl-draw.css"
+import "mapbox-gl-draw/dist/mapbox-gl-draw.css"
 import area from "@turf/area"
 import { featureCollection, polygon as turfPolygon } from "@turf/helpers"
 
