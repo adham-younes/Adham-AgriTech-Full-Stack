@@ -1,21 +1,26 @@
 "use client"
 
-import { useMemo, useState, useEffect } from "react"
+import { useMemo, useState, useEffect, useCallback } from "react"
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet"
+import type { LeafletEvent } from "leaflet"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
 
-// EOSDA Configuration
-const EOSDA_TILE_URL = "https://tiles.eosda.com/v1/satellite/{z}/{x}/{y}?apikey=apk.cefa9921669b0857be282894813d1213ed88c5e8299e29a5e91db105464aa232"
-const ESRI_TILE_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+type SatelliteProvider = "eosda" | "esri"
+type ProviderAlert = "missing-key" | "tile-error" | null
 
-// Get satellite provider from environment
-const getSatelliteProvider = () => {
-  if (typeof window !== 'undefined') {
-    return process.env.NEXT_PUBLIC_SATELLITE_PROVIDER || 'esri'
-  }
-  return 'esri'
-}
+const EOSDA_TILE_API_KEY = process.env.NEXT_PUBLIC_EOSDA_TILE_API_KEY
+const EOSDA_TILE_URL = EOSDA_TILE_API_KEY
+  ? `https://tiles.eosda.com/v1/satellite/{z}/{x}/{y}?apikey=${EOSDA_TILE_API_KEY}`
+  : null
+const ESRI_TILE_URL =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+
+const defaultProviderEnv = (process.env.NEXT_PUBLIC_DEFAULT_SATELLITE_PROVIDER ?? "esri").toLowerCase()
+const explicitProviderEnv = (process.env.NEXT_PUBLIC_SATELLITE_PROVIDER ?? "").toLowerCase()
+const preferredProviderEnv = explicitProviderEnv || defaultProviderEnv
+const eosdaConfigured = process.env.NEXT_PUBLIC_EOSDA_CONFIGURED === "true"
+const wantsEosda = preferredProviderEnv === "eosda" || (!preferredProviderEnv && eosdaConfigured)
 
 // Fix for default markers in React Leaflet
 delete (L.Icon.Default.prototype as any)._getIconUrl
@@ -39,6 +44,8 @@ interface SatelliteMapProps {
 }
 
 const DEFAULT_CENTER: [number, number] = [30.0444, 31.2357] // Cairo, Egypt
+const initialProvider: SatelliteProvider = wantsEosda && EOSDA_TILE_URL ? "eosda" : "esri"
+const initialProviderAlert: ProviderAlert = wantsEosda && !EOSDA_TILE_URL ? "missing-key" : null
 
 function RecenterOnChange({ center }: { center: [number, number] }) {
   const map = useMap()
@@ -71,15 +78,12 @@ export function SatelliteMap({
 
   const [mapCenter, setMapCenter] = useState<[number, number]>(initialCenter)
   const [selectedLocation, setSelectedLocation] = useState<[number, number] | null>(null)
-  const [satelliteProvider, setSatelliteProvider] = useState<'eosda' | 'esri'>('esri')
-  const [providerError, setProviderError] = useState<string | null>(null)
+  const [satelliteProvider, setSatelliteProvider] = useState<SatelliteProvider>(initialProvider)
+  const [providerAlert, setProviderAlert] = useState<ProviderAlert>(initialProviderAlert)
 
-  // Initialize satellite provider
   useEffect(() => {
-    const provider = getSatelliteProvider()
-    setSatelliteProvider(provider as 'eosda' | 'esri')
-    console.log(`[SatelliteMap] Using provider: ${provider}`)
-  }, [])
+    console.log(`[SatelliteMap] Using provider: ${satelliteProvider}`)
+  }, [satelliteProvider])
 
   useEffect(() => {
     if (typeof latitude === "number" && typeof longitude === "number") {
@@ -94,29 +98,30 @@ export function SatelliteMap({
     onLocationSelect?.(lat, lng)
   }
 
-  // Handle provider fallback
-  const handleProviderError = (error: string) => {
-    console.error(`[SatelliteMap] Provider ${satelliteProvider} error:`, error)
-    setProviderError(error)
-    
-    if (satelliteProvider === 'eosda') {
-      console.log('[SatelliteMap] Falling back to Esri')
-      setSatelliteProvider('esri')
-      setProviderError(null)
+  const handleProviderError = useCallback((reason: string) => {
+    console.error("[SatelliteMap] Provider error:", reason)
+    setProviderAlert("tile-error")
+    setSatelliteProvider((current) => {
+      if (current === "eosda") {
+        console.warn("[SatelliteMap] Falling back to Esri imagery")
+        return "esri"
+      }
+      return current
+    })
+  }, [])
+
+  useEffect(() => {
+    if (satelliteProvider === "eosda") {
+      setProviderAlert(null)
     }
-  }
+  }, [satelliteProvider])
 
-  // Get tile URL based on current provider
-  const getTileUrl = () => {
-    return satelliteProvider === 'eosda' ? EOSDA_TILE_URL : ESRI_TILE_URL
-  }
-
-  // Get attribution based on current provider
-  const getAttribution = () => {
-    return satelliteProvider === 'eosda' 
+  const tileUrl =
+    satelliteProvider === "eosda" && EOSDA_TILE_URL ? EOSDA_TILE_URL : ESRI_TILE_URL
+  const tileAttribution =
+    satelliteProvider === "eosda" && EOSDA_TILE_URL
       ? '&copy; <a href="https://eosda.com/">EOSDA</a>'
       : '&copy; <a href="https://www.esri.com/">Esri</a>'
-  }
 
   const labels = {
     ar: {
@@ -128,6 +133,12 @@ export function SatelliteMap({
       longitude: "خط الطول",
       unknown: "غير متوفر",
       provider: "مزود الصور",
+      providerConfigured: "مفعّل",
+      providerFallback: "الوضع الاحتياطي",
+      providerAlerts: {
+        missingKey: "مفتاح EOSDA غير مهيأ، تم استخدام النسخة الاحتياطية",
+        tileError: "تعذر تحميل بلاطات EOSDA، تم التحويل إلى النسخة الاحتياطية",
+      },
       healthStatuses: {
         excellent: "ممتاز",
         good: "جيد",
@@ -145,6 +156,12 @@ export function SatelliteMap({
       longitude: "Longitude",
       unknown: "N/A",
       provider: "Image Provider",
+      providerConfigured: "Configured",
+      providerFallback: "Fallback mode",
+      providerAlerts: {
+        missingKey: "EOSDA tile key missing, using fallback imagery",
+        tileError: "Failed to load EOSDA tiles, switched to fallback",
+      },
       healthStatuses: {
         excellent: "Excellent",
         good: "Good",
@@ -192,15 +209,20 @@ export function SatelliteMap({
       <div className="mb-2 flex items-center justify-between">
         <div className="text-xs text-muted-foreground">
           {activeLabels.provider}: <span className="font-medium">{satelliteProvider.toUpperCase()}</span>
-          {providerError && (
-            <span className="ml-2 text-red-500">({providerError})</span>
+          {satelliteProvider === "eosda" && eosdaConfigured && (
+            <span className="ml-2 text-green-500">{activeLabels.providerConfigured}</span>
+          )}
+          {satelliteProvider === "esri" && wantsEosda && (
+            <span className="ml-2 text-orange-500">{activeLabels.providerFallback}</span>
+          )}
+          {providerAlert && (
+            <span className="ml-2 text-red-500">
+              {providerAlert === "missing-key"
+                ? activeLabels.providerAlerts.missingKey
+                : activeLabels.providerAlerts.tileError}
+            </span>
           )}
         </div>
-        {satelliteProvider === 'esri' && (
-          <div className="text-xs text-orange-500">
-            {lang === 'ar' ? 'احتياطي' : 'Fallback'}
-          </div>
-        )}
       </div>
 
       {showControls && (
@@ -232,10 +254,7 @@ export function SatelliteMap({
         </div>
       )}
 
-      <div 
-        className="rounded-xl overflow-hidden border border-primary/20 shadow-lg"
-        style={{ height }}
-      >
+      <div className="rounded-xl overflow-hidden border border-primary/20 shadow-lg" style={{ height }}>
         <MapContainer
           center={mapCenter}
           zoom={zoom}
@@ -245,11 +264,12 @@ export function SatelliteMap({
           <RecenterOnChange center={mapCenter} />
           {/* Satellite Layer */}
           <TileLayer
-            url={getTileUrl()}
-            attribution={getAttribution()}
+            key={satelliteProvider}
+            url={tileUrl}
+            attribution={tileAttribution}
             eventHandlers={{
-              tileerror: (error) => {
-                handleProviderError('Tile loading failed')
+              tileerror: (event: LeafletEvent) => {
+                handleProviderError(event.type)
               },
             }}
           />

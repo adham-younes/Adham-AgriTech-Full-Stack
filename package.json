@@ -85,7 +85,7 @@
     "leaflet": "^1.9.4",
     "lucide-react": "^0.454.0",
     "maplibre-gl": "^3.6.2",
-    "next": "^15.2.4",
+    "next": "14.2.15",
     "next-themes": "latest",
     "react": "^18",
     "react-day-picker": "9.8.0",
