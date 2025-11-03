@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { createBrowserClient } from "@supabase/ssr"
 import { Button } from "@/components/ui/button"
@@ -12,6 +12,11 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { ArrowLeft, Loader2 } from "lucide-react"
 import Link from "next/link"
+import dynamic from "next/dynamic"
+
+const SatelliteMap = dynamic(() => import("@/components/satellite-map").then((mod) => mod.SatelliteMap), {
+  ssr: false,
+})
 
 export default function NewFarmPage() {
   const router = useRouter()
@@ -30,6 +35,15 @@ export default function NewFarmPage() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   )
+
+  const mapCenter = useMemo(() => {
+    const lat = Number.parseFloat(formData.latitude)
+    const lng = Number.parseFloat(formData.longitude)
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return undefined
+    }
+    return [lat, lng] as [number, number]
+  }, [formData.latitude, formData.longitude])
 
   const t = {
     ar: {
@@ -195,6 +209,34 @@ export default function NewFarmPage() {
                 required
               />
             </div>
+          </div>
+
+          <div className="space-y-3">
+            <Label className="font-medium">
+              {lang === "ar" ? "حدد موقع المزرعة من الخريطة" : "Pin the farm location on the map"}
+            </Label>
+            <SatelliteMap
+              latitude={mapCenter?.[0]}
+              longitude={mapCenter?.[1]}
+              lang={lang}
+              zoom={mapCenter ? 14 : 6}
+              height="360px"
+              showControls
+              showGeolocate
+              allowProviderSwitch={false}
+              onLocationSelect={(lat, lng) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  latitude: lat.toFixed(6),
+                  longitude: lng.toFixed(6),
+                }))
+              }
+            />
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {lang === "ar"
+                ? "انقر على الخريطة لتحديد الحقل أو استخدم زر \"استخدم موقعي الحالي\". سيتم ملء حقول خط العرض وخط الطول تلقائياً."
+                : 'Tap the map to drop a pin or press "Use my current location". Latitude and longitude fields update automatically.'}
+            </p>
           </div>
 
           <div className="flex items-center gap-4 pt-4">

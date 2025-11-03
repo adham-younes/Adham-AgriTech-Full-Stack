@@ -16,7 +16,7 @@ const SatelliteMap = dynamic(() => import("@/components/satellite-map").then((mo
   ssr: false,
   loading: () => (
     <div className="flex h-[400px] w-full items-center justify-center rounded-xl border border-primary/20 bg-muted/40 text-sm text-muted-foreground">
-      Loading satellite map...
+      تحميل خريطة القمر الصناعي / Loading satellite map…
     </div>
   ),
 })
