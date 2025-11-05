@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { createBrowserClient } from "@supabase/ssr"
 import { Button } from "@/components/ui/button"
@@ -13,6 +13,14 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, Loader2 } from "lucide-react"
 import Link from "next/link"
+import dynamic from "next/dynamic"
+
+const FieldBoundaryEditor = dynamic(
+  () => import("@/components/maps/field-boundary-editor").then((mod) => mod.FieldBoundaryEditor),
+  { ssr: false },
+)
+
+type Polygon = GeoJSON.Polygon | null
 
 export default function NewFieldPage() {
   const router = useRouter()
@@ -22,18 +30,24 @@ export default function NewFieldPage() {
   const [loading, setLoading] = useState(false)
   const [farms, setFarms] = useState<any[]>([])
   const [lang, setLang] = useState<"ar" | "en">("ar")
+  const [boundary, setBoundary] = useState<Polygon>(null)
+  const [autoAreaMeters, setAutoAreaMeters] = useState<number | null>(null)
+  const [areaEdited, setAreaEdited] = useState(false)
   const [formData, setFormData] = useState({
     name: "",
     farm_id: farmIdParam || "",
     area: "",
     crop_type: "",
     soil_type: "",
-    boundary_coordinates: "",
   })
 
-  const supabase = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+  const supabase = useMemo(
+    () =>
+      createBrowserClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      ),
+    [],
   )
 
   useEffect(() => {
@@ -65,11 +79,13 @@ export default function NewFieldPage() {
       cropPlaceholder: "قمح، ذرة، قطن، إلخ",
       soilType: "نوع التربة",
       soilPlaceholder: "طينية، رملية، إلخ",
-      boundary: "إحداثيات الحدود (JSON)",
-      boundaryPlaceholder: "[[lat, lng], [lat, lng], ...]",
+      boundary: "حدد حدود الحقل على الخريطة",
+      areaAuto: "تم احتساب المساحة تلقائياً من الخريطة (يمكن تعديلها يدوياً إذا لزم الأمر).",
       cancel: "إلغاء",
       save: "حفظ الحقل",
       saving: "جاري الحفظ...",
+      boundaryRequired: "يرجى رسم حدود الحقل قبل الحفظ.",
+      successRedirect: "/dashboard/fields",
     },
     en: {
       title: "Add New Field",
@@ -78,19 +94,21 @@ export default function NewFieldPage() {
       namePlaceholder: "Enter field name",
       farm: "Farm",
       selectFarm: "Select farm",
-      area: "Area (acres)",
+      area: "Area (feddan)",
       areaPlaceholder: "0",
       cropType: "Crop Type",
-      cropPlaceholder: "Wheat, Corn, Cotton, etc",
+      cropPlaceholder: "Wheat, Corn, Cotton, etc.",
       soilType: "Soil Type",
-      soilPlaceholder: "Clay, Sandy, etc",
-      boundary: "Boundary Coordinates (JSON)",
-      boundaryPlaceholder: "[[lat, lng], [lat, lng], ...]",
+      soilPlaceholder: "Clay, Sandy, etc.",
+      boundary: "Draw the field boundary on the map",
+      areaAuto: "Area is calculated automatically from the polygon. Adjust manually if needed.",
       cancel: "Cancel",
       save: "Save Field",
       saving: "Saving...",
+      boundaryRequired: "Please draw the field boundary before saving.",
+      successRedirect: "/dashboard/fields",
     },
-  }
+  } as const
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -102,30 +120,29 @@ export default function NewFieldPage() {
       } = await supabase.auth.getUser()
       if (!user) throw new Error("Not authenticated")
 
-      let boundaryCoords = null
-      if (formData.boundary_coordinates) {
-        try {
-          boundaryCoords = JSON.parse(formData.boundary_coordinates)
-        } catch {
-          alert(lang === "ar" ? "صيغة الإحداثيات غير صحيحة" : "Invalid coordinates format")
-          setLoading(false)
-          return
-        }
+      if (!boundary) {
+        alert(t[lang].boundaryRequired)
+        setLoading(false)
+        return
       }
 
-      const { error } = await supabase.from("fields").insert({
+      const payload: Record<string, unknown> = {
         user_id: user.id,
         farm_id: formData.farm_id,
         name: formData.name,
         area: Number.parseFloat(formData.area),
         crop_type: formData.crop_type || null,
         soil_type: formData.soil_type || null,
-        boundary_coordinates: boundaryCoords,
-      })
+    }
+
+      // store GeoJSON if column exists (boundary_coordinates)
+      payload.boundary_coordinates = boundary
+
+      const { error } = await supabase.from("fields").insert(payload)
 
       if (error) throw error
 
-      router.push("/dashboard/fields")
+      router.push(t[lang].successRedirect)
     } catch (error) {
       console.error("[v0] Error creating field:", error)
       alert(lang === "ar" ? "حدث خطأ أثناء إنشاء الحقل" : "Error creating field")
@@ -133,6 +150,24 @@ export default function NewFieldPage() {
       setLoading(false)
     }
   }
+
+  useEffect(() => {
+    if (!areaEdited && autoAreaMeters) {
+      const feddan = autoAreaMeters / 4200
+      setFormData((prev) => ({
+        ...prev,
+        area: feddan.toFixed(2),
+      }))
+    }
+  }, [autoAreaMeters, areaEdited])
+
+  const boundaryInstructions = useMemo(
+    () =>
+      lang === "ar"
+        ? "ارسم مضلعاً يحيط بالحقل كما يظهر في الصورة الجوية. استخدم أزرار التحرير للتعديل أو الحذف."
+        : "Draw a polygon around the field boundary as it appears on the satellite image. Use the edit controls to adjust or delete.",
+    [lang],
+  )
 
   return (
     <div className="space-y-6">
@@ -191,10 +226,20 @@ export default function NewFieldPage() {
                 type="number"
                 step="0.01"
                 value={formData.area}
-                onChange={(e) => setFormData({ ...formData, area: e.target.value })}
+                onChange={(e) => {
+                  setAreaEdited(true)
+                  setFormData({ ...formData, area: e.target.value })
+                }}
                 placeholder={t[lang].areaPlaceholder}
                 required
               />
+              {autoAreaMeters && (
+                <p className="text-xs text-muted-foreground">
+                  {lang === "ar"
+                    ? `المساحة المحسوبة: ${(autoAreaMeters / 10_000).toFixed(2)} هكتار`
+                    : `Calculated area: ${(autoAreaMeters / 10_000).toFixed(2)} hectares`}
+                </p>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -210,23 +255,27 @@ export default function NewFieldPage() {
 
           <div className="space-y-2">
             <Label htmlFor="soil_type">{t[lang].soilType}</Label>
-            <Input
+            <Textarea
               id="soil_type"
               value={formData.soil_type}
               onChange={(e) => setFormData({ ...formData, soil_type: e.target.value })}
               placeholder={t[lang].soilPlaceholder}
+              rows={2}
             />
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="boundary">{t[lang].boundary}</Label>
-            <Textarea
-              id="boundary"
-              value={formData.boundary_coordinates}
-              onChange={(e) => setFormData({ ...formData, boundary_coordinates: e.target.value })}
-              placeholder={t[lang].boundaryPlaceholder}
-              rows={3}
+            <Label>{t[lang].boundary}</Label>
+            <FieldBoundaryEditor
+              lang={lang}
+              value={boundary}
+              onChange={setBoundary}
+              onAreaChange={setAutoAreaMeters}
+              initialCenter={undefined}
+              height={420}
             />
+            <p className="text-xs text-muted-foreground">{boundaryInstructions}</p>
+            <p className="text-xs text-muted-foreground">{t[lang].areaAuto}</p>
           </div>
 
           <div className="flex items-center gap-4 pt-4">
@@ -238,7 +287,7 @@ export default function NewFieldPage() {
             <Button type="submit" disabled={loading} className="flex-1">
               {loading ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   {t[lang].saving}
                 </>
               ) : (

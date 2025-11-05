@@ -1,164 +1,448 @@
 "use client"
 
-import { useEffect, useRef } from "react"
-import maplibregl from "maplibre-gl"
-import { demoFields } from "@/lib/maps/demo-fields"
+import { useEffect, useMemo, useRef, useState } from "react"
+import maplibregl, { type StyleSpecification } from "maplibre-gl"
+import type { FeatureCollection, Polygon } from "geojson"
+import area from "@turf/area"
+
+interface FieldAnalytics {
+  id: string
+  name: string
+  geometry?: GeoJSON.Polygon | null
+  centroid?: [number, number] | null
+  ndvi?: number | null
+  moisture?: number | null
+  yieldPotential?: number | null
+  lastUpdated?: string | null
+}
 
 interface FarmAnalyticsMapProps {
+  fields?: FieldAnalytics[]
   selectedFieldId?: string | null
   onFieldSelect?: (fieldId: string) => void
   height?: number
 }
 
-export function FarmAnalyticsMap({ selectedFieldId, onFieldSelect, height = 520 }: FarmAnalyticsMapProps) {
+type SatelliteProvider = "eosda" | "esri"
+
+interface InternalFeatureProperties {
+  id: string
+  name: string
+  ndvi: number | null
+  moisture: number | null
+  yieldPotential: number | null
+  lastUpdated: string | null
+  areaHa: number | null
+}
+
+const ESRI_TILE_URL =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+const TRANSPORT_TILE_URL =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}"
+const EOSDA_PUBLIC_KEY =
+  process.env.NEXT_PUBLIC_EOSDA_TILE_API_KEY ?? process.env.NEXT_PUBLIC_EOSDA_API_KEY
+const EOSDA_TILE_URL = EOSDA_PUBLIC_KEY
+  ? `https://tiles.eosda.com/v1/satellite/{z}/{x}/{y}?apikey=${EOSDA_PUBLIC_KEY}`
+  : null
+const defaultProviderEnv = (process.env.NEXT_PUBLIC_DEFAULT_SATELLITE_PROVIDER ?? "esri").toLowerCase()
+const explicitProviderEnv = (process.env.NEXT_PUBLIC_SATELLITE_PROVIDER ?? "").toLowerCase()
+const preferredProviderEnv = explicitProviderEnv || defaultProviderEnv
+const eosdaConfigured = process.env.NEXT_PUBLIC_EOSDA_CONFIGURED === "true"
+const wantsEosda = preferredProviderEnv === "eosda" || (!preferredProviderEnv && eosdaConfigured)
+const activeSatelliteProvider: SatelliteProvider = wantsEosda && EOSDA_TILE_URL ? "eosda" : "esri"
+
+function buildSatelliteStyle(): StyleSpecification {
+  const style: StyleSpecification = {
+    version: 8,
+    glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
+    sources: {
+      esri: {
+        type: "raster",
+        tiles: [ESRI_TILE_URL],
+        tileSize: 256,
+        attribution: "Imagery © Esri, Maxar, Earthstar Geographics",
+        maxzoom: 22,
+      },
+      transportation: {
+        type: "raster",
+        tiles: [TRANSPORT_TILE_URL],
+        tileSize: 256,
+        attribution: "Roads © Esri",
+        maxzoom: 22,
+      },
+    },
+    layers: [
+      {
+        id: "esri-base",
+        type: "raster",
+        source: "esri",
+        minzoom: 0,
+        maxzoom: 22,
+        paint:
+          activeSatelliteProvider === "eosda"
+            ? {
+                "raster-opacity": ["interpolate", ["linear"], ["zoom"], 12.5, 0, 14, 1],
+              }
+            : {},
+      },
+      {
+        id: "transportation-layer",
+        type: "raster",
+        source: "transportation",
+        minzoom: 6,
+        maxzoom: 22,
+        paint: {
+          "raster-opacity": 0.6,
+        },
+      },
+    ],
+  }
+
+  if (activeSatelliteProvider === "eosda" && EOSDA_TILE_URL) {
+    style.sources.eosda = {
+      type: "raster",
+      tiles: [EOSDA_TILE_URL],
+      tileSize: 256,
+      attribution: "Imagery © EOS Data Analytics",
+      maxzoom: 15,
+    }
+    style.layers.unshift({
+      id: "eosda-base",
+      type: "raster",
+      source: "eosda",
+      minzoom: 0,
+      maxzoom: 15,
+      paint: {
+        "raster-opacity": ["interpolate", ["linear"], ["zoom"], 12, 1, 14, 0],
+      },
+    })
+  }
+
+  return style
+}
+
+const SATELLITE_STYLE = buildSatelliteStyle()
+
+function fallbackPolygon(center: [number, number], sizeMeters = 150): GeoJSON.Polygon {
+  const [lat, lng] = center
+  const earthCircumference = 40075017
+  const dLat = (sizeMeters / earthCircumference) * 360
+  const dLng = dLat / Math.cos((lat * Math.PI) / 180)
+
+  return {
+    type: "Polygon",
+    coordinates: [
+      [
+        [lng - dLng, lat - dLat],
+        [lng + dLng, lat - dLat],
+        [lng + dLng, lat + dLat],
+        [lng - dLng, lat + dLat],
+        [lng - dLng, lat - dLat],
+      ],
+    ],
+  }
+}
+
+function computeCentroid(polygon: GeoJSON.Polygon): [number, number] {
+  const coords = polygon.coordinates[0]
+  let sumLat = 0
+  let sumLng = 0
+  let count = 0
+  coords.forEach(([lng, lat]) => {
+    sumLat += lat
+    sumLng += lng
+    count += 1
+  })
+  return [sumLat / count, sumLng / count]
+}
+
+function buildFeatureCollection(fields: FieldAnalytics[]): FeatureCollection<Polygon, InternalFeatureProperties> {
+  const features = fields.map((field, index) => {
+    let geometry = field.geometry ?? null
+    let centroid = field.centroid ?? null
+
+    if (!geometry) {
+      const fallbackCenter: [number, number] =
+        centroid ?? [(30.02 + index * 0.002) % 85, (31.23 + index * 0.002) % 180]
+      geometry = fallbackPolygon(fallbackCenter)
+    }
+
+    if (!centroid) {
+      centroid = computeCentroid(geometry)
+    }
+
+    const areaHa = geometry ? area(geometry) / 10_000 : null
+
+    return {
+      type: "Feature" as const,
+      geometry,
+      properties: {
+        id: field.id,
+        name: field.name,
+        ndvi: field.ndvi ?? null,
+        moisture: field.moisture ?? null,
+        yieldPotential: field.yieldPotential ?? null,
+        lastUpdated: field.lastUpdated ?? null,
+        areaHa,
+      },
+    }
+  })
+
+  return {
+    type: "FeatureCollection",
+    features,
+  }
+}
+
+export function FarmAnalyticsMap({
+  fields = [],
+  selectedFieldId,
+  onFieldSelect,
+  height = 520,
+}: FarmAnalyticsMapProps) {
   const mapContainerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
-  const mapReadyRef = useRef(false)
+  const [isReady, setIsReady] = useState(false)
+  const [imageryCache, setImageryCache] = useState<
+    Record<
+      string,
+      {
+        imageUrl: string
+        bounds: [number, number, number, number]
+        capturedAt?: string
+        sceneId?: string
+      }
+    >
+  >({})
+  const [imageryStatus, setImageryStatus] = useState<"idle" | "loading" | "error">("idle")
+
+  const featureCollection = useMemo(() => buildFeatureCollection(fields), [fields])
+
+  const defaultCenter = useMemo<[number, number]>(() => {
+    if (featureCollection.features.length === 0) return [30.0444, 31.2357]
+    const first = featureCollection.features[0]
+    return computeCentroid(first.geometry)
+  }, [featureCollection])
 
   useEffect(() => {
     if (!mapContainerRef.current) return
 
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
-      style: "https://demotiles.maplibre.org/style.json",
-      center: demoFields[0]?.center ?? [31.2357, 30.0444],
-      zoom: 11,
-      pitch: 55,
-      bearing: -20,
-      antialias: true,
+      style: SATELLITE_STYLE,
+      center: defaultCenter.slice().reverse() as [number, number],
+      zoom: 12,
+      maxZoom: activeSatelliteProvider === "eosda" ? 19 : 22,
+      attributionControl: false,
     })
 
     mapRef.current = map
 
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right")
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), "top-right")
 
     map.on("load", () => {
-      mapReadyRef.current = true
-
-      // Note: Terrain disabled as demo tiles may not be available
-      // Uncomment and configure with valid terrain source if needed
-      // map.addSource("terrain-dem", {
-      //   type: "raster-dem",
-      //   url: "https://demotiles.maplibre.org/terrain-tiles/tiles.json",
-      //   tileSize: 256,
-      //   maxzoom: 14,
-      // })
-      // map.setTerrain({ source: "terrain-dem", exaggeration: 1.4 })
-
-      const geojson = {
-        type: "FeatureCollection" as const,
-        features: demoFields.map((field) => ({
-          type: "Feature" as const,
-          id: field.id,
-          properties: {
-            id: field.id,
-            name: field.name,
-            crop: field.crop,
-            ndvi: field.ndvi,
-            health: field.health,
-            yield: field.yieldPotential,
-          },
-          geometry: {
-            type: "Polygon" as const,
-            coordinates: [field.polygon],
-          },
-        })),
-      }
-
-      if (!map.getSource("farm-fields")) {
-        map.addSource("farm-fields", {
-          type: "geojson",
-          data: geojson,
-          promoteId: "id",
-        })
-      }
+      map.addSource("fields-polygons", {
+        type: "geojson",
+        data: featureCollection,
+      })
 
       map.addLayer({
-        id: "field-extrusions",
-        type: "fill-extrusion",
-        source: "farm-fields",
+        id: "field-fill",
+        type: "fill",
+        source: "fields-polygons",
         paint: {
-          "fill-extrusion-color": [
-            "interpolate",
-            ["linear"],
-            ["get", "ndvi"],
-            0.4,
-            "#f59e0b",
-            0.6,
-            "#84cc16",
-            0.8,
-            "#22c55e",
-            1,
-            "#16a34a",
+          "fill-color": [
+            "case",
+            ["has", "ndvi"],
+            [
+              "interpolate",
+              ["linear"],
+              ["coalesce", ["get", "ndvi"], 0],
+              0,
+              "#ef4444",
+              0.4,
+              "#fbbf24",
+              0.7,
+              "#34d399",
+              1,
+              "#22c55e",
+            ],
+            "#0ea5e9",
           ],
-          "fill-extrusion-height": ["*", ["get", "yield"], 6],
-          "fill-extrusion-opacity": 0.82,
+          "fill-opacity": 0.45,
         },
       })
 
       map.addLayer({
         id: "field-outline",
         type: "line",
-        source: "farm-fields",
+        source: "fields-polygons",
         paint: {
-          "line-color": "#10b981",
-          "line-width": 1.5,
-          "line-opacity": 0.8,
+          "line-color": [
+            "case",
+            ["==", ["get", "id"], selectedFieldId ?? ""],
+            "#22d3ee",
+            "#fb7185",
+          ],
+          "line-width": [
+            "case",
+            ["==", ["get", "id"], selectedFieldId ?? ""],
+            4,
+            2,
+          ],
         },
       })
 
-      map.addLayer({
-        id: "field-selected",
-        type: "line",
-        source: "farm-fields",
-        paint: {
-          "line-color": "#38bdf8",
-          "line-width": 3,
-        },
-        filter: ["==", ["get", "id"], ""],
-      })
-
-      map.on("click", "field-extrusions", (event) => {
+      map.on("click", "field-fill", (event) => {
         const feature = event.features?.[0]
-        if (feature?.id) {
-          onFieldSelect?.(String(feature.id))
+        if (feature?.properties?.id && onFieldSelect) {
+          onFieldSelect(String(feature.properties.id))
         }
       })
 
-      map.on("mousemove", "field-extrusions", () => {
-        map.getCanvas().style.cursor = "pointer"
-      })
-
-      map.on("mouseleave", "field-extrusions", () => {
-        map.getCanvas().style.cursor = ""
-      })
+      setIsReady(true)
     })
 
     return () => {
       map.remove()
       mapRef.current = null
-      mapReadyRef.current = false
     }
-  }, [onFieldSelect])
+  }, [defaultCenter, featureCollection, onFieldSelect, selectedFieldId])
 
   useEffect(() => {
-    if (!mapRef.current || !mapReadyRef.current) return
+    if (!isReady || !mapRef.current) return
     const map = mapRef.current
-    if (map.getLayer("field-selected")) {
-      map.setFilter("field-selected", ["==", ["get", "id"], selectedFieldId ?? ""])
+    const source = map.getSource("fields-polygons") as maplibregl.GeoJSONSource | undefined
+    if (source) {
+      source.setData(featureCollection)
     }
 
-    const field = demoFields.find((item) => item.id === selectedFieldId)
-    if (field) {
-      map.easeTo({
-        center: field.center,
-        zoom: 13,
-        duration: 900,
-        essential: true,
+    if (selectedFieldId) {
+      const targetFeature = featureCollection.features.find(
+        (feature) => feature.properties?.id === selectedFieldId,
+      )
+      if (targetFeature) {
+        const bounds = new maplibregl.LngLatBounds()
+        targetFeature.geometry.coordinates[0].forEach(([lng, lat]) => bounds.extend([lng, lat]))
+        if (bounds.isValid()) {
+          map.fitBounds(bounds, { padding: 60, duration: 600 })
+        }
+      }
+    }
+  }, [featureCollection, isReady, selectedFieldId])
+
+  useEffect(() => {
+    if (!isReady || !mapRef.current || !selectedFieldId) return
+    const overlay = imageryCache[selectedFieldId]
+    const map = mapRef.current
+
+    if (!overlay) {
+      if (map.getLayer("field-imagery-layer")) {
+        map.removeLayer("field-imagery-layer")
+      }
+      if (map.getSource("field-imagery")) {
+        map.removeSource("field-imagery")
+      }
+      return
+    }
+
+    const coordinates: [number, number][] = [
+      [overlay.bounds[0], overlay.bounds[3]],
+      [overlay.bounds[2], overlay.bounds[3]],
+      [overlay.bounds[2], overlay.bounds[1]],
+      [overlay.bounds[0], overlay.bounds[1]],
+    ]
+
+    if (map.getLayer("field-imagery-layer")) {
+      map.removeLayer("field-imagery-layer")
+    }
+    if (map.getSource("field-imagery")) {
+      map.removeSource("field-imagery")
+    }
+
+    map.addSource("field-imagery", {
+      type: "image",
+      url: overlay.imageUrl,
+      coordinates,
+    })
+
+    map.addLayer(
+      {
+        id: "field-imagery-layer",
+        type: "raster",
+        source: "field-imagery",
+        paint: {
+          "raster-opacity": 0.85,
+        },
+      },
+      "field-fill",
+    )
+  }, [imageryCache, isReady, selectedFieldId])
+
+  useEffect(() => {
+    if (!selectedFieldId) return
+    const selected = fields.find((field) => field.id === selectedFieldId)
+    const geometry = selected?.geometry ?? null
+    if (!geometry) return
+
+    const polygon = geometry.coordinates?.[0]
+    if (!polygon) return
+
+    setImageryStatus("loading")
+    void fetch("/api/eosda/imagery", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        fieldId: selected.id,
+        polygon,
+      }),
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(await response.text())
+        }
+        return response.json()
       })
-    }
-  }, [selectedFieldId])
+      .then((payload) => {
+        if (!payload?.imagery?.imageUrl || !payload?.imagery?.bounds) {
+          throw new Error("Invalid imagery payload")
+        }
+        setImageryCache((prev) => ({
+          ...prev,
+          [selected.id]: {
+            imageUrl: payload.imagery?.imageUrl,
+            bounds: payload.imagery?.bounds ?? payload.imagery?.bbox,
+            capturedAt: payload.capturedAt,
+            sceneId: payload.sceneId,
+          },
+        }))
+        setImageryStatus("idle")
+      })
+      .catch((error) => {
+        console.error("[FarmAnalyticsMap] EOSDA imagery error:", error)
+        setImageryStatus("error")
+      })
+  }, [fields, selectedFieldId])
 
-  return <div ref={mapContainerRef} className="w-full rounded-3xl border border-white/10" style={{ height }} />
+  return (
+    <div className="relative w-full">
+      <div
+        ref={mapContainerRef}
+        className="w-full overflow-hidden rounded-3xl border border-white/10 shadow-3xl"
+        style={{ height }}
+      />
+      {imageryStatus === "loading" && (
+        <div className="pointer-events-none absolute right-4 top-4 rounded-full border border-white/20 bg-black/50 px-3 py-1 text-xs text-white">
+          جارٍ تحميل صور الأقمار الصناعية عالية الدقة…
+        </div>
+      )}
+      {imageryStatus === "error" && (
+        <div className="pointer-events-none absolute right-4 top-4 rounded-full border border-red-400/40 bg-red-500/20 px-3 py-1 text-xs text-red-100">
+          تعذر تحميل صور EOSDA، تم الإبقاء على الخريطة الحالية.
+        </div>
+      )}
+    </div>
+  )
 }
-

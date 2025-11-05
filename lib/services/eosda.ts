@@ -57,7 +57,7 @@ const TOKEN_REFRESH_BUFFER = 1000 * 30 // 30 seconds
 
 function getEOSDAConfig() {
   const apiKey = process.env.EOSDA_API_KEY
-  const apiBaseUrl = process.env.EOSDA_API_BASE_URL || 'https://api.eos.com'
+  const apiBaseUrl = process.env.EOSDA_API_BASE_URL || "https://api.eos.com"
 
   return {
     apiKey,
@@ -98,21 +98,30 @@ async function getEOSDAToken(): Promise<string> {
   return cachedToken.token
 }
 
-async function requestFromEOSDA<T>(
-  path: string, 
-  init?: RequestInit & { query?: Record<string, string> }
-): Promise<T> {
+function buildEOSDAUrl(path = ""): string {
   const { apiBaseUrl } = getEOSDAConfig()
 
   if (!apiBaseUrl) {
-    throw new Error('EOSDA API base URL not configured')
+    throw new Error("EOSDA API base URL not configured")
   }
 
-  const url = new URL(path, apiBaseUrl)
+  const trimmedBase = apiBaseUrl.replace(/\/+$/, "")
+  const normalizedPath = path.replace(/^\/+/, "")
+
+  return normalizedPath ? `${trimmedBase}/${normalizedPath}` : trimmedBase
+}
+
+async function requestFromEOSDA<T>(
+  path: string,
+  init?: RequestInit & { query?: Record<string, string | number | undefined> },
+): Promise<T> {
+  const endpoint = buildEOSDAUrl(path)
+  const url = new URL(endpoint)
+
   if (init?.query) {
     Object.entries(init.query).forEach(([key, value]) => {
-      if (value !== undefined) {
-        url.searchParams.set(key, value)
+      if (value !== undefined && value !== null) {
+        url.searchParams.set(key, String(value))
       }
     })
   }
@@ -122,11 +131,12 @@ async function requestFromEOSDA<T>(
   const response = await fetch(url.toString(), {
     ...init,
     headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`,
-      'X-Api-Key': token,
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+      "X-Api-Key": token,
       ...(init?.headers || {}),
     },
+    cache: init?.cache ?? "no-store",
   })
 
   if (!response.ok) {
@@ -271,36 +281,271 @@ export async function fetchEOSDANDVI({
   }
 }
 
-export async function fetchEOSDAWeather({
-  center,
+export interface EOSDASceneSearchParams {
+  geometry:
+    | {
+        type: "Polygon"
+        coordinates: number[][][]
+      }
+    | {
+        type: "Point"
+        coordinates: [number, number]
+      }
+  startDate?: string
+  endDate?: string
+  limit?: number
+  collections?: string[]
+  cloudCoverMax?: number
+}
+
+export interface EOSDASceneSummary {
+  id: string
+  datetime: string
+  cloudCover?: number
+  platform?: string
+  bounds?: [number, number, number, number]
+}
+
+export async function searchEOSDAScenes(params: EOSDASceneSearchParams): Promise<EOSDASceneSummary[]> {
+  const datetime = params.startDate && params.endDate ? `${params.startDate}/${params.endDate}` : undefined
+
+  const payload: Record<string, unknown> = {
+    geometry: params.geometry,
+    datetime,
+    limit: params.limit ?? 5,
+    collections: params.collections ?? ["sentinel-2-l2a"],
+  }
+
+  if (params.cloudCoverMax) {
+    payload.query = {
+      "eo:cloud_cover": { lte: params.cloudCoverMax },
+    }
+  }
+
+  const response = await requestFromEOSDA<{
+    data: Array<{
+      id: string
+      attributes: {
+        datetime: string
+        cloud_cover?: number
+        platform?: string
+        bbox?: number[]
+      }
+    }>
+  }>("/search", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  })
+
+  return (
+    response?.data?.map((item) => ({
+      id: item.id,
+      datetime: item.attributes.datetime,
+      cloudCover: item.attributes.cloud_cover,
+      platform: item.attributes.platform,
+      bounds: item.attributes.bbox as [number, number, number, number] | undefined,
+    })) ?? []
+  )
+}
+
+export interface EOSDARenderRequest {
+  sceneId: string
+  bbox: [number, number, number, number]
+  width?: number
+  height?: number
+  index?: string
+  colormap?: string
+  format?: "png" | "jpeg" | "tiff"
+}
+
+export interface EOSDARenderResponse {
+  sceneId: string
+  imageUrl: string
+  bounds: [number, number, number, number]
+  renderedAt: string
+}
+
+export async function renderEOSDAImagery({
+  sceneId,
+  bbox,
+  width = 1024,
+  height = 1024,
+  index = "ndvi",
+  colormap = "rdylgn",
+  format = "png",
+}: EOSDARenderRequest): Promise<EOSDARenderResponse> {
+  const response = await requestFromEOSDA<{
+    data: {
+      image_url: string
+      bounds: number[]
+      datetime: string
+    }
+  }>(`/render/${sceneId}`, {
+    query: {
+      bbox: bbox.join(","),
+      width: width.toString(),
+      height: height.toString(),
+      index,
+      colormap,
+      format,
+    },
+  })
+
+  const bounds = (response.data.bounds as [number, number, number, number]) ?? bbox
+
+  return {
+    sceneId,
+    imageUrl: response.data.image_url,
+    bounds,
+    renderedAt: response.data.datetime,
+  }
+}
+
+export interface EOSDAStatisticsRequest {
+  geometry: {
+    type: "Polygon"
+    coordinates: number[][][]
+  }
+  startDate?: string
+  endDate?: string
+  index?: string
+}
+
+export interface EOSDAStatisticsResponse {
+  index: string
+  mean?: number
+  min?: number
+  max?: number
+  stdDev?: number
+  histogram?: Array<{ bucket: number; value: number }>
+  capturedAt?: string
+}
+
+export async function fetchEOSDAStatistics({
+  geometry,
   startDate,
   endDate,
-}: {
+  index = "ndvi",
+}: EOSDAStatisticsRequest): Promise<EOSDAStatisticsResponse> {
+  const response = await requestFromEOSDA<{
+    data: {
+      statistics: {
+        mean?: number
+        min?: number
+        max?: number
+        stddev?: number
+        histogram?: Array<{ bucket: number; value: number }>
+      }
+      datetime: string
+    }
+  }>(`/statistics/${index}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      geometry,
+      datetime: startDate && endDate ? `${startDate}/${endDate}` : undefined,
+    }),
+  })
+
+  return {
+    index,
+    mean: response.data.statistics.mean,
+    min: response.data.statistics.min,
+    max: response.data.statistics.max,
+    stdDev: response.data.statistics.stddev,
+    histogram: response.data.statistics.histogram,
+    capturedAt: response.data.datetime,
+  }
+}
+
+export interface EOSDAWeatherRequest {
+  latitude: number
+  longitude: number
+  hours?: number
+}
+
+export interface EOSDAWeatherSnapshot {
+  capturedAt: string
+  temperature?: number
+  humidity?: number
+  windSpeed?: number
+  precipitation?: number
+  summary?: string
+}
+
+export async function fetchEOSDAWeatherSnapshots({
+  latitude,
+  longitude,
+  hours = 24,
+}: EOSDAWeatherRequest): Promise<EOSDAWeatherSnapshot[]> {
+  const response = await requestFromEOSDA<{
+    data: Array<{
+      datetime: string
+      temp?: number
+      humidity?: number
+      wind_speed?: number
+      precipitation?: number
+      condition?: string
+    }>
+  }>("/weather", {
+    query: {
+      lat: latitude.toString(),
+      lon: longitude.toString(),
+      hours: hours.toString(),
+    },
+  })
+
+  return (
+    response.data?.map((entry) => ({
+      capturedAt: entry.datetime,
+      temperature: entry.temp,
+      humidity: entry.humidity,
+      windSpeed: entry.wind_speed,
+      precipitation: entry.precipitation,
+      summary: entry.condition,
+    })) ?? []
+  )
+}
+
+export interface EOSDAWeatherRangeRequest {
   center: { latitude: number; longitude: number }
   startDate?: Date
   endDate?: Date
-}): Promise<any> {
+}
+
+export async function fetchEOSDAWeatherRange({
+  center,
+  startDate,
+  endDate,
+}: EOSDAWeatherRangeRequest): Promise<any> {
   try {
-    const response = await requestFromEOSDA('/weather', {
-      method: 'POST',
+    const response = await requestFromEOSDA("/weather", {
+      method: "POST",
       headers: {
-        'Content-Type': 'application/json',
+        "Content-Type": "application/json",
       },
       body: JSON.stringify({
         geometry: {
-          type: 'Point',
-          coordinates: [center.longitude, center.latitude]
+          type: "Point",
+          coordinates: [center.longitude, center.latitude],
         },
-        datetime: startDate && endDate 
-          ? `${startDate.toISOString()}/${endDate.toISOString()}` 
-          : undefined
+        datetime:
+          startDate && endDate
+            ? `${startDate.toISOString()}/${endDate.toISOString()}`
+            : undefined,
       }),
     })
 
     return response
   } catch (error) {
-    console.error('EOSDA weather error:', error)
-    throw new Error('Failed to fetch EOSDA weather data')
+    console.error("EOSDA weather range error:", error)
+    throw new Error("Failed to fetch EOSDA weather data")
   }
 }
 
+export { fetchEOSDAWeatherRange as fetchEOSDAWeather }
