@@ -51,8 +51,9 @@ interface TokenCache {
 
 // Token cache for future use when implementing OAuth flow
 // Currently using API key directly, but structure is ready for token caching
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 let cachedToken: TokenCache | null = null
+const TOKEN_CACHE_TTL = 1000 * 60 * 55 // 55 minutes
+const TOKEN_REFRESH_BUFFER = 1000 * 30 // 30 seconds
 
 function getEOSDAConfig() {
   const apiKey = process.env.EOSDA_API_KEY
@@ -76,10 +77,25 @@ async function getEOSDAToken(): Promise<string> {
     throw new Error('EOSDA API key not configured')
   }
 
+  const now = Date.now()
+
+  if (
+    cachedToken &&
+    cachedToken.token === apiKey &&
+    cachedToken.expiresAt - TOKEN_REFRESH_BUFFER > now
+  ) {
+    return cachedToken.token
+  }
+
   // For API key authentication, the token is the API key itself
   // In some cases, we might need to exchange it for a bearer token
   // For now, we'll use the API key directly
-  return apiKey
+  cachedToken = {
+    token: apiKey,
+    expiresAt: now + TOKEN_CACHE_TTL,
+  }
+
+  return cachedToken.token
 }
 
 function buildEOSDAUrl(path = ""): string {
