@@ -53,6 +53,53 @@ export default function HomePage() {
     { number: `${formatNumber(30)}%`, label: t("landing.stats.productivity_increase") },
   ]
 
+  const educationTopics =
+    language === "ar"
+      ? [
+          {
+            title: "الزراعة الدقيقة",
+            description:
+              "كيفية استخدام أجهزة الاستشعار والتحليلات المكانية لتحسين توزيع المياه والأسمدة بدقة عالية على مستوى النبات الواحد.",
+          },
+          {
+            title: "البيوت المحمية الذكية",
+            description:
+              "أفضل الممارسات لإدارة البيوت المحمية عبر الأتمتة والتحكم في المناخ والإضاءة الاصطناعية (GrowLights) وتحسين جودة المحاصيل.",
+          },
+          {
+            title: "تحليل صور الأقمار الصناعية",
+            description:
+              "فهم كيفية التقاط الأقمار الصناعية للبيانات الطيفية وتحويلها إلى مؤشرات مثل NDVI لمتابعة صحة النباتات والاحتياجات الغذائية.",
+          },
+          {
+            title: "تشخيص الأمراض ونقص المغذيات",
+            description:
+              "مقدمة عن تدريب نماذج الرؤية الحاسوبية للتعرف على الأمراض والآفات ونقص العناصر الغذائية من خلال صور الأوراق والتربة.",
+          },
+        ]
+      : [
+          {
+            title: "Precision Agriculture",
+            description:
+              "Leverage on-field sensors and spatial analytics to fine-tune water and fertilizer delivery for every single plant.",
+          },
+          {
+            title: "Smart Greenhouse Operations",
+            description:
+              "Automate climate control, ventilation, and grow light schedules to boost greenhouse yields and product quality.",
+          },
+          {
+            title: "Satellite Image Intelligence",
+            description:
+              "Understand how satellites capture spectral bands that translate into vegetation indices like NDVI for crop health tracking.",
+          },
+          {
+            title: "Diagnosing Crop Stress",
+            description:
+              "Train computer vision models to detect diseases, pests, and nutrient deficiencies directly from leaf and soil imagery.",
+          },
+        ]
+
   return (
     <div className="flex min-h-screen flex-col bg-background">
       {/* Header with language toggle */}
@@ -137,6 +184,33 @@ export default function HomePage() {
           <div className="grid gap-6 sm:gap-8 sm:grid-cols-3">
             {stats.map((stat) => (
               <StatCard key={stat.label} number={stat.number} label={stat.label} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="px-4 sm:px-6 py-12 sm:py-20 relative">
+        <div className="absolute inset-0 bg-gradient-to-b from-background via-primary/15 to-background" />
+        <div className="mx-auto max-w-6xl relative z-10">
+          <div className="mb-10 text-center">
+            <h2 className="text-3xl sm:text-4xl font-bold bg-gradient-to-b from-white to-gray-400 bg-clip-text text-transparent">
+              {language === "ar" ? "مركز المعرفة الزراعية الذكية" : "Smart Agriculture Knowledge Hub"}
+            </h2>
+            <p className="mt-3 text-base sm:text-lg text-gray-400">
+              {language === "ar"
+                ? "مواد تعليمية موجزة لدعم المزارعين والفرق التقنية في الانتقال إلى الزراعة الرقمية المتقدمة."
+                : "Bite-sized lessons to help growers and technical teams adopt advanced digital farming practices."}
+            </p>
+          </div>
+          <div className="grid gap-6 md:grid-cols-2">
+            {educationTopics.map((topic) => (
+              <article
+                key={topic.title}
+                className="glass-card rounded-3xl border border-primary/20 p-6 text-start shadow-3d hover:shadow-3d-lg transition-all duration-300"
+              >
+                <h3 className="text-xl font-semibold text-white mb-3">{topic.title}</h3>
+                <p className="text-sm sm:text-base text-gray-300 leading-relaxed">{topic.description}</p>
+              </article>
             ))}
           </div>
         </div>
