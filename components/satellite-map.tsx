@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState, useEffect, useCallback } from "react"
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet"
+import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents, ImageOverlay } from "react-leaflet"
 import type { LeafletEvent } from "leaflet"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
@@ -17,6 +17,7 @@ const EOSDA_TILE_URL = EOSDA_PUBLIC_KEY
 const ESRI_TILE_URL =
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
 
+const EOSDA_MAX_ZOOM = Number(process.env.NEXT_PUBLIC_EOSDA_MAX_ZOOM ?? 13)
 const defaultProviderEnv = (process.env.NEXT_PUBLIC_DEFAULT_SATELLITE_PROVIDER ?? "esri").toLowerCase()
 const explicitProviderEnv = (process.env.NEXT_PUBLIC_SATELLITE_PROVIDER ?? "").toLowerCase()
 const preferredProviderEnv = explicitProviderEnv || defaultProviderEnv
@@ -32,8 +33,10 @@ L.Icon.Default.mergeOptions({
 })
 
 interface SatelliteMapProps {
+  fieldId?: string | null
   latitude?: number | null
   longitude?: number | null
+  boundary?: GeoJSON.Polygon | null
   fieldName?: string | null
   ndviValue?: number | null
   healthStatus?: string | null
@@ -60,9 +63,30 @@ function RecenterOnChange({ center }: { center: [number, number] }) {
   return null
 }
 
+function ZoomFallbackHandler({
+  provider,
+  onFallback,
+}: {
+  provider: SatelliteProvider
+  onFallback: () => void
+}) {
+  useMapEvents({
+    zoomend(event) {
+      if (provider !== "eosda") return
+      const zoom = event.target.getZoom()
+      if (zoom > EOSDA_MAX_ZOOM) {
+        onFallback()
+      }
+    },
+  })
+  return null
+}
+
 export function SatelliteMap({
+  fieldId = null,
   latitude,
   longitude,
+  boundary = null,
   fieldName,
   ndviValue,
   healthStatus,
@@ -86,6 +110,12 @@ export function SatelliteMap({
   const [satelliteProvider, setSatelliteProvider] = useState<SatelliteProvider>(initialProvider)
   const [providerAlert, setProviderAlert] = useState<ProviderAlert>(initialProviderAlert)
   const [isLocating, setIsLocating] = useState(false)
+  const [overlayStatus, setOverlayStatus] = useState<"idle" | "loading" | "error">("idle")
+  const [highResOverlay, setHighResOverlay] = useState<{
+    imageUrl: string
+    bounds: [number, number, number, number]
+  } | null>(null)
+  const [autoFallBackNotified, setAutoFallbackNotified] = useState(false)
 
   useEffect(() => {
     console.log(`[SatelliteMap] Using provider: ${satelliteProvider}`)
@@ -119,8 +149,59 @@ export function SatelliteMap({
   useEffect(() => {
     if (satelliteProvider === "eosda") {
       setProviderAlert(null)
+      setAutoFallbackNotified(false)
     }
   }, [satelliteProvider])
+
+  useEffect(() => {
+    if (!boundary || boundary.coordinates?.[0]?.length < 4 || satelliteProvider !== "eosda") {
+      setHighResOverlay(null)
+      if (satelliteProvider !== "eosda") {
+        setOverlayStatus("idle")
+      }
+      return
+    }
+
+    const polygon = boundary.coordinates[0]
+    setOverlayStatus("loading")
+    const controller = new AbortController()
+
+    fetch("/api/eosda/imagery", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        fieldId: fieldId ?? undefined,
+        polygon,
+      }),
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(await response.text())
+        }
+        return response.json()
+      })
+      .then((payload) => {
+        if (!payload?.imagery?.imageUrl || !payload?.imagery?.bounds) {
+          throw new Error("Invalid imagery payload")
+        }
+        setHighResOverlay({
+          imageUrl: payload.imagery.imageUrl,
+          bounds: payload.imagery.bounds,
+        })
+        setOverlayStatus("idle")
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return
+        console.error("[SatelliteMap] Failed to load EOSDA overlay:", error)
+        setOverlayStatus("error")
+        setHighResOverlay(null)
+      })
+
+    return () => controller.abort()
+  }, [boundary, satelliteProvider, fieldId])
 
   const tileUrl =
     satelliteProvider === "eosda" && EOSDA_TILE_URL ? EOSDA_TILE_URL : ESRI_TILE_URL
@@ -128,6 +209,8 @@ export function SatelliteMap({
     satelliteProvider === "eosda" && EOSDA_TILE_URL
       ? '&copy; <a href="https://eosda.com/">EOSDA</a>'
       : '&copy; <a href="https://www.esri.com/">Esri</a>'
+  const tileMaxNativeZoom =
+    satelliteProvider === "eosda" ? Math.max(10, Math.floor(EOSDA_MAX_ZOOM)) : 20
 
   const labels = {
     ar: {
@@ -361,19 +444,32 @@ export function SatelliteMap({
         </div>
       )}
 
-      <div className="rounded-xl overflow-hidden border border-primary/20 shadow-lg" style={{ height }}>
+      <div className="relative rounded-xl overflow-hidden border border-primary/20 shadow-lg" style={{ height }}>
         <MapContainer
           center={mapCenter}
           zoom={zoom}
+          maxZoom={21}
           style={{ height: "100%", width: "100%" }}
           onClick={handleMapClick}
         >
+          <ZoomFallbackHandler
+            provider={satelliteProvider}
+            onFallback={() => {
+              if (!autoFallBackNotified) {
+                setAutoFallbackNotified(true)
+                setProviderAlert("tile-error")
+              }
+              setSatelliteProvider("esri")
+            }}
+          />
           <RecenterOnChange center={mapCenter} />
           {/* Satellite Layer */}
           <TileLayer
             key={satelliteProvider}
             url={tileUrl}
             attribution={tileAttribution}
+            maxZoom={21}
+            maxNativeZoom={tileMaxNativeZoom}
             eventHandlers={{
               tileerror: (event: LeafletEvent) => {
                 handleProviderError(event.type)
@@ -387,6 +483,17 @@ export function SatelliteMap({
             attribution='&copy; <a href="https://www.esri.com/">Esri</a>'
             opacity={0.7}
           />
+
+          {highResOverlay && (
+            <ImageOverlay
+              url={highResOverlay.imageUrl}
+              bounds={[
+                [highResOverlay.bounds[1], highResOverlay.bounds[0]],
+                [highResOverlay.bounds[3], highResOverlay.bounds[2]],
+              ]}
+              opacity={0.85}
+            />
+          )}
 
           {/* Field Marker */}
           {fieldPosition && (
@@ -441,6 +548,16 @@ export function SatelliteMap({
             </Marker>
           )}
         </MapContainer>
+        {overlayStatus === "loading" && (
+          <div className="pointer-events-none absolute right-6 top-6 rounded-full border border-white/20 bg-black/60 px-3 py-1 text-xs text-white">
+            جارٍ تحميل صورة EOSDA عالية الدقة…
+          </div>
+        )}
+        {overlayStatus === "error" && (
+          <div className="pointer-events-none absolute right-6 top-6 rounded-full border border-red-400/30 bg-red-500/20 px-3 py-1 text-xs text-red-100">
+            تعذر تحميل الصورة المتقدمة، تم استخدام المزود الاحتياطي.
+          </div>
+        )}
       </div>
     </div>
   )

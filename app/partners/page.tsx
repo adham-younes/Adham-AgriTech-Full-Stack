@@ -167,7 +167,7 @@ const techPartners = [
   },
   {
     name: "Copernicus Sentinel",
-    logo: "/partners/global/sentinel.png",
+    logo: "/partners/global/sentinel.svg",
     description: "تغطية شاملة للمزارع عبر برنامج Sentinel الأوروبي",
   },
 ]

@@ -1,5 +1,6 @@
 "use client"
 
+import type { GeoJSON } from "geojson"
 import dynamic from "next/dynamic"
 import { useState, useEffect } from "react"
 import { useParams } from "next/navigation"
@@ -40,7 +41,7 @@ export default function CropMonitoringDetailsPage() {
     try {
       const { data, error } = await supabase
         .from("crop_monitoring")
-        .select("*, fields(name, area, crop_type, farms(name, location, latitude, longitude))")
+        .select("*, fields(id, name, area, crop_type, boundary_coordinates, farms(name, location, latitude, longitude))")
         .eq("id", params.id)
         .single()
 
@@ -263,6 +264,7 @@ export default function CropMonitoringDetailsPage() {
 
       {monitoring.fields?.farms && (
         <SatelliteMap
+          fieldId={monitoring.fields.id ?? null}
           latitude={
             monitoring.fields.latitude ??
             monitoring.fields.farms.latitude ??
@@ -273,6 +275,7 @@ export default function CropMonitoringDetailsPage() {
             monitoring.fields.farms.longitude ??
             31.2357
           }
+          boundary={(monitoring.fields.boundary_coordinates as GeoJSON.Polygon) ?? null}
           fieldName={monitoring.fields.name}
           ndviValue={monitoring.ndvi_value}
           healthStatus={monitoring.health_status}

@@ -2,6 +2,9 @@ import type React from "react"
 import { createClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Sprout, MapPin, Droplets, TrendingUp, AlertTriangle, Cloud } from "lucide-react"
+import { demoWorkgroups } from "@/lib/domain/workgroups"
+import { WorkgroupChannelCard } from "@/components/dashboard/workgroup-channel-card"
+import { TaskPlannerCard } from "@/components/dashboard/task-planner-card"
 
 export default async function DashboardPage() {
   const supabase = await createClient()
@@ -13,13 +16,13 @@ export default async function DashboardPage() {
   const { count: farmsCount } = await supabase
     .from("farms")
     .select("*", { count: "exact", head: true })
-    .eq("owner_id", user!.id)
+    .eq("user_id", user!.id)
 
   // Fetch user's fields count
   const { count: fieldsCount } = await supabase
     .from("fields")
     .select("*, farms!inner(*)", { count: "exact", head: true })
-    .eq("farms.owner_id", user!.id)
+    .eq("farms.user_id", user!.id)
 
   // Fetch recent notifications
   const { data: notifications } = await supabase
@@ -175,6 +178,21 @@ function StatsCard({
         </div>
       </CardContent>
     </Card>
+
+    <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
+      <div className="space-y-4">
+        <h3 className="text-lg font-semibold text-white/80">قنوات العمل الخاصة</h3>
+        <div className="grid gap-4 md:grid-cols-2">
+          {demoWorkgroups.map((workgroup) => (
+            <WorkgroupChannelCard key={workgroup.id} snapshot={workgroup} />
+          ))}
+        </div>
+      </div>
+      <div>
+        <h3 className="text-lg font-semibold text-white/80 mb-4">المهام السريعة</h3>
+        <TaskPlannerCard />
+      </div>
+    </div>
   )
 }
 

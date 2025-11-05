@@ -1,5 +1,6 @@
 import { streamText } from "ai"
 import { aiProviderRegistry, addProviderHeaders } from "@/lib/ai/provider-registry"
+import { getFieldImagery } from "@/lib/maps/field-imagery-cache"
 import {
   isEOSDAConfigured,
   fetchEOSDANDVI,
@@ -242,7 +243,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid request body" }, { status: 400 })
   }
 
-  const { messages, language } = payload ?? {}
+  const { messages, language, fieldId } = payload ?? {}
   const attachments = Array.isArray(payload?.images) ? payload.images : []
   const activeLanguage = typeof language === "string" ? language : "ar"
 
@@ -263,13 +264,51 @@ export async function POST(request: Request) {
     )
   }
 
+  const fieldImagery = typeof fieldId === "string" ? getFieldImagery(fieldId) : null
+
   const [satelliteContext, weatherContext, cropContext] = await Promise.all([
     getSatelliteContext(activeLanguage),
     getWeatherContext(activeLanguage),
     getLatestCropMonitoring(activeLanguage),
   ])
 
-  const contextSections = [satelliteContext, weatherContext, cropContext].filter(Boolean)
+  const fieldImageryContext = fieldImagery
+    ? activeLanguage === "ar"
+      ? [
+          `أحدث صورة EOSDA للحقل (${fieldId}):`,
+          fieldImagery.capturedAt ? `- التاريخ: ${new Date(fieldImagery.capturedAt).toLocaleString("ar-EG")}` : null,
+          fieldImagery.statistics?.mean != null
+            ? `- متوسط ${fieldImagery.statistics.index.toUpperCase()}: ${fieldImagery.statistics.mean.toFixed(3)}`
+            : null,
+          fieldImagery.statistics?.min != null
+            ? `- أدنى قيمة: ${fieldImagery.statistics.min.toFixed(3)}`
+            : null,
+          fieldImagery.statistics?.max != null
+            ? `- أعلى قيمة: ${fieldImagery.statistics.max.toFixed(3)}`
+            : null,
+          fieldImagery.imageUrl ? `- رابط الصورة: ${fieldImagery.imageUrl}` : null,
+        ]
+          .filter(Boolean)
+          .join("\n")
+      : [
+          `Latest EOSDA capture for field (${fieldId}):`,
+          fieldImagery.capturedAt ? `- Captured at: ${new Date(fieldImagery.capturedAt).toLocaleString("en-US")}` : null,
+          fieldImagery.statistics?.mean != null
+            ? `- Mean ${fieldImagery.statistics.index.toUpperCase()}: ${fieldImagery.statistics.mean.toFixed(3)}`
+            : null,
+          fieldImagery.statistics?.min != null
+            ? `- Min: ${fieldImagery.statistics.min.toFixed(3)}`
+            : null,
+          fieldImagery.statistics?.max != null
+            ? `- Max: ${fieldImagery.statistics.max.toFixed(3)}`
+            : null,
+          fieldImagery.imageUrl ? `- Imagery URL: ${fieldImagery.imageUrl}` : null,
+        ]
+          .filter(Boolean)
+          .join("\n")
+    : null
+
+  const contextSections = [satelliteContext, weatherContext, cropContext, fieldImageryContext].filter(Boolean)
   const contextPrompt =
     contextSections.length > 0
       ? `\n\n${activeLanguage === "ar" ? "البيانات السياقية المتاحة:" : "Available context data:"}\n${contextSections.join("\n\n")}`
@@ -309,7 +348,7 @@ ${activeLanguage === "ar"
       maxOutputTokens: 1000,
     })
 
-    const response = result.toDataStreamResponse()
+    const response = result.toAIStreamResponse()
     return addProviderHeaders(response, provider)
   } catch (error) {
     console.error("[AI Assistant] Provider failure:", error)
@@ -326,7 +365,7 @@ ${activeLanguage === "ar"
           maxOutputTokens: 1000,
         })
 
-        const fallbackResponse = fallbackResult.toDataStreamResponse()
+        const fallbackResponse = fallbackResult.toAIStreamResponse()
         return addProviderHeaders(fallbackResponse, fallbackProvider)
       } catch (fallbackError) {
         console.error("[AI Assistant] Fallback also failed:", fallbackError)

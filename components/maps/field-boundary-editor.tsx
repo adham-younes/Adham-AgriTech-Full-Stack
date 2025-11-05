@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import maplibregl, { type StyleSpecification } from "maplibre-gl"
 import area from "@turf/area"
 import type { FeatureCollection } from "geojson"
@@ -94,6 +94,7 @@ const DRAW_STYLESHEET_HREF = "/vendor/mapbox-gl-draw.css"
 declare global {
   interface Window {
     MapboxDraw?: any
+    mapboxgl?: typeof maplibregl
   }
 }
 
@@ -102,6 +103,10 @@ function ensureMapboxDraw(): Promise<any> {
     if (typeof window === "undefined") {
       resolve(null)
       return
+    }
+
+    if (!window.mapboxgl) {
+      window.mapboxgl = maplibregl as typeof window.mapboxgl
     }
 
     if (!document.querySelector('link[data-mapbox-draw-css="true"]')) {
@@ -191,6 +196,7 @@ export function FieldBoundaryEditor({
 
   const [currentArea, setCurrentArea] = useState<number | null>(null)
   const [drawReady, setDrawReady] = useState(false)
+  const [hasGeometry, setHasGeometry] = useState(Boolean(value))
 
   const onChangeRef = useRef(onChange)
   const onAreaChangeRef = useRef(onAreaChange)
@@ -259,6 +265,7 @@ export function FieldBoundaryEditor({
             lastPolygonRef.current = null
             onChangeRef.current?.(null)
             onAreaChangeRef.current?.(null)
+            setHasGeometry(false)
             return
           }
 
@@ -268,6 +275,7 @@ export function FieldBoundaryEditor({
             lastPolygonRef.current = polygonGeometry
             const polygonArea = area(feature)
             setCurrentArea(polygonArea)
+            setHasGeometry(true)
             onChangeRef.current?.(polygonGeometry)
             onAreaChangeRef.current?.(polygonArea)
           }
@@ -295,6 +303,7 @@ export function FieldBoundaryEditor({
 
           const initialArea = area(initialValue)
           setCurrentArea(initialArea)
+          setHasGeometry(true)
           onAreaChangeRef.current?.(initialArea)
         }
       } catch (error) {
@@ -344,25 +353,65 @@ export function FieldBoundaryEditor({
 
       const polygonArea = area(value)
       setCurrentArea(polygonArea)
+      setHasGeometry(true)
       onAreaChangeRef.current?.(polygonArea)
     } else {
       lastPolygonRef.current = null
       setCurrentArea(null)
+      setHasGeometry(false)
       onAreaChangeRef.current?.(null)
     }
   }, [drawReady, value])
+
+  const finalizeDrawing = useCallback(() => {
+    if (!drawRef.current) return
+    try {
+      if (typeof drawRef.current.getMode === "function") {
+        const mode = drawRef.current.getMode()
+        if (mode === "draw_polygon") {
+          drawRef.current.changeMode("simple_select")
+        }
+      }
+
+      const data = drawRef.current.getAll()
+      if (!data?.features?.length) return
+
+      const feature = data.features[0]
+      if (feature.geometry?.type === "Polygon") {
+        const polygonGeometry = feature.geometry as GeoJSON.Polygon
+        const polygonArea = area(feature)
+        lastPolygonRef.current = polygonGeometry
+        setCurrentArea(polygonArea)
+        setHasGeometry(true)
+        onChangeRef.current?.(polygonGeometry)
+        onAreaChangeRef.current?.(polygonArea)
+      }
+    } catch (error) {
+      console.error("[FieldBoundaryEditor] finalizeDrawing error:", error)
+    }
+  }, [])
+
+  const clearBoundary = useCallback(() => {
+    if (!drawRef.current) return
+    drawRef.current.deleteAll()
+    lastPolygonRef.current = null
+    setCurrentArea(null)
+    setHasGeometry(false)
+    onChangeRef.current?.(null)
+    onAreaChangeRef.current?.(null)
+  }, [])
 
   const instructions =
     lang === "ar"
       ? [
           "انقر على زر المضلع لبدء الرسم (الخيار الأول في أعلى الخريطة).",
-          "ارسم نقاطًا حول حدود الحقل ثم انقر نقرتين أو استخدم زر الحذف لإنهاء الشكل.",
-          "استخدم زر الحذف لإزالة الحدود وإعادة المحاولة عند الحاجة.",
+          "ارسم نقاطًا حول حدود الحقل، ثم اضغط زر \"إنهاء الرسم\" أو انقر نقرتين متتاليتين لإغلاق المضلع.",
+          "استخدم زر \"مسح الحدود\" لإعادة المحاولة بسرعة عند الحاجة.",
         ]
       : [
           "Select the polygon tool to start drawing (first button on the map toolbar).",
-          "Click around the field boundary and double-click or use the trash icon to finish.",
-          "Use the trash icon to clear the boundary and draw again if needed.",
+          "Drop points around the field, then click “Finish drawing” or double-click to close the polygon.",
+          "Use “Clear boundary” to reset instantly if you need to redraw.",
         ]
 
   const areaLabel = (() => {
@@ -383,6 +432,31 @@ export function FieldBoundaryEditor({
         className="overflow-hidden rounded-xl border border-primary/30 shadow-lg"
         style={{ height: mapHeightStyle }}
       />
+      <div className="flex flex-wrap gap-3 rounded-xl bg-background/70 p-3 text-xs sm:text-sm">
+        <button
+          type="button"
+          onClick={finalizeDrawing}
+          disabled={!drawReady}
+          className="rounded-full bg-emerald-500/15 px-4 py-2 font-medium text-emerald-200 transition hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {lang === "ar" ? "إنهاء الرسم وتثبيت الحدود" : "Finish drawing & lock boundary"}
+        </button>
+        <button
+          type="button"
+          onClick={clearBoundary}
+          disabled={!hasGeometry}
+          className="rounded-full border border-white/20 px-4 py-2 font-medium text-white/80 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {lang === "ar" ? "مسح الحدود وإعادة الرسم" : "Clear boundary"}
+        </button>
+        {!drawReady && (
+          <span className="text-[11px] text-orange-200 sm:text-xs">
+            {lang === "ar"
+              ? "يتم تحميل أدوات الرسم، انتظر لحظات وسيظهر شريط الأدوات أعلى الخريطة."
+              : "Drawing toolbar is loading; it will appear at the top of the map in a moment."}
+          </span>
+        )}
+      </div>
       <div className="rounded-xl border border-dashed border-primary/40 bg-background/40 p-4 text-sm leading-relaxed">
         <p className="font-semibold text-primary">
           {lang === "ar" ? "إرشادات رسم حدود الحقل" : "How to define your field"}

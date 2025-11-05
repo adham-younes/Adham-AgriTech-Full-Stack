@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import maplibregl from "maplibre-gl"
+import maplibregl, { type StyleSpecification } from "maplibre-gl"
 import type { FeatureCollection, Polygon } from "geojson"
 import area from "@turf/area"
 
@@ -23,6 +23,8 @@ interface FarmAnalyticsMapProps {
   height?: number
 }
 
+type SatelliteProvider = "eosda" | "esri"
+
 interface InternalFeatureProperties {
   id: string
   name: string
@@ -33,7 +35,93 @@ interface InternalFeatureProperties {
   areaHa: number | null
 }
 
-const SATELLITE_STYLE = "https://demotiles.maplibre.org/style.json"
+const ESRI_TILE_URL =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+const TRANSPORT_TILE_URL =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}"
+const EOSDA_PUBLIC_KEY =
+  process.env.NEXT_PUBLIC_EOSDA_TILE_API_KEY ?? process.env.NEXT_PUBLIC_EOSDA_API_KEY
+const EOSDA_TILE_URL = EOSDA_PUBLIC_KEY
+  ? `https://tiles.eosda.com/v1/satellite/{z}/{x}/{y}?apikey=${EOSDA_PUBLIC_KEY}`
+  : null
+const defaultProviderEnv = (process.env.NEXT_PUBLIC_DEFAULT_SATELLITE_PROVIDER ?? "esri").toLowerCase()
+const explicitProviderEnv = (process.env.NEXT_PUBLIC_SATELLITE_PROVIDER ?? "").toLowerCase()
+const preferredProviderEnv = explicitProviderEnv || defaultProviderEnv
+const eosdaConfigured = process.env.NEXT_PUBLIC_EOSDA_CONFIGURED === "true"
+const wantsEosda = preferredProviderEnv === "eosda" || (!preferredProviderEnv && eosdaConfigured)
+const activeSatelliteProvider: SatelliteProvider = wantsEosda && EOSDA_TILE_URL ? "eosda" : "esri"
+
+function buildSatelliteStyle(): StyleSpecification {
+  const style: StyleSpecification = {
+    version: 8,
+    glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
+    sources: {
+      esri: {
+        type: "raster",
+        tiles: [ESRI_TILE_URL],
+        tileSize: 256,
+        attribution: "Imagery © Esri, Maxar, Earthstar Geographics",
+        maxzoom: 22,
+      },
+      transportation: {
+        type: "raster",
+        tiles: [TRANSPORT_TILE_URL],
+        tileSize: 256,
+        attribution: "Roads © Esri",
+        maxzoom: 22,
+      },
+    },
+    layers: [
+      {
+        id: "esri-base",
+        type: "raster",
+        source: "esri",
+        minzoom: 0,
+        maxzoom: 22,
+        paint:
+          activeSatelliteProvider === "eosda"
+            ? {
+                "raster-opacity": ["interpolate", ["linear"], ["zoom"], 12.5, 0, 14, 1],
+              }
+            : {},
+      },
+      {
+        id: "transportation-layer",
+        type: "raster",
+        source: "transportation",
+        minzoom: 6,
+        maxzoom: 22,
+        paint: {
+          "raster-opacity": 0.6,
+        },
+      },
+    ],
+  }
+
+  if (activeSatelliteProvider === "eosda" && EOSDA_TILE_URL) {
+    style.sources.eosda = {
+      type: "raster",
+      tiles: [EOSDA_TILE_URL],
+      tileSize: 256,
+      attribution: "Imagery © EOS Data Analytics",
+      maxzoom: 15,
+    }
+    style.layers.unshift({
+      id: "eosda-base",
+      type: "raster",
+      source: "eosda",
+      minzoom: 0,
+      maxzoom: 15,
+      paint: {
+        "raster-opacity": ["interpolate", ["linear"], ["zoom"], 12, 1, 14, 0],
+      },
+    })
+  }
+
+  return style
+}
+
+const SATELLITE_STYLE = buildSatelliteStyle()
 
 function fallbackPolygon(center: [number, number], sizeMeters = 150): GeoJSON.Polygon {
   const [lat, lng] = center
@@ -115,6 +203,18 @@ export function FarmAnalyticsMap({
   const mapContainerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const [isReady, setIsReady] = useState(false)
+  const [imageryCache, setImageryCache] = useState<
+    Record<
+      string,
+      {
+        imageUrl: string
+        bounds: [number, number, number, number]
+        capturedAt?: string
+        sceneId?: string
+      }
+    >
+  >({})
+  const [imageryStatus, setImageryStatus] = useState<"idle" | "loading" | "error">("idle")
 
   const featureCollection = useMemo(() => buildFeatureCollection(fields), [fields])
 
@@ -132,6 +232,7 @@ export function FarmAnalyticsMap({
       style: SATELLITE_STYLE,
       center: defaultCenter.slice().reverse() as [number, number],
       zoom: 12,
+      maxZoom: activeSatelliteProvider === "eosda" ? 19 : 22,
       attributionControl: false,
     })
 
@@ -230,11 +331,118 @@ export function FarmAnalyticsMap({
     }
   }, [featureCollection, isReady, selectedFieldId])
 
+  useEffect(() => {
+    if (!isReady || !mapRef.current || !selectedFieldId) return
+    const overlay = imageryCache[selectedFieldId]
+    const map = mapRef.current
+
+    if (!overlay) {
+      if (map.getLayer("field-imagery-layer")) {
+        map.removeLayer("field-imagery-layer")
+      }
+      if (map.getSource("field-imagery")) {
+        map.removeSource("field-imagery")
+      }
+      return
+    }
+
+    const coordinates: [number, number][] = [
+      [overlay.bounds[0], overlay.bounds[3]],
+      [overlay.bounds[2], overlay.bounds[3]],
+      [overlay.bounds[2], overlay.bounds[1]],
+      [overlay.bounds[0], overlay.bounds[1]],
+    ]
+
+    if (map.getLayer("field-imagery-layer")) {
+      map.removeLayer("field-imagery-layer")
+    }
+    if (map.getSource("field-imagery")) {
+      map.removeSource("field-imagery")
+    }
+
+    map.addSource("field-imagery", {
+      type: "image",
+      url: overlay.imageUrl,
+      coordinates,
+    })
+
+    map.addLayer(
+      {
+        id: "field-imagery-layer",
+        type: "raster",
+        source: "field-imagery",
+        paint: {
+          "raster-opacity": 0.85,
+        },
+      },
+      "field-fill",
+    )
+  }, [imageryCache, isReady, selectedFieldId])
+
+  useEffect(() => {
+    if (!selectedFieldId) return
+    const selected = fields.find((field) => field.id === selectedFieldId)
+    const geometry = selected?.geometry ?? null
+    if (!geometry) return
+
+    const polygon = geometry.coordinates?.[0]
+    if (!polygon) return
+
+    setImageryStatus("loading")
+    void fetch("/api/eosda/imagery", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        fieldId: selected.id,
+        polygon,
+      }),
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(await response.text())
+        }
+        return response.json()
+      })
+      .then((payload) => {
+        if (!payload?.imagery?.imageUrl || !payload?.imagery?.bounds) {
+          throw new Error("Invalid imagery payload")
+        }
+        setImageryCache((prev) => ({
+          ...prev,
+          [selected.id]: {
+            imageUrl: payload.imagery?.imageUrl,
+            bounds: payload.imagery?.bounds ?? payload.imagery?.bbox,
+            capturedAt: payload.capturedAt,
+            sceneId: payload.sceneId,
+          },
+        }))
+        setImageryStatus("idle")
+      })
+      .catch((error) => {
+        console.error("[FarmAnalyticsMap] EOSDA imagery error:", error)
+        setImageryStatus("error")
+      })
+  }, [fields, selectedFieldId])
+
   return (
-    <div
-      ref={mapContainerRef}
-      className="w-full overflow-hidden rounded-3xl border border-white/10 shadow-3xl"
-      style={{ height }}
-    />
+    <div className="relative w-full">
+      <div
+        ref={mapContainerRef}
+        className="w-full overflow-hidden rounded-3xl border border-white/10 shadow-3xl"
+        style={{ height }}
+      />
+      {imageryStatus === "loading" && (
+        <div className="pointer-events-none absolute right-4 top-4 rounded-full border border-white/20 bg-black/50 px-3 py-1 text-xs text-white">
+          جارٍ تحميل صور الأقمار الصناعية عالية الدقة…
+        </div>
+      )}
+      {imageryStatus === "error" && (
+        <div className="pointer-events-none absolute right-4 top-4 rounded-full border border-red-400/40 bg-red-500/20 px-3 py-1 text-xs text-red-100">
+          تعذر تحميل صور EOSDA، تم الإبقاء على الخريطة الحالية.
+        </div>
+      )}
+    </div>
   )
 }

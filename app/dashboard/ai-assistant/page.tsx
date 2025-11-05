@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef, useMemo, type ChangeEvent, type FormEvent } from "react"
+import { useSearchParams } from "next/navigation"
 import { createBrowserClient } from "@supabase/ssr"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -19,8 +20,10 @@ interface ImageAttachment {
 export default function AIAssistantPage() {
   const { t, language, direction, toggleLanguage } = useTranslation()
   const isArabic = language === "ar"
+  const searchParams = useSearchParams()
   const [chatHistory, setChatHistory] = useState<any[]>([])
   const [attachments, setAttachments] = useState<ImageAttachment[]>([])
+  const [activeFieldId, setActiveFieldId] = useState(() => searchParams.get("field") ?? "")
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -47,7 +50,7 @@ export default function AIAssistantPage() {
     isLoading,
   } = useChat({
     api: "/api/ai-assistant",
-    body: { language, images: attachments },
+    body: { language, images: attachments, fieldId: activeFieldId || undefined },
     onFinish: async (message: Message) => {
       try {
         if (supabase) {
@@ -201,6 +204,25 @@ export default function AIAssistantPage() {
         >
           {languageToggleLabel}
         </Button>
+      </div>
+
+      <div className="rounded-2xl border border-white/10 bg-background/40 p-4 text-sm text-white/80 space-y-2">
+        <p className="font-medium">
+          {isArabic ? "اربط المحادثة بحقل محدد للحصول على صور وإحصائيات الأقمار الصناعية الحية." : "Link the chat to a specific field to inject live EOSDA imagery and stats."}
+        </p>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <Input
+            placeholder={isArabic ? "مثال: field-alpha" : "e.g. field-alpha"}
+            value={activeFieldId}
+            onChange={(event) => setActiveFieldId(event.target.value.trim())}
+            className="sm:max-w-xs"
+          />
+          <span className="text-xs text-muted-foreground">
+            {isArabic
+              ? "استخدم الروابط من لوحة مراقبة الأقمار الصناعية أو أدخل المعرّف يدويًا."
+              : "Use the links from the satellite dashboard or paste an ID manually."}
+          </span>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
