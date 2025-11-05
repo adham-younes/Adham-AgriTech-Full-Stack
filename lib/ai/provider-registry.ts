@@ -1,5 +1,5 @@
 // AI Provider Registry for centralized AI service management
-// Handles fallback logic and provider selection
+// Handles fallback logic, provider selection, and runtime refresh
 
 import { createOpenAI } from "@ai-sdk/openai"
 import { createGroq } from "@ai-sdk/groq"
@@ -12,90 +12,131 @@ export interface AIProvider {
   isAvailable: boolean
 }
 
+type ProviderBuilder = () => AIProvider | null
+
 export class AIProviderRegistry {
   private providers: AIProvider[] = []
   private currentProviderIndex = 0
 
   constructor() {
-    this.initializeProviders()
+    this.providers = this.buildProvidersFromEnvironment()
   }
 
-  private initializeProviders() {
-    const registered: AIProvider[] = []
+  private buildProvidersFromEnvironment(): AIProvider[] {
+    const builders: ProviderBuilder[] = []
 
-    if (process.env.AI_GATEWAY_API_KEY && process.env.AI_GATEWAY_URL) {
+    builders.push(() => {
+      if (!(process.env.AI_GATEWAY_API_KEY && process.env.AI_GATEWAY_URL)) {
+        return null
+      }
+
       const modelName = process.env.AI_GATEWAY_MODEL || "gpt-4o-mini"
       const gatewayClient = createOpenAI({
         apiKey: process.env.AI_GATEWAY_API_KEY,
         baseURL: process.env.AI_GATEWAY_URL,
       })
-      registered.push({
+
+      return {
         name: "gateway",
         model: modelName,
         client: gatewayClient(modelName),
         isAvailable: true,
-      })
-    }
+      }
+    })
 
-    if (process.env.GROK_API_KEY) {
-      const modelName = process.env.GROK_MODEL || "grok-2-latest"
+    builders.push(() => {
+      const xaiKey = process.env.XAI_API_KEY || process.env.GROK_API_KEY
+      if (!xaiKey) return null
+
+      const modelName = process.env.XAI_MODEL || process.env.GROK_MODEL || "grok-2-latest"
+      const baseURL = process.env.XAI_BASE_URL || process.env.GROK_BASE_URL || "https://api.x.ai/v1"
       const grokClient = createOpenAI({
-        apiKey: process.env.GROK_API_KEY,
-        baseURL: process.env.GROK_BASE_URL || "https://api.x.ai/v1",
+        apiKey: xaiKey,
+        baseURL,
       })
-      registered.push({
+
+      return {
         name: "grok",
         model: modelName,
         client: grokClient(modelName),
         isAvailable: true,
-      })
-    }
+      }
+    })
 
-    if (process.env.GROQ_API_KEY) {
+    builders.push(() => {
+      if (!process.env.GROQ_API_KEY) return null
+
       const modelName = process.env.GROQ_MODEL || "qwen/qwen3-32b"
       const groqClient = createGroq({
         apiKey: process.env.GROQ_API_KEY,
       })
-      registered.push({
+
+      return {
         name: "groq",
         model: modelName,
         client: groqClient(modelName),
         isAvailable: true,
-      })
-    }
+      }
+    })
 
-    if (process.env.OPENAI_API_KEY) {
+    builders.push(() => {
+      if (!process.env.OPENAI_API_KEY) return null
+
       const modelName = process.env.OPENAI_MODEL || "gpt-4o-mini"
       const openaiClient = createOpenAI({
         apiKey: process.env.OPENAI_API_KEY,
       })
-      registered.push({
+
+      return {
         name: "openai",
         model: modelName,
         client: openaiClient(modelName),
         isAvailable: true,
-      })
-    }
+      }
+    })
 
-    if (process.env.GOOGLE_AI_API_KEY) {
+    builders.push(() => {
+      if (!process.env.GOOGLE_AI_API_KEY) return null
+
       const modelName = process.env.GOOGLE_AI_MODEL || "models/gemini-1.5-pro"
       const googleClient = createGoogleGenerativeAI({
         apiKey: process.env.GOOGLE_AI_API_KEY,
       })
-      registered.push({
+
+      return {
         name: "google",
         model: modelName,
         client: googleClient(modelName),
         isAvailable: true,
-      })
-    }
+      }
+    })
 
-    this.providers = registered
+    const registered = builders
+      .map((builder) => {
+        try {
+          return builder()
+        } catch (error) {
+          console.error("[AI Registry] Failed to initialise provider", error)
+          return null
+        }
+      })
+      .filter((provider): provider is AIProvider => Boolean(provider))
 
     console.log(
-      `[AI Registry] Initialized ${this.providers.length} providers:`,
-      this.providers.map((p) => p.name).join(", "),
+      `[AI Registry] Initialised ${registered.length} providers:`,
+      registered.map((p) => p.name).join(", "),
     )
+
+    return registered
+  }
+
+  private initializeProviders() {
+    this.providers = this.buildProvidersFromEnvironment()
+    this.currentProviderIndex = 0
+  }
+
+  public refreshProviders(): void {
+    this.initializeProviders()
   }
 
   private getNextAvailableIndex(startIndex: number): number | null {
