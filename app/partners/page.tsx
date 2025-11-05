@@ -174,22 +174,22 @@ const techPartners = [
 
 const agriPartners = [
   {
-    name: "وزارة الزراعة المصرية",
-    logo: null,
-    description: "الشريك الحكومي الداعم للمنصة",
-    services: ["الدعم الفني", "التدريب", "الإرشاد الزراعي"],
+    name: "وزارة الزراعة واستصلاح الأراضي - مصر",
+    logo: "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2f/Coat_of_arms_of_Egypt_(Official).svg/320px-Coat_of_arms_of_Egypt_(Official).svg.png",
+    description: "الشريك الحكومي الرئيس لرقمنة الإرشاد الزراعي",
+    services: ["الدعم الفني", "تبادل قواعد البيانات", "الإرشاد الزراعي"],
   },
   {
-    name: "شركة الأسمدة المصرية",
-    logo: null,
-    description: "توريد الأسمدة والمبيدات",
-    services: ["أسمدة عضوية", "مبيدات آمنة", "استشارات"],
+    name: "منظمة الأغذية والزراعة للأمم المتحدة (FAO)",
+    logo: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8f/FAO_logo.svg/256px-FAO_logo.svg.png",
+    description: "برامج بناء القدرات الزراعية ومراقبة الأمن الغذائي",
+    services: ["تحليل السياسات", "التدريب", "تمويل المبادرات"],
   },
   {
-    name: "بنك التنمية الزراعي",
-    logo: null,
-    description: "التمويل والقروض الزراعية",
-    services: ["قروض ميسرة", "تأمين المحاصيل", "دعم مالي"],
+    name: "المركز الدولي للزراعة في المناطق الجافة (ICARDA)",
+    logo: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/43/ICARDA_logo.svg/320px-ICARDA_logo.svg.png",
+    description: "أبحاث الزراعة المستدامة والتكيف مع التغير المناخي",
+    services: ["أبحاث مشتركة", "بذور محسنة", "نقل المعرفة"],
   },
 ]
 

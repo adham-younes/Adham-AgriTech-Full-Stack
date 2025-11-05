@@ -194,6 +194,24 @@ function buildFeatureCollection(fields: FieldAnalytics[]): FeatureCollection<Pol
   }
 }
 
+function buildOutlineColorExpression(selectedFieldId?: string | null) {
+  return [
+    "case",
+    ["==", ["get", "id"], selectedFieldId ?? ""],
+    "#22d3ee",
+    "#fb7185",
+  ]
+}
+
+function buildOutlineWidthExpression(selectedFieldId?: string | null) {
+  return [
+    "case",
+    ["==", ["get", "id"], selectedFieldId ?? ""],
+    4,
+    2,
+  ]
+}
+
 export function FarmAnalyticsMap({
   fields = [],
   selectedFieldId,
@@ -203,6 +221,7 @@ export function FarmAnalyticsMap({
   const mapContainerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const [isReady, setIsReady] = useState(false)
+  const clickHandlerRef = useRef<((event: maplibregl.MapLayerMouseEvent) => void) | null>(null)
   const [imageryCache, setImageryCache] = useState<
     Record<
       string,
@@ -223,29 +242,46 @@ export function FarmAnalyticsMap({
     const first = featureCollection.features[0]
     return computeCentroid(first.geometry)
   }, [featureCollection])
+  const initialCenterRef = useRef<[number, number]>(defaultCenter)
 
   useEffect(() => {
-    if (!mapContainerRef.current) return
+    if (!mapContainerRef.current || mapRef.current) return
 
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
       style: SATELLITE_STYLE,
-      center: defaultCenter.slice().reverse() as [number, number],
+      center: initialCenterRef.current.slice().reverse() as [number, number],
       zoom: 12,
       maxZoom: activeSatelliteProvider === "eosda" ? 19 : 22,
       attributionControl: false,
     })
 
     mapRef.current = map
-
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), "top-right")
+    map.on("load", () => setIsReady(true))
 
-    map.on("load", () => {
+    return () => {
+      if (clickHandlerRef.current) {
+        map.off("click", "field-fill", clickHandlerRef.current)
+        clickHandlerRef.current = null
+      }
+      map.remove()
+      mapRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!isReady || !mapRef.current) return
+    const map = mapRef.current
+
+    if (!map.getSource("fields-polygons")) {
       map.addSource("fields-polygons", {
         type: "geojson",
         data: featureCollection,
       })
+    }
 
+    if (!map.getLayer("field-fill")) {
       map.addLayer({
         id: "field-fill",
         type: "fill",
@@ -272,42 +308,31 @@ export function FarmAnalyticsMap({
           "fill-opacity": 0.45,
         },
       })
+    }
 
+    if (!map.getLayer("field-outline")) {
       map.addLayer({
         id: "field-outline",
         type: "line",
         source: "fields-polygons",
         paint: {
-          "line-color": [
-            "case",
-            ["==", ["get", "id"], selectedFieldId ?? ""],
-            "#22d3ee",
-            "#fb7185",
-          ],
-          "line-width": [
-            "case",
-            ["==", ["get", "id"], selectedFieldId ?? ""],
-            4,
-            2,
-          ],
+          "line-color": buildOutlineColorExpression(selectedFieldId),
+          "line-width": buildOutlineWidthExpression(selectedFieldId),
         },
       })
+    }
 
-      map.on("click", "field-fill", (event) => {
+    if (!clickHandlerRef.current && onFieldSelect) {
+      const handler = (event: any) => {
         const feature = event.features?.[0]
-        if (feature?.properties?.id && onFieldSelect) {
+        if (feature?.properties?.id) {
           onFieldSelect(String(feature.properties.id))
         }
-      })
-
-      setIsReady(true)
-    })
-
-    return () => {
-      map.remove()
-      mapRef.current = null
+      }
+      map.on("click", "field-fill", handler)
+      clickHandlerRef.current = handler
     }
-  }, [defaultCenter, featureCollection, onFieldSelect, selectedFieldId])
+  }, [featureCollection, isReady, onFieldSelect, selectedFieldId])
 
   useEffect(() => {
     if (!isReady || !mapRef.current) return
@@ -330,6 +355,24 @@ export function FarmAnalyticsMap({
       }
     }
   }, [featureCollection, isReady, selectedFieldId])
+
+  useEffect(() => {
+    if (!isReady || !mapRef.current) return
+    const map = mapRef.current
+    if (map.getLayer("field-outline")) {
+      map.setPaintProperty("field-outline", "line-color", buildOutlineColorExpression(selectedFieldId))
+      map.setPaintProperty("field-outline", "line-width", buildOutlineWidthExpression(selectedFieldId))
+    }
+  }, [isReady, selectedFieldId])
+
+  useEffect(() => {
+    if (!isReady || !mapRef.current) return
+    const map = mapRef.current
+    if (defaultCenter) {
+      const [lat, lng] = defaultCenter
+      map.flyTo({ center: [lng, lat], essential: false, zoom: Math.max(map.getZoom(), 9) })
+    }
+  }, [defaultCenter, isReady])
 
   useEffect(() => {
     if (!isReady || !mapRef.current || !selectedFieldId) return
