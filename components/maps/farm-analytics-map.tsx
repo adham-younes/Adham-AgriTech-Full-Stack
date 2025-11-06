@@ -1,11 +1,38 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef } from "react"
-import maplibregl from "maplibre-gl"
+import maplibregl, { type StyleSpecification } from "maplibre-gl"
 import type { FeatureCollection, Polygon } from "geojson"
 
 const DEFAULT_CENTER: [number, number] = [31.2357, 30.0444]
-const MAP_STYLE_URL = "https://demotiles.maplibre.org/style.json"
+const SATELLITE_STYLE: StyleSpecification = {
+  version: 8,
+  glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
+  sources: {
+    worldImagery: {
+      type: "raster",
+      tiles: [
+        "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      ],
+      tileSize: 256,
+      attribution: "Imagery © Esri, Maxar, Earthstar Geographics",
+      maxzoom: 20,
+    },
+    transportation: {
+      type: "raster",
+      tiles: [
+        "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
+      ],
+      tileSize: 256,
+      maxzoom: 20,
+    },
+  },
+  layers: [
+    { id: "esri-imagery", type: "raster", source: "worldImagery", paint: {} },
+    { id: "esri-transport", type: "raster", source: "transportation", paint: { "raster-opacity": 0.18 } },
+  ],
+  fog: { range: [0.6, 8], color: "rgba(8, 20, 15, 0.7)", "horizon-blend": 0.22 },
+}
 
 type FieldFeatureProperties = {
   id: string
@@ -213,7 +240,7 @@ export function FarmAnalyticsMap({
 
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
-      style: MAP_STYLE_URL,
+      style: SATELLITE_STYLE,
       center: DEFAULT_CENTER,
       zoom: 11,
       pitch: 55,
@@ -295,23 +322,22 @@ export function FarmAnalyticsMap({
       />
 
       {isLoading && (
-        <div className="absolute inset-0 flex items-center justify-center rounded-3xl bg-black/60 text-sm text-gray-100 backdrop-blur">
+        <div className="absolute top-3 left-3 rounded-full bg-black/70 px-3 py-1.5 text-xs text-gray-100 border border-white/10">
           جارٍ تحميل خريطة الحقول…
         </div>
       )}
 
       {!isLoading && error && (
-        <div className="absolute inset-0 flex items-center justify-center rounded-3xl bg-red-900/40 text-sm text-red-100 backdrop-blur">
+        <div className="absolute top-3 left-3 rounded-full bg-red-900/70 px-3 py-1.5 text-xs text-red-100 border border-red-400/30">
           {error}
         </div>
       )}
 
       {showNoData && (
-        <div className="absolute inset-0 flex items-center justify-center rounded-3xl bg-black/55 text-sm text-gray-200 backdrop-blur">
+        <div className="absolute top-3 left-3 rounded-full bg-black/70 px-3 py-1.5 text-xs text-gray-200 border border-white/10">
           لا توجد حقول مسجلة بعد.
         </div>
       )}
     </div>
   )
 }
-

@@ -195,6 +195,7 @@ export default function SatellitePage() {
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [requiresLogin, setRequiresLogin] = useState(false)
 
   const supabase = useMemo(() => {
     try {
@@ -221,11 +222,24 @@ export default function SatellitePage() {
       setIsLoading(true)
       setErrorMessage(null)
       try {
+        // Require user session for RLS-protected resources.
+        const {
+          data: { user },
+          error: userError,
+        } = await supabase.auth.getUser()
+
+        if (userError || !user) {
+          setRequiresLogin(true)
+          setFields([])
+          return
+        }
+
         const { data, error } = await supabase
           .from("fields")
           .select(
             "id, name, crop_type, area, area_hectares, ndvi_score, moisture_index, yield_potential, last_snapshot_at, updated_at, boundary_coordinates, centroid, latitude, longitude, farms(latitude, longitude)",
           )
+          .eq("user_id", user.id)
           .limit(200)
 
         if (error) {
@@ -248,12 +262,18 @@ export default function SatellitePage() {
         } else {
           setSelectedFieldId(null)
         }
-      } catch (fetchError) {
+      } catch (fetchError: any) {
         console.error("[Satellite] Failed to load field analytics:", fetchError)
         if (!cancelled) {
-          setErrorMessage(
-            fetchError instanceof Error ? fetchError.message : "Unable to load fields data.",
-          )
+          const message =
+            typeof fetchError?.message === "string" ? fetchError.message : "Unable to load fields data."
+          // If it looks like an auth/RLS error, ask the user to sign in but don't block the map.
+          if (/jwt|auth|permission|rls/i.test(message)) {
+            setRequiresLogin(true)
+            setErrorMessage(null)
+          } else {
+            setErrorMessage(message)
+          }
           setFields([])
         }
       } finally {
@@ -334,6 +354,11 @@ export default function SatellitePage() {
         </div>
       </div>
 
+      {requiresLogin && (
+        <div className="rounded-xl border border-yellow-500/40 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-100">
+          يجب تسجيل الدخول لعرض الحقول الخاصة بك. <a href="/auth/login" className="underline">تسجيل الدخول</a>
+        </div>
+      )}
       {errorMessage && (
         <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-100">
           {errorMessage}
@@ -359,7 +384,7 @@ export default function SatellitePage() {
               selectedFieldId={selectedFieldId}
               onFieldSelect={setSelectedFieldId}
               isLoading={isLoading}
-              error={errorMessage}
+              error={null}
             />
           </CardContent>
         </Card>
@@ -498,4 +523,3 @@ export default function SatellitePage() {
     </div>
   )
 }
-
