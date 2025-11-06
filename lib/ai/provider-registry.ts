@@ -165,3 +165,4 @@ export function addProviderHeaders(response: Response, provider: AIProvider): Re
   response.headers.set("X-AI-Model", provider.modelId)
   return response
 }
+

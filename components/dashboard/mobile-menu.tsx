@@ -34,6 +34,7 @@ interface MobileMenuProps {
 
 const navigation = [
   { translationKey: "navigation.dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { translationKey: "navigation.satellite", href: "/dashboard/satellite", icon: Satellite },
   { translationKey: "navigation.farms", href: "/dashboard/farms", icon: Sprout },
   { translationKey: "navigation.fields", href: "/dashboard/fields", icon: MapPin },
   { translationKey: "navigation.soil_analysis", href: "/dashboard/soil-analysis", icon: Droplets },

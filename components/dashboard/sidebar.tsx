@@ -30,6 +30,7 @@ interface SidebarProps {
 
 const navigation = [
   { translationKey: "navigation.dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { translationKey: "navigation.satellite", href: "/dashboard/satellite", icon: Satellite },
   { translationKey: "navigation.farms", href: "/dashboard/farms", icon: Sprout },
   { translationKey: "navigation.fields", href: "/dashboard/fields", icon: MapPin },
   { translationKey: "navigation.soil_analysis", href: "/dashboard/soil-analysis", icon: Droplets },
@@ -43,7 +44,6 @@ const navigation = [
   { translationKey: "navigation.marketplace", href: "/dashboard/marketplace", icon: ShoppingCart },
   { translationKey: "navigation.forum", href: "/dashboard/forum", icon: Users },
   { translationKey: "navigation.services", href: "/dashboard/services", icon: Activity },
-  { translationKey: "navigation.satellite", href: "/dashboard/satellite", icon: Satellite },
   { translationKey: "navigation.features", href: "/dashboard/features", icon: Code },
   { translationKey: "navigation.partners", href: "/partners", icon: Handshake },
 ]

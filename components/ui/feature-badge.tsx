@@ -2,12 +2,16 @@
 // Adham AgriTech - Feature Badge Component
 // ===========================================
 
-import React from 'react';
-import { 
-  FeatureBadgeProps, 
-  FEATURE_STATUS_CONFIG, 
-  FEATURE_CATEGORY_CONFIG 
-} from '@/lib/domain/types/feature-status';
+"use client"
+
+import React, { useMemo } from "react"
+import {
+  FeatureBadgeProps,
+  FEATURE_STATUS_CONFIG,
+  FEATURE_CATEGORY_CONFIG,
+  type FeatureInfo,
+} from "@/lib/domain/types/feature-status"
+import { useTranslation } from "@/lib/i18n/use-language"
 
 export const FeatureBadge: React.FC<FeatureBadgeProps> = ({
   status,
@@ -65,6 +69,7 @@ interface FeatureInfoProps {
   showDescription?: boolean;
   showRequirements?: boolean;
   showLimitations?: boolean;
+  showMeta?: boolean;
   className?: string;
 }
 
@@ -73,10 +78,12 @@ export const FeatureInfo: React.FC<FeatureInfoProps> = ({
   showDescription = true,
   showRequirements = false,
   showLimitations = false,
+  showMeta = true,
   className = ''
 }) => {
   const { PLATFORM_FEATURES } = require('@/lib/domain/types/feature-status');
   const feature = PLATFORM_FEATURES[featureId];
+  const { language, t } = useTranslation();
 
   if (!feature) {
     return (
@@ -135,14 +142,77 @@ export const FeatureInfo: React.FC<FeatureInfoProps> = ({
         </div>
       )}
 
-      <div className="flex items-center gap-4 text-xs text-gray-500 dark:text-gray-500">
-        <span>v{feature.version}</span>
-        <span>Updated: {feature.lastUpdated}</span>
-        <span className="capitalize">{feature.supportLevel} support</span>
-      </div>
+      {showMeta && (
+        <FeatureMeta
+          version={feature.version}
+          lastUpdated={feature.lastUpdated}
+          supportLevel={feature.supportLevel}
+          language={language}
+        />
+      )}
     </div>
   );
 };
+
+interface FeatureMetaProps {
+  version: string
+  lastUpdated: string
+  supportLevel: FeatureInfo["supportLevel"]
+  language: string
+}
+
+const SUPPORT_LABELS: Record<FeatureInfo["supportLevel"], { en: string; ar: string }> = {
+  full: {
+    en: "Full support",
+    ar: "دعم كامل",
+  },
+  limited: {
+    en: "Limited support",
+    ar: "دعم محدود",
+  },
+  community: {
+    en: "Community support",
+    ar: "دعم المجتمع",
+  },
+  none: {
+    en: "No support",
+    ar: "بدون دعم",
+  },
+}
+
+function FeatureMeta({ version, lastUpdated, supportLevel, language }: FeatureMetaProps) {
+  const formatter = useMemo(() => {
+    try {
+      return new Intl.DateTimeFormat(language === "ar" ? "ar-EG" : "en-US", {
+        dateStyle: "long",
+        timeStyle: "short",
+      })
+    } catch {
+      return new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeStyle: "short" })
+    }
+  }, [language])
+
+  const formattedDate = useMemo(() => {
+    try {
+      return formatter.format(new Date(lastUpdated))
+    } catch {
+      return lastUpdated
+    }
+  }, [formatter, lastUpdated])
+
+  const support = SUPPORT_LABELS[supportLevel] ?? SUPPORT_LABELS.full
+  const supportLabel = language === "ar" ? support.ar : support.en
+
+  return (
+    <div className="flex flex-wrap items-center gap-4 text-xs text-gray-500 dark:text-gray-500">
+      <span>{language === "ar" ? `الإصدار ${version}` : `v${version}`}</span>
+      <span>
+        {language === "ar" ? "آخر تحديث:" : "Updated:"} {formattedDate}
+      </span>
+      <span>{supportLabel}</span>
+    </div>
+  )
+}
 
 // مكون لعرض قائمة الميزات
 interface FeatureListProps {

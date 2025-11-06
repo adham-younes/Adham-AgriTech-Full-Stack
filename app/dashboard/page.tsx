@@ -1,7 +1,27 @@
 import type React from "react"
 import { createClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Sprout, MapPin, Droplets, TrendingUp, AlertTriangle, Cloud } from "lucide-react"
+import {
+  Sprout,
+  MapPin,
+  Droplets,
+  TrendingUp,
+  AlertTriangle,
+  Cloud,
+  ShieldCheck,
+  Bot,
+  BookOpen,
+  Satellite,
+} from "lucide-react"
+import { demoWorkgroups } from "@/lib/domain/workgroups"
+import { WorkgroupChannelCard } from "@/components/dashboard/workgroup-channel-card"
+import { TaskPlannerCard } from "@/components/dashboard/task-planner-card"
+import { SatelliteImageryCard } from "@/components/dashboard/satellite-imagery-card"
+import {
+  getPlatformHealth,
+  type ServiceHealthSnapshot,
+  type ServiceHealthStatus,
+} from "@/lib/services/health-check"
 
 export default async function DashboardPage() {
   const supabase = await createClient()
@@ -13,13 +33,13 @@ export default async function DashboardPage() {
   const { count: farmsCount } = await supabase
     .from("farms")
     .select("*", { count: "exact", head: true })
-    .eq("owner_id", user!.id)
+    .eq("user_id", user!.id)
 
   // Fetch user's fields count
   const { count: fieldsCount } = await supabase
     .from("fields")
     .select("*, farms!inner(*)", { count: "exact", head: true })
-    .eq("farms.owner_id", user!.id)
+    .eq("farms.user_id", user!.id)
 
   // Fetch recent notifications
   const { data: notifications } = await supabase
@@ -29,6 +49,8 @@ export default async function DashboardPage() {
     .eq("is_read", false)
     .order("created_at", { ascending: false })
     .limit(5)
+
+  const healthSnapshot = await getPlatformHealth({ supabase })
 
   return (
     <div className="space-y-6">
@@ -40,15 +62,8 @@ export default async function DashboardPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatsCard title="المزارع" value={farmsCount || 0} icon={<Sprout className="h-5 w-5" />} trend="+2 هذا الشهر" />
         <StatsCard title="الحقول" value={fieldsCount || 0} icon={<MapPin className="h-5 w-5" />} trend="+5 هذا الشهر" />
-        <StatsCard
-          title="استهلاك المياه"
-          value="1,234 م³"
-          icon={<Droplets className="h-5 w-5" />}
-          trend="-12% عن الشهر الماضي"
-          trendPositive
-        />
+        <StatsCard title="المزارع" value={farmsCount || 0} icon={<Sprout className="h-5 w-5" />} trend="+2 هذا الشهر" />
         <StatsCard
           title="الإنتاجية"
           value="87%"
@@ -56,7 +71,19 @@ export default async function DashboardPage() {
           trend="+5% عن الشهر الماضي"
           trendPositive
         />
+        <StatsCard
+          title="استهلاك المياه"
+          value="1,234 م³"
+          icon={<Droplets className="h-5 w-5" />}
+          trend="-12% عن الشهر الماضي"
+          trendPositive
+        />
       </div>
+
+      <ServiceHealthCard services={healthSnapshot.services} />
+
+      {/* Satellite Imagery Card */}
+      <SatelliteImageryCard />
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Weather Widget */}
@@ -136,13 +163,46 @@ export default async function DashboardPage() {
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <QuickActionButton title="إضافة مزرعة" href="/dashboard/farms/new" />
-            <QuickActionButton title="إضافة حقل" href="/dashboard/fields/new" />
-            <QuickActionButton title="تحليل التربة" href="/dashboard/soil-analysis/new" />
-            <QuickActionButton title="جدولة الري" href="/dashboard/irrigation/new" />
+            <QuickActionButton
+              title="إضافة حقل"
+              href="/dashboard/fields/new"
+              icon={<MapPin className="h-5 w-5" />}
+            />
+            <QuickActionButton
+              title="تحليل التربة"
+              href="/dashboard/soil-analysis/new"
+              icon={<Droplets className="h-5 w-5" />}
+            />
+            <QuickActionButton
+              title="جدولة الري"
+              href="/dashboard/irrigation/new"
+              icon={<Sprout className="h-5 w-5" />}
+            />
+            <QuickActionButton
+              title="إطلاق المساعد الذكي"
+              href="/dashboard/ai-assistant"
+              icon={<Bot className="h-5 w-5" />}
+            />
           </div>
         </CardContent>
       </Card>
+
+      <KnowledgeCard />
+
+      <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
+        <div className="space-y-4">
+          <h3 className="text-lg font-semibold text-white/80">قنوات العمل الخاصة</h3>
+          <div className="grid gap-4 md:grid-cols-2">
+            {demoWorkgroups.map((workgroup) => (
+              <WorkgroupChannelCard key={workgroup.id} snapshot={workgroup} />
+            ))}
+          </div>
+        </div>
+        <div>
+          <h3 className="text-lg font-semibold text-white/80 mb-4">المهام السريعة</h3>
+          <TaskPlannerCard />
+        </div>
+      </div>
     </div>
   )
 }
@@ -178,13 +238,154 @@ function StatsCard({
   )
 }
 
-function QuickActionButton({ title, href }: { title: string; href: string }) {
+function QuickActionButton({
+  title,
+  href,
+  icon,
+}: {
+  title: string
+  href: string
+  icon?: React.ReactNode
+}) {
   return (
     <a
       href={href}
-      className="glass-card flex items-center justify-center rounded-xl border-primary/30 p-6 text-center transition-all duration-300 hover:border-primary hover:scale-105 hover:shadow-glow"
+      className="glass-card flex items-center justify-center gap-3 rounded-xl border-primary/30 p-6 text-center transition-all duration-300 hover:border-primary hover:scale-105 hover:shadow-glow"
     >
+      {icon && <span className="text-primary/80">{icon}</span>}
       <span className="text-sm font-medium text-white">{title}</span>
     </a>
+  )
+}
+
+function ServiceHealthCard({ services }: { services: ServiceHealthSnapshot[] }) {
+  return (
+    <Card className="glass-card border-primary/20 shadow-3d">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <ShieldCheck className="h-5 w-5 text-emerald-400" />
+          صحة المنصة والخدمات
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-4">
+          {services.map((service) => (
+            <div
+              key={service.id}
+              className="flex flex-col gap-3 rounded-xl border border-white/10 bg-background/40 p-4 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="flex-1">
+                <p className="text-sm font-semibold text-white">{service.label}</p>
+                {service.details && <p className="mt-1 text-xs text-muted-foreground">{service.details}</p>}
+              </div>
+              <span className={`inline-flex items-center justify-center rounded-full px-3 py-1 text-xs font-semibold ${statusClasses(service.status)}`}>
+                {statusLabel(service.status)}
+              </span>
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+function statusClasses(status: ServiceHealthStatus) {
+  switch (status) {
+    case "operational":
+      return "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+    case "degraded":
+      return "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+    case "down":
+    default:
+      return "bg-rose-500/15 text-rose-300 border border-rose-500/30"
+  }
+}
+
+function statusLabel(status: ServiceHealthStatus) {
+  switch (status) {
+    case "operational":
+      return "جاهز"
+    case "degraded":
+      return "متأثر"
+    case "down":
+    default:
+      return "متوقف"
+  }
+}
+
+function KnowledgeCard() {
+  const sections = [
+    {
+      title: "الزراعة الدقيقة",
+      description:
+        "استخدم أجهزة الاستشعار وخرائط التربة لتحديد جرعات الأسمدة والري لكل منطقة داخل الحقل، مما يقلل الهدر ويزيد الإنتاجية.",
+      bullets: [
+        "تجميع قراءات NDVI وEC لتحديد مناطق الإجهاد.",
+        "تطبيق الري المتغير بالاعتماد على بيانات الرطوبة الحية.",
+        "توجيه الطائرات بدون طيار لرش المغذيات حسب الكثافة النباتية.",
+      ],
+    },
+    {
+      title: "الزراعة في الدفيئات",
+      description:
+        "إدارة الحرارة والرطوبة والإضاءة داخل الدفيئة الذكية لضمان نمو ثابت طوال العام حتى في الظروف المناخية الصعبة.",
+      bullets: [
+        "تركيب حساسات CO₂ والرطوبة للتحكم الآلي في التهوية.",
+        "مراقبة نمو النباتات بالكاميرات الحرارية لتوقع الإجهاد.",
+        "دمج أنظمة الري بالتنقيط مع محاليل مغذية دقيقة.",
+      ],
+    },
+    {
+      title: "إضاءة GrowLight",
+      description:
+        "استخدم مصابيح LED متعددة الأطياف لتعويض نقص الضوء الطبيعي وضبط أطوال الموجة حسب مرحلة نمو النبات.",
+      bullets: [
+        "ضبط نسب الأزرق/الأحمر لتعزيز التمثيل الضوئي.",
+        "جدولة ساعات الإضاءة للحفاظ على دورات نمو متوازنة.",
+        "دمج الإضاءة مع مستشعرات الكثافة الضوئية داخل الدفيئة.",
+      ],
+    },
+    {
+      title: "الأقمار الصناعية لخدمة الزراعة",
+      description:
+        "توفر الأقمار الصناعية Sentinel وPlanet وEOSDA صوراً دورية لرصد صحة المحاصيل والتنبؤ بالمخاطر قبل حدوثها.",
+      bullets: [
+        "تحليل مؤشر NDVI وNDWI لرصد الغطاء النباتي والرطوبة.",
+        "دمج الصور مع بيانات الطقس لرسم خرائط المخاطر الأسبوعية.",
+        "استخدام التاريخ الزمني للصور لتقييم تأثير الممارسات الزراعية.",
+      ],
+    },
+  ]
+
+  return (
+    <Card className="glass-card border-primary/20 shadow-3d">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <BookOpen className="h-5 w-5 text-sky-300" />
+          دليل الزراعة الذكية المتكامل
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="grid gap-6 md:grid-cols-2">
+          {sections.map((section) => (
+            <div
+              key={section.title}
+              className="rounded-2xl border border-white/10 bg-background/40 p-5 shadow-inner"
+            >
+              <h4 className="text-lg font-semibold text-white mb-2">{section.title}</h4>
+              <p className="text-sm text-muted-foreground mb-3 leading-relaxed">{section.description}</p>
+              <ul className="space-y-2 text-xs text-white/80">
+                {section.bullets.map((item) => (
+                  <li key={item} className="flex items-start gap-2">
+                    <span className="mt-1 h-1.5 w-1.5 rounded-full bg-primary/70" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
   )
 }

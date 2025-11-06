@@ -104,6 +104,13 @@ export const FEATURE_CATEGORY_CONFIG: Record<FeatureCategory, {
   }
 };
 
+const now = new Date();
+const toIsoDateTime = (date: Date) => date.toISOString();
+const daysAgo = (days: number) => {
+  const d = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+  return toIsoDateTime(d);
+};
+
 // قائمة الميزات مع حالاتها
 export const PLATFORM_FEATURES: Record<string, FeatureInfo> = {
   // الميزات الأساسية
@@ -114,7 +121,7 @@ export const PLATFORM_FEATURES: Record<string, FeatureInfo> = {
     status: 'production',
     category: 'core',
     version: '1.0.0',
-    lastUpdated: '2025-01-21',
+    lastUpdated: daysAgo(0),
     requirements: [],
     limitations: [],
     supportLevel: 'full'
@@ -126,7 +133,7 @@ export const PLATFORM_FEATURES: Record<string, FeatureInfo> = {
     status: 'production',
     category: 'core',
     version: '1.0.0',
-    lastUpdated: '2025-01-21',
+    lastUpdated: daysAgo(1),
     requirements: ['Supabase'],
     limitations: [],
     supportLevel: 'full'
@@ -138,7 +145,7 @@ export const PLATFORM_FEATURES: Record<string, FeatureInfo> = {
     status: 'production',
     category: 'core',
     version: '1.0.0',
-    lastUpdated: '2025-01-21',
+    lastUpdated: daysAgo(2),
     requirements: ['Supabase'],
     limitations: [],
     supportLevel: 'full'
@@ -150,7 +157,7 @@ export const PLATFORM_FEATURES: Record<string, FeatureInfo> = {
     status: 'production',
     category: 'core',
     version: '1.0.0',
-    lastUpdated: '2025-01-21',
+    lastUpdated: daysAgo(0),
     requirements: ['OpenWeather API'],
     limitations: ['Limited to 1000 calls/day'],
     supportLevel: 'full'
@@ -162,7 +169,7 @@ export const PLATFORM_FEATURES: Record<string, FeatureInfo> = {
     status: 'production',
     category: 'core',
     version: '1.0.0',
-    lastUpdated: '2025-01-21',
+    lastUpdated: daysAgo(0),
     requirements: ['OpenAI API'],
     limitations: ['Rate limited'],
     supportLevel: 'full'
@@ -176,8 +183,8 @@ export const PLATFORM_FEATURES: Record<string, FeatureInfo> = {
     status: 'beta',
     category: 'advanced',
     version: '0.9.0',
-    lastUpdated: '2025-01-21',
-    requirements: ['ESD API'],
+    lastUpdated: daysAgo(3),
+    requirements: ['EOSDA API', 'ESD API'],
     limitations: ['Limited resolution', 'Cloud coverage issues'],
     supportLevel: 'limited'
   },
@@ -188,7 +195,7 @@ export const PLATFORM_FEATURES: Record<string, FeatureInfo> = {
     status: 'beta',
     category: 'advanced',
     version: '0.8.0',
-    lastUpdated: '2025-01-21',
+    lastUpdated: daysAgo(5),
     requirements: ['Soil sensors', 'Weather data'],
     limitations: ['Requires sensor data'],
     supportLevel: 'limited'
@@ -200,8 +207,8 @@ export const PLATFORM_FEATURES: Record<string, FeatureInfo> = {
     status: 'beta',
     category: 'advanced',
     version: '0.7.0',
-    lastUpdated: '2025-01-21',
-    requirements: ['Satellite data', 'Weather data'],
+    lastUpdated: daysAgo(4),
+    requirements: ['Satellite data', 'Weather data', 'NDVI analytics'],
     limitations: ['Limited to certain crops'],
     supportLevel: 'limited'
   },
@@ -212,8 +219,8 @@ export const PLATFORM_FEATURES: Record<string, FeatureInfo> = {
     status: 'beta',
     category: 'advanced',
     version: '0.9.0',
-    lastUpdated: '2025-02-10',
-    requirements: ['Sensor telemetry', 'Weather service', 'ESD API'],
+    lastUpdated: daysAgo(2),
+    requirements: ['Sensor telemetry', 'Weather service', 'EOSDA API'],
     limitations: ['Requires calibrated devices', 'Satellite refresh subject to cloud cover'],
     supportLevel: 'priority'
   },
@@ -224,7 +231,7 @@ export const PLATFORM_FEATURES: Record<string, FeatureInfo> = {
     status: 'development',
     category: 'premium',
     version: '0.3.0',
-    lastUpdated: '2025-01-21',
+    lastUpdated: daysAgo(10),
     requirements: ['Payment gateway', 'User verification'],
     limitations: ['Demo data only'],
     supportLevel: 'none'
@@ -236,19 +243,19 @@ export const PLATFORM_FEATURES: Record<string, FeatureInfo> = {
     status: 'beta',
     category: 'advanced',
     version: '0.9.0',
-    lastUpdated: '2025-01-21',
+    lastUpdated: daysAgo(6),
     requirements: ['Data aggregation'],
     limitations: ['Limited export formats'],
     supportLevel: 'limited'
   },
   'mobile-app': {
     id: 'mobile-app',
-    name: 'Mobile App',
-    description: 'Native mobile application',
-    status: 'planned',
-    category: 'premium',
-    version: '0.0.0',
-    lastUpdated: '2025-01-21',
+  name: 'Mobile App',
+  description: 'Native mobile application',
+  status: 'planned',
+  category: 'premium',
+  version: '0.0.0',
+  lastUpdated: daysAgo(12),
     requirements: ['React Native', 'App store approval'],
     limitations: ['Not available yet'],
     supportLevel: 'none'

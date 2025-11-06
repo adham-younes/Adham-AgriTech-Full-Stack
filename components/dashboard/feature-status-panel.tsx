@@ -4,9 +4,9 @@
 // Adham AgriTech - Feature Status Panel
 // ===========================================
 
-import React, { useState } from 'react';
-import { FeatureInfo } from '@/components/ui/feature-badge';
-import { PLATFORM_FEATURES } from '@/lib/domain/types/feature-status';
+import React, { useState } from "react"
+import { FeatureInfo } from "@/components/ui/feature-badge"
+import { PLATFORM_FEATURES } from "@/lib/domain/types/feature-status"
 import { useTranslation } from "@/lib/i18n/use-language"
 
 interface FeatureStatusPanelProps {
@@ -16,26 +16,54 @@ interface FeatureStatusPanelProps {
 export const FeatureStatusPanel: React.FC<FeatureStatusPanelProps> = ({
   className = ''
 }) => {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isArabic = language === "ar"
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
 
   const categories = [
-    { id: 'all', label: t('common.all', { fallback: 'All' }) },
-    { id: 'core', label: t('navigation.dashboard') },
-    { id: 'advanced', label: t('reports.title') },
-    { id: 'experimental', label: t('ai_assistant.title') },
-    { id: 'premium', label: t('marketplace.title') }
-  ];
+    { id: "all", label: t("common.all", { fallback: "All" }) },
+    {
+      id: "core",
+      label: isArabic ? "الميزات الأساسية" : "Core capabilities",
+    },
+    {
+      id: "advanced",
+      label: isArabic ? "ميزات متقدمة" : "Advanced modules",
+    },
+    {
+      id: "experimental",
+      label: isArabic ? "ميزات تجريبية" : "Experimental",
+    },
+    {
+      id: "premium",
+      label: isArabic ? "ميزات متميزة" : "Premium",
+    },
+  ]
 
   const statuses = [
-    { id: 'all', label: t('common.all', { fallback: 'All' }) },
-    { id: 'production', label: 'Production Ready' },
-    { id: 'beta', label: 'Beta Testing' },
-    { id: 'alpha', label: 'Alpha Testing' },
-    { id: 'development', label: 'In Development' },
-    { id: 'planned', label: 'Planned' }
-  ];
+    { id: "all", label: t("common.all", { fallback: "All" }) },
+    {
+      id: "production",
+      label: isArabic ? "جاهز للإنتاج" : "Production ready",
+    },
+    {
+      id: "beta",
+      label: isArabic ? "إصدار بيتا" : "Beta testing",
+    },
+    {
+      id: "alpha",
+      label: isArabic ? "إصدار ألفا" : "Alpha preview",
+    },
+    {
+      id: "development",
+      label: isArabic ? "قيد التطوير" : "In development",
+    },
+    {
+      id: "planned",
+      label: isArabic ? "مخطط" : "Planned",
+    },
+  ]
 
   const filteredFeatures = Object.values(PLATFORM_FEATURES).filter(feature => {
     if (selectedCategory !== 'all' && feature.category !== selectedCategory) return false;
@@ -56,10 +84,12 @@ export const FeatureStatusPanel: React.FC<FeatureStatusPanelProps> = ({
     <div className={`bg-background rounded-lg border border-border p-6 ${className}`}>
       <div className="mb-6">
         <h2 className="text-2xl font-bold text-foreground mb-2">
-          {t('dashboard.title')} - Feature Status
+          {isArabic ? "حالة ميزات منصة Adham AgriTech" : "Adham AgriTech feature readiness"}
         </h2>
         <p className="text-muted-foreground">
-          Track the development status of all platform features
+          {isArabic
+            ? "تابع تطور الميزات الأساسية والمتقدمة للتأكد من جاهزيتها قبل الإطلاق."
+            : "Track the maturity of every core and advanced module before rollout."}
         </p>
       </div>
 
@@ -69,37 +99,49 @@ export const FeatureStatusPanel: React.FC<FeatureStatusPanelProps> = ({
           <div className="text-2xl font-bold text-green-600 dark:text-green-400">
             {stats.production}
           </div>
-          <div className="text-sm text-green-600 dark:text-green-400">Production</div>
+          <div className="text-sm text-green-600 dark:text-green-400">
+            {isArabic ? "إنتاج" : "Production"}
+          </div>
         </div>
         <div className="bg-blue-100 dark:bg-blue-900/20 p-3 rounded-lg text-center">
           <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
             {stats.beta}
           </div>
-          <div className="text-sm text-blue-600 dark:text-blue-400">Beta</div>
+          <div className="text-sm text-blue-600 dark:text-blue-400">
+            {isArabic ? "بيتا" : "Beta"}
+          </div>
         </div>
         <div className="bg-yellow-100 dark:bg-yellow-900/20 p-3 rounded-lg text-center">
           <div className="text-2xl font-bold text-yellow-600 dark:text-yellow-400">
             {stats.alpha}
           </div>
-          <div className="text-sm text-yellow-600 dark:text-yellow-400">Alpha</div>
+          <div className="text-sm text-yellow-600 dark:text-yellow-400">
+            {isArabic ? "ألفا" : "Alpha"}
+          </div>
         </div>
         <div className="bg-orange-100 dark:bg-orange-900/20 p-3 rounded-lg text-center">
           <div className="text-2xl font-bold text-orange-600 dark:text-orange-400">
             {stats.development}
           </div>
-          <div className="text-sm text-orange-600 dark:text-orange-400">Development</div>
+          <div className="text-sm text-orange-600 dark:text-orange-400">
+            {isArabic ? "تطوير" : "Development"}
+          </div>
         </div>
         <div className="bg-gray-100 dark:bg-gray-900/20 p-3 rounded-lg text-center">
           <div className="text-2xl font-bold text-gray-600 dark:text-gray-400">
             {stats.planned}
           </div>
-          <div className="text-sm text-gray-600 dark:text-gray-400">Planned</div>
+          <div className="text-sm text-gray-600 dark:text-gray-400">
+            {isArabic ? "مخطط" : "Planned"}
+          </div>
         </div>
         <div className="bg-purple-100 dark:bg-purple-900/20 p-3 rounded-lg text-center">
           <div className="text-2xl font-bold text-purple-600 dark:text-purple-400">
             {stats.total}
           </div>
-          <div className="text-sm text-purple-600 dark:text-purple-400">Total</div>
+          <div className="text-sm text-purple-600 dark:text-purple-400">
+            {isArabic ? "الإجمالي" : "Total"}
+          </div>
         </div>
       </div>
 
@@ -107,7 +149,7 @@ export const FeatureStatusPanel: React.FC<FeatureStatusPanelProps> = ({
       <div className="flex flex-wrap gap-4 mb-6">
         <div>
           <label className="block text-sm font-medium text-foreground mb-2">
-            Category
+            {isArabic ? "الفئة" : "Category"}
           </label>
           <select
             value={selectedCategory}
@@ -123,7 +165,7 @@ export const FeatureStatusPanel: React.FC<FeatureStatusPanelProps> = ({
         </div>
         <div>
           <label className="block text-sm font-medium text-foreground mb-2">
-            Status
+            {isArabic ? "الحالة" : "Status"}
           </label>
           <select
             value={selectedStatus}
@@ -150,7 +192,9 @@ export const FeatureStatusPanel: React.FC<FeatureStatusPanelProps> = ({
               showLimitations={true}
             />
             <p className="text-xs text-muted-foreground">
-              All users have access to this feature while billing is disabled.
+              {isArabic
+                ? "جميع المستخدمين بإمكانهم تجربة هذه الميزة أثناء تعطيل الفوترة."
+                : "All users can access this capability while billing is disabled."}
             </p>
           </div>
         ))}
@@ -158,9 +202,11 @@ export const FeatureStatusPanel: React.FC<FeatureStatusPanelProps> = ({
 
       {filteredFeatures.length === 0 && (
         <div className="text-center py-8 text-muted-foreground">
-          No features found matching the selected filters.
+          {isArabic
+            ? "لا توجد ميزات مطابقة للمعايير المختارة."
+            : "No features match the current filters."}
         </div>
       )}
     </div>
-  );
-};
+  )
+}

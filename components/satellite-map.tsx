@@ -271,7 +271,7 @@ export function SatelliteMap({
             url={getTileUrl()}
             attribution={getAttribution()}
             eventHandlers={{
-              tileerror: (error) => {
+              tileerror: () => {
                 handleProviderError('Tile loading failed')
               },
             }}
@@ -341,3 +341,4 @@ export function SatelliteMap({
     </div>
   )
 }
+

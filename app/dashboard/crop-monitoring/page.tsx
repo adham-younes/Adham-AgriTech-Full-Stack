@@ -1,5 +1,7 @@
 "use client"
 
+import type { GeoJSON } from "geojson"
+import dynamic from "next/dynamic"
 import { useState, useEffect } from "react"
 import { createBrowserClient } from "@supabase/ssr"
 import { Button } from "@/components/ui/button"
@@ -7,7 +9,15 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Plus, Loader2, TrendingUp } from "lucide-react"
 import Link from "next/link"
-import { SatelliteMap } from "@/components/satellite-map"
+
+const SatelliteMap = dynamic(() => import("@/components/satellite-map").then((mod) => mod.SatelliteMap), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[400px] w-full items-center justify-center rounded-xl border border-primary/20 bg-muted/40 text-sm text-muted-foreground">
+      تحميل خريطة القمر الصناعي / Loading satellite map…
+    </div>
+  ),
+})
 
 export default function CropMonitoringPage() {
   const [monitoring, setMonitoring] = useState<any[]>([])
@@ -28,7 +38,7 @@ export default function CropMonitoringPage() {
     try {
       const { data, error } = await supabase
         .from("crop_monitoring")
-        .select("*, fields(name, farms(name, latitude, longitude))")
+        .select("*, fields(id, name, boundary_coordinates, farms(name, latitude, longitude))")
         .order("monitoring_date", { ascending: false })
 
       if (error) throw error
@@ -142,6 +152,7 @@ export default function CropMonitoringPage() {
         <div className="space-y-6">
           {activeMonitoring && (
             <SatelliteMap
+              fieldId={activeMonitoring.fields?.id ?? null}
               latitude={
                 activeMonitoring.fields?.latitude ??
                 activeMonitoring.fields?.farms?.latitude ??
@@ -152,6 +163,7 @@ export default function CropMonitoringPage() {
                 activeMonitoring.fields?.farms?.longitude ??
                 32.6421
               }
+              boundary={(activeMonitoring.fields?.boundary_coordinates as GeoJSON.Polygon) ?? null}
               fieldName={activeMonitoring.fields?.name || "Field"}
               ndviValue={activeMonitoring.ndvi_value ?? null}
               healthStatus={activeMonitoring.health_status || null}

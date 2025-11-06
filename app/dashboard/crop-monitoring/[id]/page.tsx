@@ -1,5 +1,7 @@
 "use client"
 
+import type { GeoJSON } from "geojson"
+import dynamic from "next/dynamic"
 import { useState, useEffect } from "react"
 import { useParams } from "next/navigation"
 import { createBrowserClient } from "@supabase/ssr"
@@ -10,7 +12,15 @@ import { Progress } from "@/components/ui/progress"
 import { ArrowLeft, Loader2, MapPin } from "lucide-react"
 import Link from "next/link"
 import Image from "next/image"
-import { SatelliteMap } from "@/components/satellite-map"
+
+const SatelliteMap = dynamic(() => import("@/components/satellite-map").then((mod) => mod.SatelliteMap), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[400px] w-full items-center justify-center rounded-xl border border-primary/20 bg-muted/40 text-sm text-muted-foreground">
+      تحميل خريطة القمر الصناعي / Loading satellite map…
+    </div>
+  ),
+})
 
 export default function CropMonitoringDetailsPage() {
   const params = useParams()
@@ -32,7 +42,7 @@ export default function CropMonitoringDetailsPage() {
     try {
       const { data, error } = await supabase
         .from("crop_monitoring")
-        .select("*, fields(name, area, crop_type, farms(name, location, latitude, longitude))")
+        .select("*, fields(id, name, area, crop_type, boundary_coordinates, farms(name, location, latitude, longitude))")
         .eq("id", params.id)
         .single()
 
@@ -279,6 +289,7 @@ export default function CropMonitoringDetailsPage() {
 
       {monitoring.fields?.farms && (
         <SatelliteMap
+          fieldId={monitoring.fields.id ?? null}
           latitude={
             monitoring.fields.latitude ??
             monitoring.fields.farms.latitude ??
@@ -289,6 +300,7 @@ export default function CropMonitoringDetailsPage() {
             monitoring.fields.farms.longitude ??
             31.2357
           }
+          boundary={(monitoring.fields.boundary_coordinates as GeoJSON.Polygon) ?? null}
           fieldName={monitoring.fields.name}
           ndviValue={monitoring.ndvi_value}
           healthStatus={monitoring.health_status}
