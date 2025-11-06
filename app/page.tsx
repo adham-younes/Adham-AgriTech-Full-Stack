@@ -73,6 +73,38 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Quick Stats (Feddan & Productivity) */}
+      <section className="px-6 py-8">
+        <div className="mx-auto max-w-6xl">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Card className="glass-card">
+              <CardContent className="p-6 text-center">
+                <div className="text-4xl font-bold text-primary">1,250</div>
+                <div className="mt-1 text-sm text-muted-foreground">فدان مُدار</div>
+              </CardContent>
+            </Card>
+            <Card className="glass-card">
+              <CardContent className="p-6 text-center">
+                <div className="text-4xl font-bold text-emerald-400">+18%</div>
+                <div className="mt-1 text-sm text-muted-foreground">زيادة الإنتاجية</div>
+              </CardContent>
+            </Card>
+            <Card className="glass-card">
+              <CardContent className="p-6 text-center">
+                <div className="text-4xl font-bold text-cyan-300">7</div>
+                <div className="mt-1 text-sm text-muted-foreground">مؤشرات أقمار صناعية (NDVI/EVI…)</div>
+              </CardContent>
+            </Card>
+            <Card className="glass-card">
+              <CardContent className="p-6 text-center">
+                <div className="text-4xl font-bold text-violet-300">24/7</div>
+                <div className="mt-1 text-sm text-muted-foreground">مراقبة واستشارات ذكية</div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </section>
+
       {/* Features */}
       <section className="px-6 py-12">
         <div className="mx-auto max-w-6xl">
@@ -109,6 +141,9 @@ export default function HomePage() {
             </Button>
             <Button asChild size="lg" variant="outline">
               <Link href="/dashboard/satellite">{t("landing.secondary_cta")}</Link>
+            </Button>
+            <Button asChild size="lg" variant="outline">
+              <Link href="/learn">محتوى تعليمي</Link>
             </Button>
           </div>
         </div>
