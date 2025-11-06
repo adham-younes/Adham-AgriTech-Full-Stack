@@ -1,4 +1,4 @@
-import { streamText } from "ai"
+import { generateText } from "ai"
 import { aiProviderRegistry, addProviderHeaders } from "@/lib/ai/provider-registry"
 import { fetchEOSDANDVI, fetchEOSDASatelliteImage, isEOSDAConfigured } from "@/lib/services/eosda"
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server"
@@ -115,12 +115,22 @@ export async function POST(request: Request) {
   if (sat) ctx.push(sat)
   const systemPrompt = ctx.length > 0 ? `${baseSystem}\n\nContext:\n${ctx.join("\n")}` : baseSystem
 
+  aiProviderRegistry.refreshProviders()
+  const providers = aiProviderRegistry.getAvailableProviders()
+
+  if (providers.length === 0) {
+    const fallback = language === "ar"
+      ? "لم يتم ضبط مزود الذكاء الاصطناعي بعد. يرجى إضافة مفتاح Groq أو OpenAI أو Google من الإعدادات."
+      : "No AI provider is configured. Add a Groq, OpenAI, or Google key in the settings."
+
+    return Response.json({ reply: fallback, provider: null, context: ctx.length ? ctx : undefined })
+  }
+
   let activeModel: ReturnType<typeof aiProviderRegistry.getActiveModel> | null = null
 
   try {
     activeModel = aiProviderRegistry.getActiveModel()
-
-    const result = streamText({
+    const result = await generateText({
       model: activeModel.model,
       system: systemPrompt,
       messages,
@@ -128,7 +138,11 @@ export async function POST(request: Request) {
       maxOutputTokens: 1000,
     })
 
-    const response = result.toDataStreamResponse()
+    const response = Response.json({
+      reply: result.text,
+      provider: activeModel.provider.name,
+      context: ctx.length ? ctx : undefined,
+    })
     return addProviderHeaders(response, activeModel.provider)
   } catch (error) {
     console.error("[AI Assistant] Error:", error)
@@ -138,7 +152,7 @@ export async function POST(request: Request) {
       try {
         console.log("[AI Assistant] Attempting fallback provider...")
         const fallback = aiProviderRegistry.tryNextModel()
-        const fallbackResult = streamText({
+        const result = await generateText({
           model: fallback.model,
           system: systemPrompt,
           messages,
@@ -146,19 +160,28 @@ export async function POST(request: Request) {
           maxOutputTokens: 1000,
         })
 
-        const fallbackResponse = fallbackResult.toDataStreamResponse()
-        return addProviderHeaders(fallbackResponse, fallback.provider)
+        const response = Response.json({
+          reply: result.text,
+          provider: fallback.provider.name,
+          context: ctx.length ? ctx : undefined,
+        })
+        return addProviderHeaders(response, fallback.provider)
       } catch (fallbackError) {
         console.error("[AI Assistant] Fallback also failed:", fallbackError)
       }
     }
 
+    const fallback = language === "ar"
+      ? "تعذر تشغيل المساعد حالياً. تحقق من إعدادات المزود أو حاول لاحقاً."
+      : "Assistant is unavailable right now. Please verify the provider configuration or try again later."
+
     return Response.json(
       {
-        error: "Failed to process AI request",
+        reply: fallback,
+        provider: null,
         availableProviders: aiProviderRegistry.getProviderStatus(),
       },
-      { status: 500 },
+      { status: 200 },
     )
   }
 }

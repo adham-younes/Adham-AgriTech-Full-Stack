@@ -87,6 +87,18 @@ export default function FarmDetailsPage() {
     return <div>Farm not found</div>
   }
 
+  const hectaresToFeddan = (hectares?: number | null) =>
+    typeof hectares === "number" && Number.isFinite(hectares) ? hectares * 2.381 : null
+
+  const formatFeddan = (hectares?: number | null, fallback?: number | string | null) => {
+    const numericFallback = typeof fallback === "string" ? Number.parseFloat(fallback) : fallback
+    const feddanValue = hectaresToFeddan(hectares)
+    const candidate = feddanValue ?? (typeof numericFallback === "number" && Number.isFinite(numericFallback) ? numericFallback : null)
+    return candidate != null ? candidate.toFixed(2) : "--"
+  }
+
+  const totalAreaFeddan = formatFeddan(farm.total_area_hectares, farm.total_area)
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -121,7 +133,7 @@ export default function FarmDetailsPage() {
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">{t[lang].area}</p>
             <p className="text-2xl font-bold">
-              {farm.total_area} {lang === "ar" ? "فدان" : "acres"}
+              {totalAreaFeddan} {lang === "ar" ? "فدان" : "feddans"}
             </p>
           </div>
         </Card>
@@ -176,7 +188,7 @@ export default function FarmDetailsPage() {
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">{t[lang].fieldArea}:</span>
                       <span>
-                        {field.area} {lang === "ar" ? "فدان" : "acres"}
+                        {formatFeddan(field.area_hectares, field.area)} {lang === "ar" ? "فدان" : "feddans"}
                       </span>
                     </div>
                     {field.crop_type && (

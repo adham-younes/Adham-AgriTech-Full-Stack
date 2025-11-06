@@ -94,7 +94,18 @@ export default function FieldsPage() {
         </Card>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {fields.map((field) => (
+          {fields.map((field) => {
+            const hectaresToFeddan = (hectares?: number | null) =>
+              typeof hectares === "number" && Number.isFinite(hectares) ? hectares * 2.381 : null
+            const parseMaybeNumber = (value: unknown) => (typeof value === "string" ? Number.parseFloat(value) : (typeof value === "number" ? value : null))
+            const displayArea = (() => {
+              const fromHectares = hectaresToFeddan(field.area_hectares)
+              if (fromHectares != null) return fromHectares.toFixed(2)
+              const fallback = parseMaybeNumber(field.area)
+              return fallback != null ? fallback.toFixed(2) : "--"
+            })()
+
+            return (
             <Link key={field.id} href={`/dashboard/fields/${field.id}`}>
               <Card className="p-6 hover:border-primary transition-colors cursor-pointer">
                 <div className="space-y-4">
@@ -108,7 +119,7 @@ export default function FieldsPage() {
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">{t[lang].area}:</span>
                       <span className="font-semibold">
-                        {field.area} {lang === "ar" ? "فدان" : "acres"}
+                        {displayArea} {lang === "ar" ? "فدان" : "feddans"}
                       </span>
                     </div>
                     {field.crop_type && (
@@ -121,7 +132,7 @@ export default function FieldsPage() {
                 </div>
               </Card>
             </Link>
-          ))}
+          )})}
         </div>
       )}
     </div>

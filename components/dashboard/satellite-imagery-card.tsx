@@ -1,211 +1,168 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { MapPin, Satellite, Layers, ZoomIn, ZoomOut, RefreshCw, Ruler } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { format } from 'date-fns';
-import { ar } from 'date-fns/locale';
-import mapboxgl, { mapStyles } from '@/lib/mapbox-config';
-import 'mapbox-gl/dist/mapbox-gl.css';
+import { useState, useRef, useEffect } from 'react'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { MapPin, Satellite, Layers, ZoomIn, ZoomOut, RefreshCw, Ruler } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { format } from 'date-fns'
+import { ar } from 'date-fns/locale'
+import maplibregl from 'maplibre-gl'
+import type { StyleSpecification } from 'maplibre-gl'
 
-function getStyleUrl(style: string): string {
-  // Using MapLibre demo style for a stable, tokenless base map
-  return 'https://demotiles.maplibre.org/style.json'
-}
+const createSatelliteStyle = (mode: 'satellite' | 'analysis'): StyleSpecification => ({
+  version: 8,
+  glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
+  sources: {
+    worldImagery: {
+      type: 'raster',
+      tiles: [
+        'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      ],
+      tileSize: 256,
+      attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
+      maxzoom: 20,
+    },
+    transportation: {
+      type: 'raster',
+      tiles: [
+        'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
+      ],
+      tileSize: 256,
+      maxzoom: 20,
+    },
+  },
+  layers: [
+    {
+      id: 'esri-imagery',
+      type: 'raster',
+      source: 'worldImagery',
+      paint: {
+        'raster-saturation': mode === 'analysis' ? -0.35 : 0,
+        'raster-contrast': mode === 'analysis' ? 0.25 : 0,
+        'raster-brightness-min': mode === 'analysis' ? 0.6 : 0.3,
+        'raster-brightness-max': mode === 'analysis' ? 1.2 : 1,
+      },
+    },
+    {
+      id: 'esri-transport',
+      type: 'raster',
+      source: 'transportation',
+      paint: {
+        'raster-opacity': mode === 'analysis' ? 0.4 : 0.18,
+      },
+    },
+  ],
+  fog: {
+    range: [0.6, 8],
+    'color': 'rgba(8, 20, 15, 0.7)',
+    'horizon-blend': 0.22,
+  },
+})
 
 export function SatelliteImageryCard() {
-  const mapContainer = useRef<HTMLDivElement>(null);
-  const map = useRef<mapboxgl.Map | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [fieldId, setFieldId] = useState("");
-  const [ndviValue, setNdviValue] = useState<number | null>(null);
-  const [mapStyle, setMapStyle] = useState('satellite');
-  const [coordinates, setCoordinates] = useState<[number, number]>([31.2357, 30.0444]); // Default to Cairo
-  const [zoom, setZoom] = useState(15);
-  const [showNDVI, setShowNDVI] = useState(false);
+  const mapContainer = useRef<HTMLDivElement>(null)
+  const map = useRef<maplibregl.Map | null>(null)
+  const [isLoading, setIsLoading] = useState(false)
+  const [fieldId, setFieldId] = useState('')
+  const [ndviValue, setNdviValue] = useState<number | null>(null)
+  const [mapStyle, setMapStyle] = useState<'satellite' | 'analysis'>('satellite')
+  const [coordinates, setCoordinates] = useState<[number, number]>([31.2357, 30.0444])
+  const [zoom, setZoom] = useState(15)
+  const [showNDVI, setShowNDVI] = useState(false)
   const [dateRange, setDateRange] = useState({
     start: format(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), 'yyyy-MM-dd'),
-    end: format(new Date(), 'yyyy-MM-dd')
-  });
+    end: format(new Date(), 'yyyy-MM-dd'),
+  })
 
-  // Initialize map when component mounts
   useEffect(() => {
-    if (!mapContainer.current || !process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN) {
-      console.error('Mapbox token is not configured');
-      return;
-    }
-    
-    map.current = new mapboxgl.Map({
+    if (!mapContainer.current) return
+
+    map.current = new maplibregl.Map({
       container: mapContainer.current,
-      style: `mapbox://styles/mapbox/${mapStyle}`,
+      style: createSatelliteStyle('satellite'),
       center: coordinates,
-      zoom: zoom,
-      maxZoom: 22,
+      zoom,
+      pitch: 48,
+      bearing: -32,
+      maxZoom: 20,
       minZoom: 8,
-      pitch: 45, // Tilt the map for a 3D effect
-      bearing: 0,
+      attributionControl: false,
       antialias: true,
-      attributionControl: false
-    });
+    })
 
-    // Add navigation control
-    map.current.addControl(new mapboxgl.NavigationControl(), 'top-right');
-    
-    // Add scale control
-    map.current.addControl(new mapboxgl.ScaleControl({
-      maxWidth: 100,
-      unit: 'metric'
-    }));
+    map.current.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right')
+    map.current.addControl(
+      new maplibregl.ScaleControl({
+        maxWidth: 120,
+        unit: 'metric',
+      }),
+    )
 
-    // Clean up on unmount
+    map.current.once('load', () => {
+      map.current?.addControl(new maplibregl.FullscreenControl())
+      map.current?.setPaintProperty('esri-imagery', 'raster-opacity', 1)
+    })
+
     return () => {
-      if (map.current) {
-        map.current.remove();
-        map.current = null;
-      }
-    };
-  }, []);
+      map.current?.remove()
+      map.current = null
+    }
+  }, [])
 
-  // Update map style when it changes
+  useEffect(() => {
+    if (!map.current) return
+    const styleSpec = createSatelliteStyle(mapStyle)
+    map.current.setStyle(styleSpec, { diff: false })
+    map.current.once('styledata', () => {
+      map.current?.setPitch(mapStyle === 'analysis' ? 52 : 48)
+      map.current?.setBearing(mapStyle === 'analysis' ? -20 : -32)
+    })
+  }, [mapStyle])
+
   useEffect(() => {
     if (map.current) {
-      map.current.setStyle(`mapbox://styles/mapbox/${mapStyle}`);
+      map.current.easeTo({ center: coordinates, zoom, duration: 800 })
     }
-  }, [mapStyle]);
-  
-  // Add 3D terrain when available
-  useEffect(() => {
-    if (!map.current) return;
-    
-    const add3DTerrain = () => {
-      if (map.current?.style?._loaded) {
-        map.current.addSource('mapbox-dem', {
-          type: 'raster-dem',
-          url: 'mapbox://mapbox.mapbox-terrain-dem-v1',
-          tileSize: 512,
-          maxzoom: 14
-        });
-        
-        map.current.setTerrain({ source: 'mapbox-dem', exaggeration: 1.5 });
-      } else {
-        setTimeout(add3DTerrain, 100);
-      }
-    };
-    
-    if (mapStyle === 'satellite') {
-      map.current.on('load', add3DTerrain);
-    }
-    
-    return () => {
-      if (map.current) {
-        map.current.off('load', add3DTerrain);
-      }
-    };
-  }, [mapStyle]);
-
-  // Handle zoom changes
-  useEffect(() => {
-    if (map.current) {
-      map.current.zoomTo(zoom);
-    }
-  }, [zoom]);
+  }, [coordinates, zoom])
 
   const handleSearch = async () => {
-    if (!fieldId) return;
-    
-    setIsLoading(true);
+    if (!fieldId) return
+    setIsLoading(true)
     try {
-      // In a real implementation, fetch field coordinates from your database
-      // For demo, we'll use a sample field in Egypt
       const fieldData = {
-        coordinates: [31.2357, 30.0444], // Cairo coordinates
+        coordinates: [31.2357, 30.0444] as [number, number],
         name: 'حقل تجريبي',
-        area: '25 فدان',
-        cropType: 'قمح'
-      };
-
-      // Update map view
-      if (map.current) {
-        map.current.flyTo({
-          center: fieldData.coordinates as [number, number],
-          zoom: 16,
-          essential: true
-        });
+        areaHectares: 10.5,
+        cropType: 'قمح',
       }
 
-      // Simulate NDVI data fetch
-      await new Promise<void>(resolve => setTimeout(resolve, 1500));
-      setNdviValue(0.75); // Example NDVI value
-      
-      // In a real app, you would fetch actual NDVI data here
-      // const response = await fetch(`/api/ndvi?lat=${fieldData.coordinates[1]}&lng=${fieldData.coordinates[0]}`);
-      // const data = await response.json();
-      // setNdviValue(data.value);
-      
+      setCoordinates(fieldData.coordinates)
+      setZoom(16)
+
+      await new Promise<void>((resolve) => setTimeout(resolve, 1200))
+      setNdviValue(0.74)
     } catch (error) {
-      console.error("Error fetching field data:", error);
+      console.error('Error fetching field data:', error)
     } finally {
-      setIsLoading(false);
+      setIsLoading(false)
     }
-  };
+  }
 
-  const handleZoomIn = (): void => {
-    if (zoom < 20) {
-      const newZoom = zoom + 1;
-      setZoom(newZoom);
-      if (map.current) {
-        map.current.zoomTo(newZoom, { duration: 500 });
-      }
-    }
-  };
+  const handleZoomIn = () => {
+    setZoom((prev) => Math.min(prev + 1, 20))
+  }
 
-  const handleZoomOut = (): void => {
-    if (zoom > 10) {
-      const newZoom = zoom - 1;
-      setZoom(newZoom);
-      if (map.current) {
-        map.current.zoomTo(newZoom, { duration: 500 });
-      }
-    }
-  };
+  const handleZoomOut = () => {
+    setZoom((prev) => Math.max(prev - 1, 8))
+  }
 
   const toggleNDVI = () => {
-    const newShowNDVI = !showNDVI;
-    setShowNDVI(newShowNDVI);
-    
-    if (map.current) {
-      if (newShowNDVI) {
-        // Add NDVI layer (this is a simplified example)
-        map.current.addSource('ndvi', {
-          type: 'raster',
-          url: 'mapbox://mapbox.satellite',
-          tileSize: 256
-        });
-        
-        map.current.addLayer({
-          id: 'ndvi-layer',
-          type: 'raster',
-          source: 'ndvi',
-          paint: {
-            'raster-opacity': 0.7,
-            'raster-fade-duration': 0
-          }
-        });
-      } else {
-        // Remove NDVI layer
-        if (map.current.getLayer('ndvi-layer')) {
-          map.current.removeLayer('ndvi-layer');
-        }
-        if (map.current.getSource('ndvi')) {
-          (map.current.getSource('ndvi') as mapboxgl.RasterSource).clear();
-        }
-      }
-    }
-  };
+    setShowNDVI((prev) => !prev)
+    setMapStyle((prev) => (prev === 'satellite' ? 'analysis' : 'satellite'))
+  }
 
   return (
     <Card className="glass-card border-primary/20 shadow-3d hover:shadow-3d-lg transition-all duration-300">
@@ -229,109 +186,52 @@ export function SatelliteImageryCard() {
                   dir="ltr"
                   className="flex-1 text-left"
                 />
-                <Button 
-                  onClick={handleSearch} 
-                  disabled={!fieldId || isLoading}
-                  className="whitespace-nowrap"
-                >
-                  {isLoading ? (
-                    <RefreshCw className="h-4 w-4 animate-spin ml-2" />
-                  ) : (
-                    <MapPin className="h-4 w-4 ml-2" />
-                  )}
+                <Button onClick={handleSearch} disabled={!fieldId || isLoading} className="whitespace-nowrap">
+                  {isLoading ? <RefreshCw className="h-4 w-4 animate-spin ml-2" /> : <MapPin className="h-4 w-4 ml-2" />}
                   بحث
                 </Button>
               </div>
             </div>
-            
+
             <div className="flex items-end gap-2">
-              <Button 
-                variant={showNDVI ? "default" : "outline"}
-                size="sm"
-                onClick={toggleNDVI}
-                className="gap-1.5"
-              >
+              <Button variant={showNDVI ? 'default' : 'outline'} size="sm" onClick={toggleNDVI} className="gap-1.5">
                 <Layers className="h-3.5 w-3.5" />
-                {showNDVI ? 'إخفاء NDVI' : 'عرض NDVI'}
+                {showNDVI ? 'إخفاء التحليل' : 'عرض تحليل NDVI'}
               </Button>
-              
-              <Button 
-                variant="outline" 
-                size="icon" 
-                onClick={handleZoomIn}
-                disabled={zoom >= 20}
-                className="h-9 w-9"
-              >
+              <Button variant="outline" size="icon" onClick={handleZoomIn} disabled={zoom >= 20} className="h-9 w-9">
                 <ZoomIn className="h-4 w-4" />
               </Button>
-              
-              <Button 
-                variant="outline" 
-                size="icon" 
-                onClick={handleZoomOut}
-                disabled={zoom <= 10}
-                className="h-9 w-9"
-              >
+              <Button variant="outline" size="icon" onClick={handleZoomOut} disabled={zoom <= 8} className="h-9 w-9">
                 <ZoomOut className="h-4 w-4" />
               </Button>
             </div>
           </div>
 
-          <div className="relative rounded-lg overflow-hidden border border-border/50 h-[500px] bg-muted/20">
+          <div className="relative rounded-xl overflow-hidden border border-border/50 h-[500px] bg-muted/10">
             <div ref={mapContainer} className="w-full h-full" />
-            
+
             {ndviValue !== null && (
-              <div className="absolute top-4 right-4 bg-background/90 backdrop-blur-sm rounded-lg p-3 border border-border/50 shadow-lg">
+              <div className="absolute top-4 right-4 bg-background/90 backdrop-blur-md rounded-lg p-3 border border-border/50 shadow-lg">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-medium">مؤشر NDVI</span>
-                  <div className="h-3 w-3 rounded-full" style={{
-                    backgroundColor: ndviValue > 0.6 ? '#16a34a' : ndviValue > 0.4 ? '#f59e0b' : '#ef4444'
-                  }} />
-                </div>
-                <div className="text-2xl font-bold">
-                  {ndviValue.toFixed(2)}
-                  <span className="text-xs text-muted-foreground mr-1">
-                    {ndviValue > 0.6 ? 'صحي جداً' : ndviValue > 0.4 ? 'جيد' : 'يحتاج عناية'}
-                  </span>
-                </div>
-                <div className="mt-2 h-2 bg-muted rounded-full overflow-hidden w-32">
-                  <div 
-                    className="h-full bg-gradient-to-r from-red-500 via-yellow-500 to-green-500" 
-                    style={{ width: `${ndviValue * 100}%` }}
+                  <span className="text-xs text-muted-foreground">مؤشر NDVI</span>
+                  <div
+                    className="h-3 w-3 rounded-full"
+                    style={{ backgroundColor: ndviValue > 0.65 ? '#16a34a' : ndviValue > 0.45 ? '#facc15' : '#ef4444' }}
                   />
+                </div>
+                <div className="text-2xl font-bold">{ndviValue.toFixed(2)}</div>
+                <div className="mt-2 h-2 bg-muted rounded-full overflow-hidden w-32">
+                  <div className="h-full bg-gradient-to-r from-red-500 via-yellow-500 to-green-500" style={{ width: `${ndviValue * 100}%` }} />
                 </div>
               </div>
             )}
-            
-            <div className="absolute bottom-4 left-4 bg-background/90 backdrop-blur-sm rounded-lg p-2 border border-border/50 shadow-lg">
-              <div className="text-xs text-muted-foreground flex items-center">
-                <Ruler className="h-3 w-3 ml-1" />
-                <span>مقياس: 1:{Math.round(100000 / Math.pow(2, zoom))}</span>
-              </div>
-            </div>
-            
-            <div className="absolute top-4 left-4 flex flex-col gap-2">
-              <Button 
-                variant="outline" 
-                size="icon" 
-                className="h-9 w-9 bg-background/90"
-                onClick={() => setMapStyle('satellite')}
-                data-active={mapStyle === 'satellite'}
-              >
-                <Satellite className="h-4 w-4" />
-              </Button>
-              <Button 
-                variant="outline" 
-                size="icon" 
-                className="h-9 w-9 bg-background/90"
-                onClick={() => setMapStyle('satellite-streets')}
-                data-active={mapStyle === 'satellite-streets'}
-              >
-                <MapPin className="h-4 w-4" />
-              </Button>
+
+            <div className="absolute bottom-4 left-4 bg-background/90 backdrop-blur-sm rounded-lg p-2 border border-border/50 shadow-lg text-xs text-muted-foreground flex items-center gap-2">
+              <Ruler className="h-3 w-3" />
+              <span>المقياس التقريبي: 1 : {Math.round(100000 / Math.pow(2, zoom))}</span>
             </div>
           </div>
-          
+
           <Tabs defaultValue="analysis" className="w-full">
             <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="analysis">التحليل</TabsTrigger>
@@ -343,69 +243,53 @@ export function SatelliteImageryCard() {
                 <div>
                   <h4 className="font-medium mb-2">حالة المحصول</h4>
                   <div className="h-2 bg-muted rounded-full overflow-hidden">
-                    <div 
-                      className="h-full bg-gradient-to-r from-red-500 via-yellow-500 to-green-500" 
-                      style={{ width: `${(ndviValue || 0) * 100}%` }}
-                    />
+                    <div className="h-full bg-gradient-to-r from-red-500 via-yellow-500 to-green-500" style={{ width: `${(ndviValue || 0) * 100}%` }} />
                   </div>
                   <div className="flex justify-between text-xs text-muted-foreground mt-1">
-                    <span>سيء</span>
+                    <span>ضعيف</span>
                     <span>جيد</span>
                     <span>ممتاز</span>
                   </div>
                 </div>
-                
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 gap-4 text-sm text-muted-foreground">
                   <div>
-                    <div className="text-sm font-medium mb-1">آخر تحديث</div>
-                    <div className="text-sm text-muted-foreground">
-                      {format(new Date(), 'dd MMM yyyy', { locale: ar })}
-                    </div>
+                    <p className="font-medium text-foreground mb-1">آخر تحديث</p>
+                    <p>{format(new Date(), 'dd MMM yyyy', { locale: ar })}</p>
                   </div>
                   <div>
-                    <div className="text-sm font-medium mb-1">دقة الصورة</div>
-                    <div className="text-sm text-muted-foreground">3m/pixel</div>
+                    <p className="font-medium text-foreground mb-1">دقة الصورة</p>
+                    <p>3 م/بكسل</p>
                   </div>
                 </div>
               </div>
             </TabsContent>
             <TabsContent value="history" className="p-4 border rounded-b-lg">
-              <p className="text-sm text-muted-foreground text-center py-4">
-                سجل الصور متوفر مع الاشتراك المميز
-              </p>
+              <p className="text-sm text-muted-foreground text-center py-4">سجل الصور متوفر مع الاشتراك المتقدم.</p>
             </TabsContent>
             <TabsContent value="settings" className="p-4 border rounded-b-lg">
               <div className="space-y-4">
                 <div>
                   <Label htmlFor="dateRange">نطاق التاريخ</Label>
                   <div className="grid grid-cols-2 gap-2 mt-1">
-                    <Input 
-                      type="date" 
-                      value={dateRange.start}
-                      onChange={(e) => setDateRange(prev => ({...prev, start: e.target.value}))}
-                    />
-                    <Input 
-                      type="date" 
-                      value={dateRange.end}
-                      onChange={(e) => setDateRange(prev => ({...prev, end: e.target.value}))}
-                    />
+                    <Input type="date" value={dateRange.start} onChange={(e) => setDateRange((prev) => ({ ...prev, start: e.target.value }))} />
+                    <Input type="date" value={dateRange.end} onChange={(e) => setDateRange((prev) => ({ ...prev, end: e.target.value }))} />
                   </div>
                 </div>
                 <div>
                   <Label>نوع التحليل</Label>
                   <div className="mt-2 space-y-2">
-                    <div className="flex items-center space-x-2 space-x-reverse">
-                      <input type="radio" id="ndvi" name="analysisType" className="h-4 w-4" defaultChecked />
-                      <Label htmlFor="ndvi" className="text-sm font-normal">مؤشر الغطاء النباتي (NDVI)</Label>
-                    </div>
-                    <div className="flex items-center space-x-2 space-x-reverse">
-                      <input type="radio" id="ndwi" name="analysisType" className="h-4 w-4" disabled />
-                      <Label htmlFor="ndwi" className="text-sm font-normal text-muted-foreground">مؤشر المياه (NDWI)</Label>
-                    </div>
-                    <div className="flex items-center space-x-2 space-x-reverse">
-                      <input type="radio" id="ndre" name="analysisType" className="h-4 w-4" disabled />
-                      <Label htmlFor="ndre" className="text-sm font-normal text-muted-foreground">مؤشر الكلوروفيل (NDRE)</Label>
-                    </div>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input type="radio" name="analysisType" defaultChecked className="h-4 w-4" />
+                      مؤشر الغطاء النباتي (NDVI)
+                    </label>
+                    <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <input type="radio" name="analysisType" disabled className="h-4 w-4" />
+                      مؤشر المياه (NDWI)
+                    </label>
+                    <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <input type="radio" name="analysisType" disabled className="h-4 w-4" />
+                      مؤشر الكلوروفيل (NDRE)
+                    </label>
                   </div>
                 </div>
               </div>
@@ -416,3 +300,4 @@ export function SatelliteImageryCard() {
     </Card>
   )
 }
+

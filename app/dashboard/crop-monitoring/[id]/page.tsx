@@ -29,6 +29,15 @@ export default function CropMonitoringDetailsPage() {
   const [lang, setLang] = useState<"ar" | "en">("ar")
   const [eosdaImageUrl, setEosdaImageUrl] = useState<string | null>(null)
 
+  const hectaresToFeddan = (hectares?: number | null) =>
+    typeof hectares === "number" && Number.isFinite(hectares) ? hectares * 2.381 : null
+  const parseMaybeNumber = (value: unknown) =>
+    typeof value === "string"
+      ? Number.parseFloat(value)
+      : typeof value === "number"
+        ? value
+        : null
+
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -206,7 +215,18 @@ export default function CropMonitoringDetailsPage() {
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">{t[lang].area}</p>
             <p className="font-semibold">
-              {monitoring.fields?.area} {lang === "ar" ? "فدان" : "acres"}
+              {(() => {
+                const fromHectares = hectaresToFeddan(monitoring.fields?.area_hectares)
+                if (fromHectares != null) {
+                  return `${fromHectares.toFixed(2)} ${lang === 'ar' ? 'فدان' : 'feddans'}`
+                }
+                const fallback = parseMaybeNumber(monitoring.fields?.area)
+                return fallback != null
+                  ? `${fallback.toFixed(2)} ${lang === 'ar' ? 'فدان' : 'feddans'}`
+                  : lang === 'ar'
+                    ? 'غير متوفر'
+                    : 'N/A'
+              })()}
             </p>
           </div>
         </Card>

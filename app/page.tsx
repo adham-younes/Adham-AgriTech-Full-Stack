@@ -1,5 +1,4 @@
 import Link from "next/link"
-import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Sprout, Leaf, Droplets, Cloud, BarChart3, MessageSquare, Sparkles, Shield, Zap } from "lucide-react"
 
@@ -86,9 +85,21 @@ export default function HomePage() {
             <p className="mt-2 text-gray-400">Learn precision agriculture, greenhouses, grow-lights, and satellite imagery in farming.</p>
           </div>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            <EduCard title="Precision Agriculture" image="/placeholder.svg" body="Use NDVI/EVI maps, soil sensors, and weather data to optimize irrigation and fertilization per zone." />
-            <EduCard title="Greenhouses & Grow-Lights" image="/placeholder.svg" body="Control climate and light spectra to improve photosynthesis and yield, especially in low-radiation seasons." />
-            <EduCard title="Satellite Imagery 101" image="/placeholder.svg" body="Understand NDVI basics and how Sentinel data helps diagnose crop stress and support timely decisions." />
+            <EduCard
+              title="Precision Agriculture"
+              accent="from-emerald-400/60 via-emerald-500/30 to-emerald-900/40"
+              body="Use NDVI/EVI maps, soil sensors, and weather data to optimize irrigation and fertilization per zone."
+            />
+            <EduCard
+              title="Greenhouses & Grow-Lights"
+              accent="from-purple-400/60 via-fuchsia-500/30 to-indigo-900/40"
+              body="Control climate and light spectra to improve photosynthesis and yield, especially in low-radiation seasons."
+            />
+            <EduCard
+              title="Satellite Imagery 101"
+              accent="from-cyan-400/60 via-sky-500/30 to-slate-900/40"
+              body="Understand NDVI basics and how Sentinel data helps diagnose crop stress and support timely decisions."
+            />
           </div>
           <div className="mt-8 text-center">
             <Button asChild variant="outline">
@@ -149,11 +160,13 @@ function StatCard({ number, label }: { number: string; label: string }) {
   )
 }
 
-function EduCard({ title, image, body }: { title: string; image: string; body: string }) {
+function EduCard({ title, accent, body }: { title: string; accent: string; body: string }) {
   return (
     <div className="glass-card rounded-2xl overflow-hidden shadow-3d hover:shadow-3d-lg transition">
-      <div className="relative h-40 w-full bg-muted">
-        <Image src={image} alt={title} fill className="object-cover" />
+      <div className={`relative h-40 w-full bg-gradient-to-br ${accent}`}>
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(255,255,255,0.35),_transparent_60%)]" />
+        <div className="absolute inset-0 mix-blend-overlay bg-[radial-gradient(circle_at_bottom,_rgba(255,255,255,0.2),_transparent_65%)]" />
+        <div className="absolute inset-0" style={{ boxShadow: 'inset 0 0 40px rgba(0,0,0,0.35)' }} />
       </div>
       <div className="p-5">
         <h3 className="text-lg font-semibold mb-1">{title}</h3>

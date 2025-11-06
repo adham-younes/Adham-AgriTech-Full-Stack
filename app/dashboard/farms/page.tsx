@@ -103,13 +103,29 @@ export default function FarmsPage() {
         </Card>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {farms.map((farm) => (
-            <Link key={farm.id} href={`/dashboard/farms/${farm.id}`}>
-              <Card className="glass-card p-6 border-white/10 hover:border-green-500/50 hover:shadow-glow transition-all cursor-pointer group">
-                <div className="space-y-4">
-                  <div>
-                    <h3 className="text-xl font-bold text-white mb-2 group-hover:text-green-400 transition-colors">
-                      {farm.name}
+          {farms.map((farm) => {
+            const hectaresToFeddan = (hectares?: number | null) =>
+              typeof hectares === "number" && Number.isFinite(hectares) ? hectares * 2.381 : null
+            const parseMaybeNumber = (value: unknown) =>
+              typeof value === "string"
+                ? Number.parseFloat(value)
+                : typeof value === "number"
+                  ? value
+                  : null
+            const displayArea = (() => {
+              const fromHectares = hectaresToFeddan(farm.total_area_hectares)
+              if (fromHectares != null) return fromHectares.toFixed(2)
+              const fallback = parseMaybeNumber(farm.total_area)
+              return fallback != null ? fallback.toFixed(2) : "--"
+            })()
+
+            return (
+              <Link key={farm.id} href={`/dashboard/farms/${farm.id}`}>
+                <Card className="glass-card p-6 border-white/10 hover:border-green-500/50 hover:shadow-glow transition-all cursor-pointer group">
+                  <div className="space-y-4">
+                    <div>
+                      <h3 className="text-xl font-bold text-white mb-2 group-hover:text-green-400 transition-colors">
+                        {farm.name}
                     </h3>
                     <p className="text-sm text-gray-400 line-clamp-2">{farm.description}</p>
                   </div>
@@ -122,13 +138,14 @@ export default function FarmsPage() {
                   <div className="pt-4 border-t border-white/10 flex items-center justify-between text-sm">
                     <span className="text-gray-400">{t[lang].area}</span>
                     <span className="font-bold text-green-400">
-                      {farm.total_area} {lang === "ar" ? "فدان" : "acres"}
+                      {displayArea} {lang === "ar" ? "فدان" : "feddans"}
                     </span>
                   </div>
                 </div>
               </Card>
             </Link>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>

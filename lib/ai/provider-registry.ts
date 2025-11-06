@@ -20,20 +20,29 @@ export class AIProviderRegistry {
   private currentProviderIndex = 0
 
   constructor() {
+    this.refreshProviders()
+  }
+
+  public refreshProviders() {
+    this.providers = []
+    this.currentProviderIndex = 0
     this.initializeProviders()
   }
 
-  // Add this method to fix the error
-  public refreshProviders() {
-    this.initializeProviders()
+  public restoreProviders() {
+    this.currentProviderIndex = 0
+    this.providers.forEach((provider) => {
+      provider.isAvailable = true
+    })
   }
 
   private initializeProviders() {
-    // Prefer Groq for primary inference (default)
+    const providers: AIProvider[] = []
+
     if (process.env.GROQ_API_KEY) {
       const groqClient = createGroq({ apiKey: process.env.GROQ_API_KEY })
       const groqModel = process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile"
-      this.providers.push({
+      providers.push({
         name: "groq",
         modelId: groqModel,
         getModel: () => groqClient(groqModel),
@@ -41,14 +50,13 @@ export class AIProviderRegistry {
       })
     }
 
-    // X.ai (Grok) as fallback/secondary
     if (process.env.XAI_API_KEY) {
       const xaiModel = process.env.XAI_MODEL ?? "grok-2-latest"
       const xaiClient = createOpenAI({
         apiKey: process.env.XAI_API_KEY,
         baseURL: process.env.XAI_BASE_URL || "https://api.x.ai/v1",
       })
-      this.providers.push({
+      providers.push({
         name: "xai",
         modelId: xaiModel,
         getModel: () => xaiClient(xaiModel),
@@ -59,7 +67,7 @@ export class AIProviderRegistry {
     if (process.env.OPENAI_API_KEY) {
       const openaiClient = createOpenAI({ apiKey: process.env.OPENAI_API_KEY })
       const openaiModel = process.env.OPENAI_MODEL ?? "gpt-4o-mini"
-      this.providers.push({
+      providers.push({
         name: "openai",
         modelId: openaiModel,
         getModel: () => openaiClient(openaiModel),
@@ -70,13 +78,15 @@ export class AIProviderRegistry {
     if (process.env.GOOGLE_AI_API_KEY) {
       const googleClient = createGoogleGenerativeAI({ apiKey: process.env.GOOGLE_AI_API_KEY })
       const googleModel = process.env.GOOGLE_AI_MODEL ?? "gemini-1.5-pro-latest"
-      this.providers.push({
+      providers.push({
         name: "google",
         modelId: googleModel,
         getModel: () => googleClient(googleModel),
         isAvailable: true,
       })
     }
+
+    this.providers = providers
 
     if (this.providers.length === 0) {
       console.warn("[AI Registry] No providers configured. Set at least one API key.")
