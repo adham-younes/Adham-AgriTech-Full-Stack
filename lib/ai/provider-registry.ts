@@ -23,6 +23,11 @@ export class AIProviderRegistry {
     this.initializeProviders()
   }
 
+  // Add this method to fix the error
+  public refreshProviders() {
+    this.initializeProviders()
+  }
+
   private initializeProviders() {
     // Prefer Groq for primary inference (default)
     if (process.env.GROQ_API_KEY) {
