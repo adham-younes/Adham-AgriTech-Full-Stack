@@ -41,6 +41,15 @@ export default function AIAssistantPage() {
     }
   }, [])
 
+  const chatRequestBody = useMemo(
+    () => ({
+      language,
+      images: attachments,
+      fieldId: activeFieldId.trim() ? activeFieldId.trim() : undefined,
+    }),
+    [language, attachments, activeFieldId],
+  )
+
   const {
     messages,
     input,
@@ -50,7 +59,7 @@ export default function AIAssistantPage() {
     isLoading,
   } = useChat({
     api: "/api/ai-assistant",
-    body: { language, images: attachments, fieldId: activeFieldId || undefined },
+    body: chatRequestBody,
     onFinish: async (message: Message) => {
       try {
         if (supabase) {

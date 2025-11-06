@@ -1,4 +1,5 @@
 import { streamText } from "ai"
+import type { Point, Polygon } from "geojson"
 import { aiProviderRegistry, addProviderHeaders } from "@/lib/ai/provider-registry"
 import { getFieldImagery } from "@/lib/maps/field-imagery-cache"
 import {
@@ -37,12 +38,104 @@ function resolveSystemPrompt(language?: string) {
 
 const DEFAULT_CENTER = { latitude: 26.8206, longitude: 30.8025 }
 
+type FieldGeometry = {
+  center: { latitude: number; longitude: number } | null
+  boundary: Polygon | null
+}
+
+function isValidCoordinate(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value)
+}
+
+function extractCenterFromCentroid(centroid: Point | null): FieldGeometry["center"] {
+  if (!centroid || centroid.type !== "Point" || !Array.isArray(centroid.coordinates)) {
+    return null
+  }
+
+  const [longitude, latitude] = centroid.coordinates
+  if (!isValidCoordinate(latitude) || !isValidCoordinate(longitude)) {
+    return null
+  }
+
+  return { latitude, longitude }
+}
+
+function extractCenterFromBoundary(boundary: Polygon | null): FieldGeometry["center"] {
+  if (!boundary || boundary.type !== "Polygon" || !Array.isArray(boundary.coordinates)) {
+    return null
+  }
+
+  const exteriorRing = boundary.coordinates[0]
+  if (!Array.isArray(exteriorRing) || exteriorRing.length === 0) {
+    return null
+  }
+
+  let sumLat = 0
+  let sumLng = 0
+  let count = 0
+
+  for (const point of exteriorRing) {
+    if (!Array.isArray(point) || point.length < 2) continue
+    const [longitude, latitude] = point
+    if (!isValidCoordinate(latitude) || !isValidCoordinate(longitude)) continue
+    sumLat += latitude
+    sumLng += longitude
+    count += 1
+  }
+
+  if (count === 0) {
+    return null
+  }
+
+  return { latitude: sumLat / count, longitude: sumLng / count }
+}
+
+async function fetchFieldGeometry(fieldId: string): Promise<FieldGeometry | null> {
+  const supabase = await createSupabaseServerClient()
+  const { data, error } = await supabase
+    .from("fields")
+    .select("id, centroid, boundary_coordinates, latitude, longitude")
+    .eq("id", fieldId)
+    .maybeSingle()
+
+  if (error) {
+    throw new Error(`Failed to load field geometry (${error.message})`)
+  }
+
+  if (!data) {
+    return null
+  }
+
+  const centroid = (data.centroid ?? null) as Point | null
+  const boundary = (data.boundary_coordinates ?? null) as Polygon | null
+  const latitude = isValidCoordinate(data.latitude) ? data.latitude : null
+  const longitude = isValidCoordinate(data.longitude) ? data.longitude : null
+
+  let center = extractCenterFromCentroid(centroid)
+
+  if (!center && latitude !== null && longitude !== null) {
+    center = { latitude, longitude }
+  }
+
+  if (!center) {
+    center = extractCenterFromBoundary(boundary)
+  }
+
+  return {
+    center,
+    boundary,
+  }
+}
+
 const numberFormatter = (language: string) =>
   new Intl.NumberFormat(language === "ar" ? "ar-EG" : "en-US", {
     maximumFractionDigits: 2,
   })
 
-async function getSatelliteContext(language: string) {
+async function getSatelliteContext(
+  language: string,
+  centerOverride?: { latitude: number; longitude: number } | null,
+) {
   if (!isEOSDAConfigured()) {
     return null
   }
@@ -51,14 +144,16 @@ async function getSatelliteContext(language: string) {
     const endDate = new Date()
     const startDate = new Date(endDate.getTime() - 7 * 24 * 60 * 60 * 1000)
 
+    const center = centerOverride ?? DEFAULT_CENTER
+
     const [ndviData, imagery] = await Promise.all([
       fetchEOSDANDVI({
-        center: DEFAULT_CENTER,
+        center,
         startDate,
         endDate,
       }),
       fetchEOSDASatelliteImage({
-        center: DEFAULT_CENTER,
+        center,
         zoom: 14,
         size: { width: 768, height: 768 },
         startDate: startDate.toISOString().split("T")[0],
@@ -266,10 +361,35 @@ export async function POST(request: Request) {
     )
   }
 
+  let fieldGeometry: FieldGeometry | null = null
+
+  if (typeof fieldId === "string" && fieldId.trim().length > 0) {
+    try {
+      fieldGeometry = await fetchFieldGeometry(fieldId)
+    } catch (error) {
+      console.error("[AI Assistant] Field geometry lookup failed:", error)
+      return Response.json(
+        {
+          error: "Unable to load field geometry for the requested field. Please try again later.",
+        },
+        { status: 500 },
+      )
+    }
+
+    if (!fieldGeometry) {
+      return Response.json(
+        {
+          error: `Field with ID '${fieldId}' was not found. Verify the field ID from the satellite dashboard and try again.`,
+        },
+        { status: 404 },
+      )
+    }
+  }
+
   const fieldImagery = typeof fieldId === "string" ? getFieldImagery(fieldId) : null
 
   const [satelliteContext, weatherContext, cropContext] = await Promise.all([
-    getSatelliteContext(activeLanguage),
+    getSatelliteContext(activeLanguage, fieldGeometry?.center ?? null),
     getWeatherContext(activeLanguage),
     getLatestCropMonitoring(activeLanguage),
   ])
