@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import maplibregl, { type StyleSpecification } from "maplibre-gl"
 import type { FeatureCollection, Polygon } from "geojson"
 import area from "@turf/area"
+import { createClient as createSupabaseBrowserClient } from "@/lib/supabase/client"
 
 interface FieldAnalytics {
   id: string
@@ -234,6 +235,7 @@ export function FarmAnalyticsMap({
     >
   >({})
   const [imageryStatus, setImageryStatus] = useState<"idle" | "loading" | "error">("idle")
+  const supabase = useMemo(() => createSupabaseBrowserClient(), [])
 
   const featureCollection = useMemo(() => buildFeatureCollection(fields), [fields])
 
@@ -431,43 +433,105 @@ export function FarmAnalyticsMap({
     const polygon = geometry.coordinates?.[0]
     if (!polygon) return
 
-    setImageryStatus("loading")
-    void fetch("/api/eosda/imagery", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        fieldId: selected.id,
-        polygon,
-      }),
-    })
-      .then(async (response) => {
+    let cancelled = false
+
+    const loadSnapshot = async () => {
+      let hasSnapshot = false
+
+      try {
+        const { data, error } = await supabase
+          .from("field_satellite_snapshots")
+          .select("field_id, scene_id, image_url, bounds, captured_at")
+          .eq("field_id", selected.id)
+          .order("captured_at", { ascending: false, nullsLast: false })
+          .limit(1)
+          .maybeSingle()
+
+        if (!cancelled && !error && data?.image_url && Array.isArray(data.bounds) && data.bounds.length === 4) {
+          hasSnapshot = true
+          setImageryCache((prev) => ({
+            ...prev,
+            [selected.id]: {
+              imageUrl: data.image_url,
+              bounds: data.bounds as [number, number, number, number],
+              capturedAt: data.captured_at ?? undefined,
+              sceneId: data.scene_id ?? undefined,
+            },
+          }))
+          setImageryStatus("idle")
+        }
+      } catch (error) {
+        console.error("[FarmAnalyticsMap] Supabase snapshot fetch error:", error)
+      }
+
+      if (cancelled) return
+      if (hasSnapshot) {
+        return
+      }
+
+      setImageryStatus("loading")
+
+      try {
+        const response = await fetch("/api/eosda/imagery", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            fieldId: selected.id,
+            polygon,
+          }),
+        })
+
         if (!response.ok) {
           throw new Error(await response.text())
         }
-        return response.json()
-      })
-      .then((payload) => {
-        if (!payload?.imagery?.imageUrl || !payload?.imagery?.bounds) {
+
+        const payload = await response.json()
+        const snapshot = payload?.snapshot
+
+        let imageUrl: string | undefined
+        let boundsArray: [number, number, number, number] | undefined
+        let capturedAt: string | undefined = snapshot?.capturedAt ?? payload?.capturedAt ?? payload?.imagery?.renderedAt
+        let sceneId: string | undefined = snapshot?.sceneId ?? payload?.sceneId
+
+        if (snapshot?.imageUrl && Array.isArray(snapshot.bounds) && snapshot.bounds.length === 4) {
+          imageUrl = snapshot.imageUrl
+          boundsArray = snapshot.bounds as [number, number, number, number]
+        } else if (payload?.imagery?.imageUrl && Array.isArray(payload.imagery.bounds) && payload.imagery.bounds.length === 4) {
+          imageUrl = payload.imagery.imageUrl
+          boundsArray = payload.imagery.bounds as [number, number, number, number]
+        } else if (payload?.imagery?.imageUrl && Array.isArray(payload.imagery.bbox) && payload.imagery.bbox.length === 4) {
+          imageUrl = payload.imagery.imageUrl
+          boundsArray = payload.imagery.bbox as [number, number, number, number]
+        }
+
+        if (!imageUrl || !boundsArray) {
           throw new Error("Invalid imagery payload")
         }
+
         setImageryCache((prev) => ({
           ...prev,
           [selected.id]: {
-            imageUrl: payload.imagery?.imageUrl,
-            bounds: payload.imagery?.bounds ?? payload.imagery?.bbox,
-            capturedAt: payload.capturedAt,
-            sceneId: payload.sceneId,
+            imageUrl,
+            bounds: boundsArray,
+            capturedAt,
+            sceneId,
           },
         }))
         setImageryStatus("idle")
-      })
-      .catch((error) => {
+      } catch (error) {
         console.error("[FarmAnalyticsMap] EOSDA imagery error:", error)
         setImageryStatus("error")
-      })
-  }, [fields, selectedFieldId])
+      }
+    }
+
+    void loadSnapshot()
+
+    return () => {
+      cancelled = true
+    }
+  }, [fields, selectedFieldId, supabase])
 
   return (
     <div className="relative w-full">
