@@ -4,10 +4,14 @@ import { createOpenAI } from "@ai-sdk/openai"
 import { createGoogleGenerativeAI } from "@ai-sdk/google"
 
 export interface AIProvider {
+  id: string
   name: string
   modelId: string
   getModel: () => LanguageModel
   isAvailable: boolean
+  capabilities: {
+    vision: boolean
+  }
 }
 
 interface ActiveModel {
@@ -43,10 +47,12 @@ export class AIProviderRegistry {
       const groqClient = createGroq({ apiKey: process.env.GROQ_API_KEY })
       const groqModel = process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile"
       providers.push({
-        name: "groq",
+        id: "groq",
+        name: "Groq",
         modelId: groqModel,
         getModel: () => groqClient(groqModel),
         isAvailable: true,
+        capabilities: { vision: false },
       })
     }
 
@@ -57,10 +63,12 @@ export class AIProviderRegistry {
         baseURL: process.env.XAI_BASE_URL || "https://api.x.ai/v1",
       })
       providers.push({
-        name: "xai",
+        id: "xai",
+        name: "xAI Grok",
         modelId: xaiModel,
         getModel: () => xaiClient(xaiModel),
         isAvailable: true,
+        capabilities: { vision: false },
       })
     }
 
@@ -68,10 +76,12 @@ export class AIProviderRegistry {
       const openaiClient = createOpenAI({ apiKey: process.env.OPENAI_API_KEY })
       const openaiModel = process.env.OPENAI_MODEL ?? "gpt-4o-mini"
       providers.push({
-        name: "openai",
+        id: "openai",
+        name: "OpenAI",
         modelId: openaiModel,
         getModel: () => openaiClient(openaiModel),
         isAvailable: true,
+        capabilities: { vision: true },
       })
     }
 
@@ -79,10 +89,12 @@ export class AIProviderRegistry {
       const googleClient = createGoogleGenerativeAI({ apiKey: process.env.GOOGLE_AI_API_KEY })
       const googleModel = process.env.GOOGLE_AI_MODEL ?? "gemini-1.5-pro-latest"
       providers.push({
-        name: "google",
+        id: "google",
+        name: "Google Gemini",
         modelId: googleModel,
         getModel: () => googleClient(googleModel),
         isAvailable: true,
+        capabilities: { vision: true },
       })
     }
 
@@ -95,7 +107,7 @@ export class AIProviderRegistry {
 
     console.log(
       `[AI Registry] Initialized ${this.providers.length} providers:`,
-      this.providers.map((p) => `${p.name}:${p.modelId}`).join(", "),
+      this.providers.map((p) => `${p.id}:${p.modelId}`).join(", "),
     )
   }
 
@@ -120,6 +132,17 @@ export class AIProviderRegistry {
 
   public getActiveModel(): ActiveModel {
     const provider = this.resolveActiveProvider()
+    return { provider, model: provider.getModel() }
+  }
+
+  public useProvider(id: string): ActiveModel {
+    const index = this.providers.findIndex((provider) => provider.id === id && provider.isAvailable)
+    if (index === -1) {
+      throw new Error(`Requested AI provider "${id}" is not available.`)
+    }
+    this.currentProviderIndex = index
+    const provider = this.providers[index]
+    console.log(`[AI Registry] Forcing provider: ${provider.name} (${provider.modelId})`)
     return { provider, model: provider.getModel() }
   }
 
@@ -157,11 +180,19 @@ export class AIProviderRegistry {
     return this.providers.filter((p) => p.isAvailable)
   }
 
-  public getProviderStatus(): { name: string; model: string; available: boolean }[] {
+  public getProviderStatus(): {
+    id: string
+    name: string
+    model: string
+    available: boolean
+    capabilities: AIProvider["capabilities"]
+  }[] {
     return this.providers.map((p) => ({
+      id: p.id,
       name: p.name,
       model: p.modelId,
       available: p.isAvailable,
+      capabilities: p.capabilities,
     }))
   }
 
@@ -176,8 +207,8 @@ export class AIProviderRegistry {
 export const aiProviderRegistry = new AIProviderRegistry()
 
 export function addProviderHeaders(response: Response, provider: AIProvider): Response {
-  response.headers.set("X-AI-Provider", provider.name)
+  response.headers.set("X-AI-Provider", provider.id)
+  response.headers.set("X-AI-Provider-Name", provider.name)
   response.headers.set("X-AI-Model", provider.modelId)
   return response
 }
-

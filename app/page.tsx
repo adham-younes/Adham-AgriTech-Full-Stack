@@ -1,3 +1,4 @@
+import Image from "next/image"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Sprout, Leaf, Droplets, Cloud, BarChart3, MessageSquare, Sparkles, Shield, Zap } from "lucide-react"
@@ -89,16 +90,22 @@ export default function HomePage() {
               title="Precision Agriculture"
               accent="from-emerald-400/60 via-emerald-500/30 to-emerald-900/40"
               body="Use NDVI/EVI maps, soil sensors, and weather data to optimize irrigation and fertilization per zone."
+              imageSrc="/education/precision.jpg"
+              imageAlt="Top-down satellite capture of precision-farmed plots with varying vegetation health."
             />
             <EduCard
               title="Greenhouses & Grow-Lights"
               accent="from-purple-400/60 via-fuchsia-500/30 to-indigo-900/40"
               body="Control climate and light spectra to improve photosynthesis and yield, especially in low-radiation seasons."
+              imageSrc="/education/greenhouse.jpg"
+              imageAlt="Smart greenhouse interior with illuminated rows of crops under grow-lights."
             />
             <EduCard
               title="Satellite Imagery 101"
               accent="from-cyan-400/60 via-sky-500/30 to-slate-900/40"
               body="Understand NDVI basics and how Sentinel data helps diagnose crop stress and support timely decisions."
+              imageSrc="/education/satellite.jpg"
+              imageAlt="Global satellite view illustrating agricultural regions and terrain patterns."
             />
           </div>
           <div className="mt-8 text-center">
@@ -160,17 +167,36 @@ function StatCard({ number, label }: { number: string; label: string }) {
   )
 }
 
-function EduCard({ title, accent, body }: { title: string; accent: string; body: string }) {
+function EduCard({
+  title,
+  accent,
+  body,
+  imageSrc,
+  imageAlt,
+}: {
+  title: string
+  accent: string
+  body: string
+  imageSrc: string
+  imageAlt: string
+}) {
   return (
     <div className="glass-card rounded-2xl overflow-hidden shadow-3d hover:shadow-3d-lg transition">
-      <div className={`relative h-40 w-full bg-gradient-to-br ${accent}`}>
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(255,255,255,0.35),_transparent_60%)]" />
-        <div className="absolute inset-0 mix-blend-overlay bg-[radial-gradient(circle_at_bottom,_rgba(255,255,255,0.2),_transparent_65%)]" />
-        <div className="absolute inset-0" style={{ boxShadow: 'inset 0 0 40px rgba(0,0,0,0.35)' }} />
+      <div className="relative h-44 w-full">
+        <Image
+          src={imageSrc}
+          alt={imageAlt}
+          fill
+          sizes="(min-width: 1280px) 360px, (min-width: 768px) 50vw, 100vw"
+          className="object-cover"
+          priority={false}
+        />
+        <div className={`absolute inset-0 bg-gradient-to-br ${accent} mix-blend-multiply`} />
+        <div className="absolute inset-0 bg-black/35" />
       </div>
       <div className="p-5">
-        <h3 className="text-lg font-semibold mb-1">{title}</h3>
-        <p className="text-sm text-gray-400 leading-relaxed">{body}</p>
+        <h3 className="text-lg font-semibold mb-1 text-white">{title}</h3>
+        <p className="text-sm text-gray-300 leading-relaxed">{body}</p>
       </div>
     </div>
   )

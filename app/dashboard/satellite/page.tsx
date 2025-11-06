@@ -1,38 +1,317 @@
 "use client"
 
-import { useMemo, useState } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { useEffect, useMemo, useState } from "react"
+import { createBrowserClient } from "@supabase/ssr"
+import { Activity, Droplets, Leaf, LineChart, Download, Eye } from "lucide-react"
 import Link from "next/link"
+
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Activity, Droplets, Leaf, LineChart, Download, Eye } from "lucide-react"
-import { FarmAnalyticsMap } from "@/components/maps/farm-analytics-map"
-import { demoFields } from "@/lib/maps/demo-fields"
+import { FarmAnalyticsMap, type FarmAnalyticsFeature } from "@/components/maps/farm-analytics-map"
 import { useTranslation } from "@/lib/i18n/use-language"
+
+const FEDDAN_PER_HECTARE = 2.381
+const FEDDAN_IN_SQUARE_METERS = 4200
+const EARTH_RADIUS_LAT_METERS = 111_320
+
+type SupabaseFieldRow = {
+  id: string
+  name: string | null
+  crop_type: string | null
+  area: number | string | null
+  area_hectares?: number | string | null
+  ndvi_score?: number | string | null
+  moisture_index?: number | string | null
+  yield_potential?: number | string | null
+  last_snapshot_at?: string | null
+  updated_at?: string | null
+  boundary_coordinates?: unknown
+  centroid?: unknown
+  latitude?: number | string | null
+  longitude?: number | string | null
+  farms?: {
+    latitude?: number | string | null
+    longitude?: number | string | null
+  } | null
+}
+
+function parseNumber(value: unknown): number | null {
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : null
+  }
+  if (typeof value === "string") {
+    const parsed = Number.parseFloat(value)
+    return Number.isFinite(parsed) ? parsed : null
+  }
+  return null
+}
+
+function hectaresToFeddan(hectares: number | null): number | null {
+  if (hectares == null) return null
+  return hectares * FEDDAN_PER_HECTARE
+}
+
+function parseNdvi(value: unknown): number | null {
+  const numeric = parseNumber(value)
+  if (numeric == null) return null
+  if (numeric > 1.2) {
+    return Math.min(1, Math.max(0, numeric / 100))
+  }
+  if (numeric < -1) return null
+  return Math.min(1, Math.max(0, numeric))
+}
+
+function parsePercentage(value: unknown): number | null {
+  const numeric = parseNumber(value)
+  if (numeric == null) return null
+  if (numeric <= 1) {
+    return Math.round(numeric * 100)
+  }
+  return Math.round(numeric)
+}
+
+function parseCentroid(row: SupabaseFieldRow): [number, number] | null {
+  const centroid = row.centroid
+  if (centroid) {
+    if (Array.isArray(centroid) && centroid.length >= 2) {
+      const lng = parseNumber(centroid[0])
+      const lat = parseNumber(centroid[1])
+      if (lng != null && lat != null) return [lng, lat]
+    }
+
+    if (typeof centroid === "object" && centroid !== null) {
+      const coordinates = (centroid as any).coordinates
+      if (Array.isArray(coordinates) && coordinates.length >= 2) {
+        const lng = parseNumber(coordinates[0])
+        const lat = parseNumber(coordinates[1])
+        if (lng != null && lat != null) return [lng, lat]
+      }
+      const lng = parseNumber((centroid as any).longitude)
+      const lat = parseNumber((centroid as any).latitude)
+      if (lng != null && lat != null) return [lng, lat]
+    }
+  }
+
+  const lat = parseNumber(row.latitude)
+  const lng = parseNumber(row.longitude)
+  if (lng != null && lat != null) return [lng, lat]
+
+  const farmLat = parseNumber(row.farms?.latitude)
+  const farmLng = parseNumber(row.farms?.longitude)
+  if (farmLng != null && farmLat != null) return [farmLng, farmLat]
+
+  return null
+}
+
+function parsePolygonCoordinates(value: unknown): [number, number][] | null {
+  if (!value) return null
+
+  if (Array.isArray(value)) {
+    if (value.length === 0) return null
+
+    if (Array.isArray(value[0]) && value[0].length === 2 && typeof value[0][0] !== "object") {
+      const coords = value
+        .map((pair) => {
+          const lng = parseNumber((pair as any)[0])
+          const lat = parseNumber((pair as any)[1])
+          if (lng == null || lat == null) return null
+          return [lng, lat] as [number, number]
+        })
+        .filter((point): point is [number, number] => point !== null)
+      return coords.length >= 3 ? coords : null
+    }
+
+    if (Array.isArray(value[0]) && Array.isArray(value[0][0])) {
+      return parsePolygonCoordinates(value[0])
+    }
+  }
+
+  if (typeof value === "object" && value !== null && "coordinates" in value) {
+    return parsePolygonCoordinates((value as any).coordinates)
+  }
+
+  return null
+}
+
+function generateFallbackPolygon(center: [number, number], areaFeddan: number | null): [number, number][] {
+  const assumedFeddan = areaFeddan != null && areaFeddan > 0 ? areaFeddan : 1.5
+  const areaSquareMeters = assumedFeddan * FEDDAN_IN_SQUARE_METERS
+  const halfSideMeters = Math.sqrt(areaSquareMeters) / 2
+  const latOffset = halfSideMeters / EARTH_RADIUS_LAT_METERS
+  const lngMetersPerDegree =
+    Math.cos((center[1] * Math.PI) / 180) * EARTH_RADIUS_LAT_METERS || EARTH_RADIUS_LAT_METERS
+  const lngOffset = halfSideMeters / lngMetersPerDegree
+
+  return [
+    [center[0] - lngOffset, center[1] - latOffset],
+    [center[0] + lngOffset, center[1] - latOffset],
+    [center[0] + lngOffset, center[1] + latOffset],
+    [center[0] - lngOffset, center[1] + latOffset],
+  ]
+}
+
+function normaliseField(row: SupabaseFieldRow): FarmAnalyticsFeature | null {
+  if (!row.id) return null
+
+  const center = parseCentroid(row) ?? [31.2357, 30.0444]
+  const areaHectares =
+    parseNumber(row.area_hectares) ??
+    parseNumber(row.area) ??
+    null
+  const areaFeddan = hectaresToFeddan(areaHectares)
+
+  const polygon =
+    parsePolygonCoordinates(row.boundary_coordinates) ??
+    generateFallbackPolygon(center, areaFeddan)
+
+  const ndvi = parseNdvi(row.ndvi_score)
+  const moisture = parsePercentage(row.moisture_index)
+  const yieldPotential = parsePercentage(row.yield_potential)
+  const health =
+    ndvi ??
+    (yieldPotential != null ? Math.min(1, Math.max(0, yieldPotential / 100)) : null)
+
+  const lastUpdated = row.last_snapshot_at ?? row.updated_at ?? null
+
+  return {
+    id: row.id,
+    name: row.name ?? "حقل غير مسمى",
+    crop: row.crop_type,
+    areaFeddan,
+    ndvi,
+    moisture,
+    yieldPotential,
+    health,
+    lastUpdated,
+    center,
+    polygon,
+  }
+}
 
 export default function SatellitePage() {
   const { t, language } = useTranslation()
-  const [selectedFieldId, setSelectedFieldId] = useState<string | null>(demoFields[0]?.id ?? null)
+  const [fields, setFields] = useState<FarmAnalyticsFeature[]>([])
+  const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
-  const selectedField = useMemo(
-    () => demoFields.find((field) => field.id === selectedFieldId) ?? demoFields[0],
-    [selectedFieldId],
-  )
+  const supabase = useMemo(() => {
+    try {
+      const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+      const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+      if (!url || !anonKey) return null
+      return createBrowserClient(url, anonKey)
+    } catch (error) {
+      console.error("[Satellite] Failed to create Supabase client:", error)
+      return null
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!supabase) {
+      setErrorMessage("Supabase configuration is missing.")
+      setIsLoading(false)
+      return
+    }
+
+    let cancelled = false
+
+    async function loadFields() {
+      setIsLoading(true)
+      setErrorMessage(null)
+      try {
+        const { data, error } = await supabase
+          .from("fields")
+          .select(
+            "id, name, crop_type, area, area_hectares, ndvi_score, moisture_index, yield_potential, last_snapshot_at, updated_at, boundary_coordinates, centroid, latitude, longitude, farms(latitude, longitude)",
+          )
+          .limit(200)
+
+        if (error) {
+          throw error
+        }
+
+        if (cancelled) return
+
+        const normalised =
+          data?.map((row) => normaliseField(row as SupabaseFieldRow)).filter(Boolean) ?? []
+
+        setFields(normalised)
+
+        if (normalised.length > 0) {
+          setSelectedFieldId((current) =>
+            current && normalised.some((field) => field.id === current)
+              ? current
+              : normalised[0].id,
+          )
+        } else {
+          setSelectedFieldId(null)
+        }
+      } catch (fetchError) {
+        console.error("[Satellite] Failed to load field analytics:", fetchError)
+        if (!cancelled) {
+          setErrorMessage(
+            fetchError instanceof Error ? fetchError.message : "Unable to load fields data.",
+          )
+          setFields([])
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false)
+        }
+      }
+    }
+
+    void loadFields()
+
+    return () => {
+      cancelled = true
+    }
+  }, [supabase])
+
+  useEffect(() => {
+    if (fields.length === 0) return
+    setSelectedFieldId((current) =>
+      current && fields.some((field) => field.id === current) ? current : fields[0].id,
+    )
+  }, [fields])
+
+  const selectedField = useMemo(() => {
+    if (fields.length === 0) return null
+    return fields.find((field) => field.id === selectedFieldId) ?? fields[0]
+  }, [fields, selectedFieldId])
 
   const summary = useMemo(() => {
-    if (demoFields.length === 0) {
+    if (fields.length === 0) {
       return { totalFields: 0, averageHealth: 0, totalArea: "0" }
     }
-    const totalFields = demoFields.length
+    const totalFields = fields.length
     const averageHealth = Math.round(
-      demoFields.reduce((acc, field) => acc + field.health * 100, 0) / totalFields,
+      (fields.reduce((acc, field) => acc + (field.health ?? 0.55), 0) / totalFields) * 100,
     )
-    const totalArea = demoFields
-      .reduce((acc, field) => acc + field.area, 0)
-      .toLocaleString(language === "ar" ? "ar-EG" : "en-US", { maximumFractionDigits: 1 })
-
+    const totalAreaValue = fields.reduce((acc, field) => acc + (field.areaFeddan ?? 0), 0)
+    const totalArea = totalAreaValue.toLocaleString(language === "ar" ? "ar-EG" : "en-US", {
+      maximumFractionDigits: 1,
+    })
     return { totalFields, averageHealth, totalArea }
-  }, [language])
+  }, [fields, language])
+
+  const moistureLabel = selectedField?.moisture != null ? `${selectedField.moisture}%` : "—"
+  const yieldLabel =
+    selectedField?.yieldPotential != null ? `${selectedField.yieldPotential}%` : "—"
+  const ndviLabel = selectedField?.ndvi != null ? selectedField.ndvi.toFixed(2) : "—"
+
+  const formattedCaptureDate =
+    selectedField?.lastUpdated != null
+      ? new Date(selectedField.lastUpdated).toLocaleString(
+          language === "ar" ? "ar-EG" : "en-US",
+          {
+            dateStyle: "medium",
+            timeStyle: "short",
+          },
+        )
+      : null
 
   return (
     <div className="space-y-6">
@@ -44,12 +323,22 @@ export default function SatellitePage() {
           <p className="text-gray-400 mt-2 max-w-2xl">{t("satellite3d.subtitle")}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" className="glass-card border-white/10 flex items-center gap-2">
+          <Button
+            variant="outline"
+            className="glass-card border-white/10 flex items-center gap-2"
+            disabled={isLoading}
+          >
             <Download className="h-4 w-4" />
             <span>{t("satellite3d.actions.export")}</span>
           </Button>
         </div>
       </div>
+
+      {errorMessage && (
+        <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-100">
+          {errorMessage}
+        </div>
+      )}
 
       <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
         <Card className="glass-card">
@@ -65,7 +354,13 @@ export default function SatellitePage() {
             )}
           </CardHeader>
           <CardContent>
-            <FarmAnalyticsMap selectedFieldId={selectedField?.id} onFieldSelect={setSelectedFieldId} />
+            <FarmAnalyticsMap
+              fields={fields}
+              selectedFieldId={selectedFieldId}
+              onFieldSelect={setSelectedFieldId}
+              isLoading={isLoading}
+              error={errorMessage}
+            />
           </CardContent>
         </Card>
 
@@ -73,27 +368,29 @@ export default function SatellitePage() {
           <Card className="glass-card">
             <CardHeader>
               <CardTitle>{selectedField?.name ?? t("satellite3d.select_prompt")}</CardTitle>
-              <CardDescription>{selectedField ? selectedField.crop : t("satellite3d.select_prompt")}</CardDescription>
+              <CardDescription>
+                {selectedField?.crop ?? t("satellite3d.select_prompt")}
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {selectedField ? (
                 <div className="grid gap-3 text-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-gray-400">NDVI</span>
-                    <span className="font-semibold text-emerald-300">{selectedField.ndvi.toFixed(2)}</span>
+                    <span className="font-semibold text-emerald-300">{ndviLabel}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-gray-400">{t("satellite3d.moisture")}</span>
-                    <span className="font-semibold text-sky-300">{selectedField.moisture}%</span>
+                    <span className="font-semibold text-sky-300">{moistureLabel}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-gray-400">{t("satellite3d.yield")}</span>
-                    <span className="font-semibold text-yellow-300">{selectedField.yieldPotential}%</span>
+                    <span className="font-semibold text-yellow-300">{yieldLabel}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-gray-400">{t("satellite3d.last_updated")}</span>
                     <span className="font-medium text-gray-200">
-                      {new Date(selectedField.lastUpdated).toLocaleString(language === "ar" ? "ar-EG" : "en-US")}
+                      {formattedCaptureDate ?? "—"}
                     </span>
                   </div>
                 </div>
@@ -101,7 +398,10 @@ export default function SatellitePage() {
                 <p className="text-sm text-gray-400">{t("satellite3d.select_prompt")}</p>
               )}
               <div className="flex gap-2">
-                <Link href={`/dashboard/ai-assistant?field=${encodeURIComponent(selectedField?.id ?? "")}`} className="flex-1">
+                <Link
+                  href={`/dashboard/ai-assistant?field=${encodeURIComponent(selectedField?.id ?? "")}`}
+                  className="flex-1"
+                >
                   <Button className="w-full bg-emerald-600 hover:bg-emerald-700 flex items-center justify-center gap-2">
                     <Eye className="h-4 w-4" />
                     <span>{t("satellite3d.actions.ndvi")}</span>
@@ -110,6 +410,7 @@ export default function SatellitePage() {
                 <Button
                   variant="outline"
                   className="flex-1 glass-card border-white/10 flex items-center justify-center gap-2"
+                  disabled={!selectedField}
                 >
                   <Activity className="h-4 w-4" />
                   <span>{t("satellite3d.actions.issues")}</span>
@@ -143,7 +444,9 @@ export default function SatellitePage() {
                   <Droplets className="h-6 w-6 text-emerald-300" />
                   <span className="text-sm text-gray-300">{t("satellite3d.summary.area")}</span>
                 </div>
-                <span className="text-lg font-semibold text-white">{summary.totalArea} ha</span>
+                <span className="text-lg font-semibold text-white">
+                  {summary.totalArea} {language === "ar" ? "فدان" : "feddans"}
+                </span>
               </CardContent>
             </Card>
           </div>
@@ -157,19 +460,35 @@ export default function SatellitePage() {
         </CardHeader>
         <CardContent>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Button variant="outline" className="h-24 glass-card border-white/10 flex flex-col items-center justify-center gap-2">
+            <Button
+              variant="outline"
+              className="h-24 glass-card border-white/10 flex flex-col items-center justify-center gap-2"
+              disabled={!selectedField}
+            >
               <Activity className="h-5 w-5" />
               <span className="text-sm text-gray-200">{t("satellite3d.actions.ndvi")}</span>
             </Button>
-            <Button variant="outline" className="h-24 glass-card border-white/10 flex flex-col items-center justify-center gap-2">
+            <Button
+              variant="outline"
+              className="h-24 glass-card border-white/10 flex flex-col items-center justify-center gap-2"
+              disabled={!selectedField}
+            >
               <LineChart className="h-5 w-5" />
               <span className="text-sm text-gray-200">{t("satellite3d.actions.growth")}</span>
             </Button>
-            <Button variant="outline" className="h-24 glass-card border-white/10 flex flex-col items-center justify-center gap-2">
+            <Button
+              variant="outline"
+              className="h-24 glass-card border-white/10 flex flex-col items-center justify-center gap-2"
+              disabled={!selectedField}
+            >
               <Droplets className="h-5 w-5" />
               <span className="text-sm text-gray-200">{t("satellite3d.actions.issues")}</span>
             </Button>
-            <Button variant="outline" className="h-24 glass-card border-white/10 flex flex-col items-center justify-center gap-2">
+            <Button
+              variant="outline"
+              className="h-24 glass-card border-white/10 flex flex-col items-center justify-center gap-2"
+              disabled={isLoading}
+            >
               <Download className="h-5 w-5" />
               <span className="text-sm text-gray-200">{t("satellite3d.actions.export")}</span>
             </Button>
@@ -179,3 +498,4 @@ export default function SatellitePage() {
     </div>
   )
 }
+

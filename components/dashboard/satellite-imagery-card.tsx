@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { MapPin, Satellite, Layers, ZoomIn, ZoomOut, RefreshCw, Ruler } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -11,6 +11,7 @@ import { format } from 'date-fns'
 import { ar } from 'date-fns/locale'
 import maplibregl from 'maplibre-gl'
 import type { StyleSpecification } from 'maplibre-gl'
+import { createBrowserClient } from '@supabase/ssr'
 
 const createSatelliteStyle = (mode: 'satellite' | 'analysis'): StyleSpecification => ({
   version: 8,
@@ -76,6 +77,29 @@ export function SatelliteImageryCard() {
     start: format(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), 'yyyy-MM-dd'),
     end: format(new Date(), 'yyyy-MM-dd'),
   })
+  const [overlayData, setOverlayData] = useState<
+    | null
+    | {
+        url: string
+        coordinates: [number, number][]
+        capturedAt?: string
+      }
+  >(null)
+  const [overlayStatus, setOverlayStatus] = useState<'idle' | 'loading' | 'error'>('idle')
+  const supabase = useMemo(() => {
+    try {
+      const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+      const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+      if (!url || !anonKey) return null
+      return createBrowserClient(url, anonKey)
+    } catch (error) {
+      console.warn('[SatelliteCard] Supabase client unavailable:', error)
+      return null
+    }
+  }, [])
+
+  const hectaresToFeddan = (hectares?: number | null) =>
+    typeof hectares === 'number' && Number.isFinite(hectares) ? hectares * 2.381 : null
 
   useEffect(() => {
     if (!mapContainer.current) return
@@ -112,6 +136,38 @@ export function SatelliteImageryCard() {
     }
   }, [])
 
+  const applyOverlay = useCallback((data: { url: string; coordinates: [number, number][] }) => {
+    if (!map.current) return
+    if (map.current.getLayer('field-imagery')) {
+      map.current.removeLayer('field-imagery')
+    }
+    if (map.current.getSource('field-imagery')) {
+      map.current.removeSource('field-imagery')
+    }
+    map.current.addSource('field-imagery', {
+      type: 'image',
+      url: data.url,
+      coordinates: data.coordinates,
+    })
+    map.current.addLayer(
+      {
+        id: 'field-imagery',
+        type: 'raster',
+        source: 'field-imagery',
+        paint: {
+          'raster-opacity': mapStyle === 'analysis' ? 0.92 : 0.75,
+        },
+      },
+      'esri-transport',
+    )
+  }, [mapStyle])
+
+  useEffect(() => {
+    if (overlayData) {
+      applyOverlay(overlayData)
+    }
+  }, [overlayData, applyOverlay])
+
   useEffect(() => {
     if (!map.current) return
     const styleSpec = createSatelliteStyle(mapStyle)
@@ -119,8 +175,18 @@ export function SatelliteImageryCard() {
     map.current.once('styledata', () => {
       map.current?.setPitch(mapStyle === 'analysis' ? 52 : 48)
       map.current?.setBearing(mapStyle === 'analysis' ? -20 : -32)
+      if (overlayData) {
+        applyOverlay(overlayData)
+      }
+      if (map.current?.getLayer('field-imagery')) {
+        map.current.setPaintProperty(
+          'field-imagery',
+          'raster-opacity',
+          mapStyle === 'analysis' ? 0.92 : 0.75,
+        )
+      }
     })
-  }, [mapStyle])
+  }, [mapStyle, overlayData, applyOverlay])
 
   useEffect(() => {
     if (map.current) {
@@ -131,21 +197,77 @@ export function SatelliteImageryCard() {
   const handleSearch = async () => {
     if (!fieldId) return
     setIsLoading(true)
+    setOverlayStatus('loading')
     try {
-      const fieldData = {
-        coordinates: [31.2357, 30.0444] as [number, number],
-        name: 'حقل تجريبي',
-        areaHectares: 10.5,
-        cropType: 'قمح',
+      let fieldName = 'حقل افتراضي'
+      let cropType: string | null = null
+      let areaHectares: number | null = null
+      let lat = 30.0444
+      let lng = 31.2357
+
+      if (supabase) {
+        const { data, error } = await supabase
+          .from('fields')
+          .select('id, name, area_hectares, area, crop_type, farms(latitude, longitude, name)')
+          .eq('id', fieldId)
+          .maybeSingle()
+
+        if (!error && data) {
+          fieldName = data.name ?? fieldName
+          cropType = data.crop_type ?? null
+          areaHectares = typeof data.area_hectares === 'number' ? data.area_hectares : null
+          const fallbackArea = typeof data.area === 'number' ? data.area : null
+          if (!areaHectares && typeof fallbackArea === 'number') {
+            areaHectares = fallbackArea / 2.381
+          }
+          if (data.farms?.latitude && data.farms?.longitude) {
+            lat = data.farms.latitude
+            lng = data.farms.longitude
+          }
+        }
       }
 
-      setCoordinates(fieldData.coordinates)
+      setCoordinates([lng, lat])
       setZoom(16)
 
-      await new Promise<void>((resolve) => setTimeout(resolve, 1200))
-      setNdviValue(0.74)
+      try {
+        const imageryRes = await fetch('/api/eosda/image', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ latitude: lat, longitude: lng, width: 768, height: 768 }),
+        })
+
+        if (imageryRes.ok) {
+          const payload = await imageryRes.json()
+          if (payload?.url && payload?.bounds) {
+            const { north, south, east, west } = payload.bounds
+            const coordinates: [number, number][] = [
+              [west, north],
+              [east, north],
+              [east, south],
+              [west, south],
+            ]
+            setOverlayData({ url: payload.url, coordinates, capturedAt: payload.capturedAt })
+            setOverlayStatus('idle')
+          } else {
+            setOverlayData(null)
+            setOverlayStatus('error')
+          }
+        } else {
+          setOverlayData(null)
+          setOverlayStatus('error')
+        }
+      } catch (error) {
+        console.error('[SatelliteCard] EOSDA overlay failed:', error)
+        setOverlayData(null)
+        setOverlayStatus('error')
+      }
+
+      const simulatedNdvi = areaHectares ? Math.min(0.9, 0.55 + areaHectares * 0.01) : 0.72
+      setNdviValue(Number.isFinite(simulatedNdvi) ? simulatedNdvi : 0.7)
     } catch (error) {
       console.error('Error fetching field data:', error)
+      setOverlayStatus('error')
     } finally {
       setIsLoading(false)
     }
@@ -230,6 +352,17 @@ export function SatelliteImageryCard() {
               <Ruler className="h-3 w-3" />
               <span>المقياس التقريبي: 1 : {Math.round(100000 / Math.pow(2, zoom))}</span>
             </div>
+
+            {overlayStatus === 'loading' && (
+              <div className="absolute top-4 left-4 rounded-full bg-black/70 px-4 py-1 text-xs text-gray-200">
+                جارٍ تحميل صورة EOSDA عالية الدقة...
+              </div>
+            )}
+            {overlayStatus === 'error' && (
+              <div className="absolute top-4 left-4 rounded-full bg-red-500/30 px-4 py-1 text-xs text-red-100">
+                تعذر تحميل صورة EOSDA، تم عرض الخريطة الافتراضية.
+              </div>
+            )}
           </div>
 
           <Tabs defaultValue="analysis" className="w-full">
@@ -261,6 +394,11 @@ export function SatelliteImageryCard() {
                     <p>3 م/بكسل</p>
                   </div>
                 </div>
+                {overlayData?.capturedAt && (
+                  <p className="text-xs text-muted-foreground">
+                    تاريخ آخر صورة EOSDA: {format(new Date(overlayData.capturedAt), 'dd MMM yyyy', { locale: ar })}
+                  </p>
+                )}
               </div>
             </TabsContent>
             <TabsContent value="history" className="p-4 border rounded-b-lg">
@@ -300,4 +438,3 @@ export function SatelliteImageryCard() {
     </Card>
   )
 }
-
