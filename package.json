@@ -33,7 +33,8 @@
     "type-check": "tsc --noEmit",
     "postdeploy": "node scripts/async-post-deploy.js",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "health:monitor": "node scripts/monitor-health.js"
   },
   "dependencies": {
     "@ai-sdk/google": "^2.0.0",
