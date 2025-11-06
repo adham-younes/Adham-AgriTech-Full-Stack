@@ -4,6 +4,7 @@ import { ArrowRight, CheckCircle2 } from "lucide-react"
 import Image from "next/image"
 
 export default function PartnersPage() {
+  const hasApprovedPartners = techPartners.length > 0 || agriPartners.length > 0
   return (
     <div className="min-h-screen bg-background">
       {/* Hero Section */}
@@ -11,11 +12,11 @@ export default function PartnersPage() {
         <div className="absolute inset-0 bg-gradient-to-b from-primary/5 via-transparent to-transparent" />
         <div className="relative z-10 mx-auto max-w-6xl text-center">
           <h1 className="mb-6 text-6xl font-bold tracking-tight text-glow sm:text-7xl md:text-8xl">
-            شركاؤنا في النجاح
+            التكاملات والشراكات
           </h1>
-          <p className="mx-auto mb-4 max-w-3xl text-xl text-foreground/90 sm:text-2xl">Our Partners in Success</p>
+          <p className="mx-auto mb-4 max-w-3xl text-xl text-foreground/90 sm:text-2xl">Integrations & Partnerships</p>
           <p className="mx-auto mb-12 max-w-2xl text-lg text-muted-foreground">
-            نتعاون مع أفضل الشركات العالمية في مجال التكنولوجيا الزراعية والذكاء الاصطناعي لتقديم أفضل الحلول للمزارعين
+            هذه الصفحة قيد المراجعة القانونية والتحقق من الموافقات والعلامات التجارية قبل العرض العام.
           </p>
           <Button asChild size="lg" className="group">
             <Link href="/auth/signup">
@@ -34,26 +35,30 @@ export default function PartnersPage() {
             <p className="text-lg text-muted-foreground">Technology Partners</p>
           </div>
 
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-            {techPartners.map((partner) => (
-              <div
-                key={partner.name}
-                className="depth-card hover-lift group flex flex-col items-center justify-center rounded-2xl p-8"
-              >
-                <div className="mb-6 flex h-24 w-full items-center justify-center">
-                  <Image
-                    src={partner.logo || "/placeholder.svg"}
-                    alt={partner.name}
-                    width={160}
-                    height={60}
-                    className="h-auto w-full max-w-[160px] object-contain opacity-70 transition-opacity group-hover:opacity-100"
-                  />
+          {!hasApprovedPartners ? (
+            <ComplianceNotice />
+          ) : (
+            <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+              {techPartners.map((partner) => (
+                <div
+                  key={partner.name}
+                  className="depth-card hover-lift group flex flex-col items-center justify-center rounded-2xl p-8"
+                >
+                  <div className="mb-6 flex h-24 w-full items-center justify-center">
+                    <Image
+                      src={partner.logo || "/placeholder.svg"}
+                      alt={partner.name}
+                      width={160}
+                      height={60}
+                      className="h-auto w-full max-w-[160px] object-contain opacity-70 transition-opacity group-hover:opacity-100"
+                    />
+                  </div>
+                  <h3 className="mb-2 text-center text-lg font-semibold">{partner.name}</h3>
+                  <p className="text-center text-sm text-muted-foreground">{partner.description}</p>
                 </div>
-                <h3 className="mb-2 text-center text-lg font-semibold">{partner.name}</h3>
-                <p className="text-center text-sm text-muted-foreground">{partner.description}</p>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -65,48 +70,56 @@ export default function PartnersPage() {
             <p className="text-lg text-muted-foreground">Agricultural Partners</p>
           </div>
 
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-            {agriPartners.map((partner) => (
-              <div key={partner.name} className="glass-card hover-lift group rounded-2xl p-8">
-                <div className="mb-6 flex h-20 w-full items-center justify-center">
-                  <Image
-                    src={partner.logo || "/placeholder.svg"}
-                    alt={partner.name}
-                    width={140}
-                    height={50}
-                    className="h-auto w-full max-w-[140px] object-contain opacity-70 transition-opacity group-hover:opacity-100"
-                  />
+          {hasApprovedPartners ? (
+            <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+              {agriPartners.map((partner) => (
+                <div key={partner.name} className="glass-card hover-lift group rounded-2xl p-8">
+                  <div className="mb-6 flex h-20 w-full items-center justify-center">
+                    <Image
+                      src={partner.logo || "/placeholder.svg"}
+                      alt={partner.name}
+                      width={140}
+                      height={50}
+                      className="h-auto w-full max-w-[140px] object-contain opacity-70 transition-opacity group-hover:opacity-100"
+                    />
+                  </div>
+                  <h3 className="mb-2 text-center text-lg font-semibold">{partner.name}</h3>
+                  <p className="mb-4 text-center text-sm text-muted-foreground">{partner.description}</p>
+                  <div className="space-y-2">
+                    {partner.services.map((service) => (
+                      <div key={service} className="flex items-center gap-2 text-sm">
+                        <CheckCircle2 className="h-4 w-4 text-primary" />
+                        <span>{service}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                <h3 className="mb-2 text-center text-lg font-semibold">{partner.name}</h3>
-                <p className="mb-4 text-center text-sm text-muted-foreground">{partner.description}</p>
-                <div className="space-y-2">
-                  {partner.services.map((service) => (
-                    <div key={service} className="flex items-center gap-2 text-sm">
-                      <CheckCircle2 className="h-4 w-4 text-primary" />
-                      <span>{service}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="max-w-2xl mx-auto">
+              <ComplianceCard body="قائمة الشركاء الزراعيين قيد المراجعة القانونية. لا توجد شعارات أو أسماء معروضة حالياً حتى اكتمال الموافقات الرسمية." />
+            </div>
+          )}
         </div>
       </section>
 
       {/* Stats Section */}
-      <section className="px-6 py-20">
-        <div className="mx-auto max-w-7xl">
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-            {stats.map((stat) => (
-              <div key={stat.label} className="depth-card rounded-2xl p-8 text-center">
-                <div className="mb-2 text-5xl font-bold text-primary">{stat.value}</div>
-                <div className="mb-1 text-lg font-semibold">{stat.label}</div>
-                <div className="text-sm text-muted-foreground">{stat.labelEn}</div>
-              </div>
-            ))}
+      {hasApprovedPartners && (
+        <section className="px-6 py-20">
+          <div className="mx-auto max-w-7xl">
+            <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+              {stats.map((stat) => (
+                <div key={stat.label} className="depth-card rounded-2xl p-8 text-center">
+                  <div className="mb-2 text-5xl font-bold text-primary">{stat.value}</div>
+                  <div className="mb-1 text-lg font-semibold">{stat.label}</div>
+                  <div className="text-sm text-muted-foreground">{stat.labelEn}</div>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* CTA Section */}
       <section className="px-6 py-20">
@@ -129,49 +142,15 @@ export default function PartnersPage() {
   )
 }
 
-const techPartners = [
-  {
-    name: "Google Earth Engine",
-    logo: "https://www.gstatic.com/images/branding/product/1x/earth_engine_64dp.png",
-    description: "خدمات الأقمار الصناعية والتحليل الجغرافي",
-  },
-  {
-    name: "OpenAI",
-    logo: "https://cdn.openai.com/API/docs/images/openai-logo.png",
-    description: "الذكاء الاصطناعي والمساعد الذكي",
-  },
-  {
-    name: "Microsoft Azure",
-    logo: "https://www.microsoft.com/favicon.ico",
-    description: "الحوسبة السحابية والبنية التحتية",
-  },
-  {
-    name: "Ethereum",
-    logo: "https://ethereum.org/favicon.ico",
-    description: "تقنية البلوكتشين والعقود الذكية",
-  },
-]
-
-const agriPartners = [
-  {
-    name: "وزارة الزراعة المصرية",
-    logo: "https://www.agr.gov.eg/favicon.ico",
-    description: "الشريك الحكومي الرسمي",
-    services: ["الدعم الفني", "التدريب", "الإرشاد الزراعي"],
-  },
-  {
-    name: "شركة الأسمدة المصرية",
-    logo: "https://www.efco.com.eg/favicon.ico",
-    description: "توريد الأسمدة والمبيدات",
-    services: ["أسمدة عضوية", "مبيدات آمنة", "استشارات"],
-  },
-  {
-    name: "بنك التنمية الزراعي",
-    logo: "https://www.adb.gov.eg/favicon.ico",
-    description: "التمويل والقروض الزراعية",
-    services: ["قروض ميسرة", "تأمين المحاصيل", "دعم مالي"],
-  },
-]
+// Emergency compliance mode: hide partners until verified & approved
+// To enable, populate these arrays ONLY with approved entries in data/partners.ts
+const techPartners: Array<{ name: string; logo?: string; description: string }> = []
+const agriPartners: Array<{
+  name: string
+  logo?: string
+  description: string
+  services: string[]
+}> = []
 
 const stats = [
   { value: "50+", label: "شريك تقني", labelEn: "Tech Partners" },
@@ -179,3 +158,23 @@ const stats = [
   { value: "10K+", label: "مزارع مستفيد", labelEn: "Farmers Served" },
   { value: "95%", label: "رضا الشركاء", labelEn: "Partner Satisfaction" },
 ]
+
+function ComplianceNotice() {
+  return (
+    <div className="mx-auto max-w-3xl">
+      <ComplianceCard body="تُنقّح هذه الصفحة لضمان الالتزام القانوني والعلامي. لا يعكس غياب الشعارات أو الأسماء أي علاقة حالية أو مستقبلية حتى اكتمال الموافقات الخطية." />
+    </div>
+  )
+}
+
+function ComplianceCard({ body }: { body: string }) {
+  return (
+    <div className="glass-card rounded-2xl p-6 text-center">
+      <h3 className="mb-2 text-xl font-semibold">إشعار التزام وعلامات تجارية</h3>
+      <p className="mb-4 text-sm text-muted-foreground">{body}</p>
+      <div className="text-xs text-muted-foreground/80">
+        جميع الأسماء والشعارات ملك لأصحابها. سيتم عرض أي شريك فقط بعد التحقق والموافقة الكتابية.
+      </div>
+    </div>
+  )
+}

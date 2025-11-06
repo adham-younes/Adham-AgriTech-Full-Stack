@@ -5,14 +5,14 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
 
-// EOSDA Configuration
-const EOSDA_TILE_URL = "https://tiles.eosda.com/v1/satellite/{z}/{x}/{y}?apikey=apk.cefa9921669b0857be282894813d1213ed88c5e8299e29a5e91db105464aa232"
+// Tile providers
+const EOSDA_TILE_URL = process.env.NEXT_PUBLIC_EOSDA_TILE_URL || ""
 const ESRI_TILE_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
 
 // Get satellite provider from environment
 const getSatelliteProvider = () => {
   if (typeof window !== 'undefined') {
-    return process.env.NEXT_PUBLIC_SATELLITE_PROVIDER || 'esri'
+    return (process.env.NEXT_PUBLIC_SATELLITE_PROVIDER || 'esri') as 'eosda' | 'esri'
   }
   return 'esri'
 }
@@ -47,6 +47,22 @@ function RecenterOnChange({ center }: { center: [number, number] }) {
     map.setView(center)
   }, [center, map])
 
+  return null
+}
+
+function MapResizer() {
+  const map = useMap()
+  useEffect(() => {
+    map.whenReady(() => {
+      map.invalidateSize()
+      const ro = new ResizeObserver(() => {
+        map.invalidateSize()
+      })
+      const container = map.getContainer()
+      ro.observe(container)
+      return () => ro.disconnect()
+    })
+  }, [map])
   return null
 }
 
@@ -108,12 +124,13 @@ export function SatelliteMap({
 
   // Get tile URL based on current provider
   const getTileUrl = () => {
-    return satelliteProvider === 'eosda' ? EOSDA_TILE_URL : ESRI_TILE_URL
+    if (satelliteProvider === 'eosda' && EOSDA_TILE_URL) return EOSDA_TILE_URL
+    return ESRI_TILE_URL
   }
 
   // Get attribution based on current provider
   const getAttribution = () => {
-    return satelliteProvider === 'eosda' 
+    return satelliteProvider === 'eosda' && EOSDA_TILE_URL
       ? '&copy; <a href="https://eosda.com/">EOSDA</a>'
       : '&copy; <a href="https://www.esri.com/">Esri</a>'
   }
@@ -198,7 +215,7 @@ export function SatelliteMap({
         </div>
         {satelliteProvider === 'esri' && (
           <div className="text-xs text-orange-500">
-            {lang === 'ar' ? 'احتياطي' : 'Fallback'}
+            {lang === 'ar' ? 'مزود احتياطي' : 'Fallback provider'}
           </div>
         )}
       </div>
@@ -239,10 +256,16 @@ export function SatelliteMap({
         <MapContainer
           center={mapCenter}
           zoom={zoom}
+          minZoom={2}
+          maxZoom={19}
+          preferCanvas
+          updateWhenZooming
+          updateWhenIdle
           style={{ height: "100%", width: "100%" }}
           onClick={handleMapClick}
         >
           <RecenterOnChange center={mapCenter} />
+          <MapResizer />
           {/* Satellite Layer */}
           <TileLayer
             url={getTileUrl()}

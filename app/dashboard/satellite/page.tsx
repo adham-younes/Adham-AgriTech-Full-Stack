@@ -1,37 +1,90 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Activity, Droplets, Leaf, LineChart, Download, Eye } from "lucide-react"
 import { FarmAnalyticsMap } from "@/components/maps/farm-analytics-map"
-import { demoFields } from "@/lib/maps/demo-fields"
 import { useTranslation } from "@/lib/i18n/use-language"
+import { createBrowserClient } from "@supabase/ssr"
 
 export default function SatellitePage() {
   const { t, language } = useTranslation()
-  const [selectedFieldId, setSelectedFieldId] = useState<string | null>(demoFields[0]?.id ?? null)
+  const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null)
+  const [fields, setFields] = useState<any[]>([])
+
+  const supabase = createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+  )
+
+  useEffect(() => {
+    loadFields()
+  }, [])
+
+  async function loadFields() {
+    try {
+      const { data, error } = await supabase
+        .from('fields')
+        .select('id, name, crop_type, area, farms(name, latitude, longitude)')
+
+      if (error) throw error
+      const rows = data || []
+
+      // Enrich with latest NDVI
+      const enriched = await Promise.all(rows.map(async (row: any) => {
+        let ndvi = null
+        let lastUpdated = null
+        try {
+          const { data: mon } = await supabase
+            .from('crop_monitoring')
+            .select('ndvi_value, monitoring_date')
+            .eq('field_id', row.id)
+            .order('monitoring_date', { ascending: false })
+            .limit(1)
+            .maybeSingle()
+          ndvi = mon?.ndvi_value ?? null
+          lastUpdated = mon?.monitoring_date ?? null
+        } catch {}
+        return {
+          id: row.id,
+          name: row.name,
+          crop: row.crop_type,
+          area: row.area,
+          ndvi,
+          yieldPotential: ndvi != null ? Math.round(Math.max(0, Math.min(1, Number(ndvi))) * 100) : null,
+          health: ndvi != null ? Math.max(0, Math.min(1, Number(ndvi))) : 0.6,
+          lastUpdated,
+        }
+      }))
+
+      setFields(enriched)
+      if (enriched.length > 0) setSelectedFieldId(enriched[0].id)
+    } catch (err) {
+      console.error('[SatellitePage] Failed to load fields', err)
+    }
+  }
 
   const selectedField = useMemo(
-    () => demoFields.find((field) => field.id === selectedFieldId) ?? demoFields[0],
-    [selectedFieldId],
+    () => fields.find((field) => field.id === selectedFieldId) ?? fields[0],
+    [selectedFieldId, fields],
   )
 
   const summary = useMemo(() => {
-    if (demoFields.length === 0) {
+    if (fields.length === 0) {
       return { totalFields: 0, averageHealth: 0, totalArea: "0" }
     }
-    const totalFields = demoFields.length
+    const totalFields = fields.length
     const averageHealth = Math.round(
-      demoFields.reduce((acc, field) => acc + field.health * 100, 0) / totalFields,
+      fields.reduce((acc, field) => acc + (field.health ?? 0) * 100, 0) / totalFields,
     )
-    const totalArea = demoFields
-      .reduce((acc, field) => acc + field.area, 0)
+    const totalArea = fields
+      .reduce((acc, field) => acc + (Number(field.area) || 0), 0)
       .toLocaleString(language === "ar" ? "ar-EG" : "en-US", { maximumFractionDigits: 1 })
 
     return { totalFields, averageHealth, totalArea }
-  }, [language])
+  }, [language, fields])
 
   return (
     <div className="space-y-6">
@@ -79,20 +132,24 @@ export default function SatellitePage() {
                 <div className="grid gap-3 text-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-gray-400">NDVI</span>
-                    <span className="font-semibold text-emerald-300">{selectedField.ndvi.toFixed(2)}</span>
+                    <span className="font-semibold text-emerald-300">
+                      {selectedField.ndvi != null ? Number(selectedField.ndvi).toFixed(2) : '—'}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-gray-400">{t("satellite3d.moisture")}</span>
-                    <span className="font-semibold text-sky-300">{selectedField.moisture}%</span>
+                    <span className="font-semibold text-sky-300">—</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-gray-400">{t("satellite3d.yield")}</span>
-                    <span className="font-semibold text-yellow-300">{selectedField.yieldPotential}%</span>
+                    <span className="font-semibold text-yellow-300">
+                      {selectedField.yieldPotential != null ? selectedField.yieldPotential : '—'}%
+                    </span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-gray-400">{t("satellite3d.last_updated")}</span>
                     <span className="font-medium text-gray-200">
-                      {new Date(selectedField.lastUpdated).toLocaleString(language === "ar" ? "ar-EG" : "en-US")}
+                      {selectedField.lastUpdated ? new Date(selectedField.lastUpdated).toLocaleString(language === "ar" ? "ar-EG" : "en-US") : '—'}
                     </span>
                   </div>
                 </div>

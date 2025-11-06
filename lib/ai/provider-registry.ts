@@ -24,7 +24,7 @@ export class AIProviderRegistry {
   }
 
   private initializeProviders() {
-    // Prefer Groq for primary inference if configured
+    // Prefer Groq for primary inference (default)
     if (process.env.GROQ_API_KEY) {
       const groqClient = createGroq({ apiKey: process.env.GROQ_API_KEY })
       const groqModel = process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile"
@@ -32,6 +32,21 @@ export class AIProviderRegistry {
         name: "groq",
         modelId: groqModel,
         getModel: () => groqClient(groqModel),
+        isAvailable: true,
+      })
+    }
+
+    // X.ai (Grok) as fallback/secondary
+    if (process.env.XAI_API_KEY) {
+      const xaiModel = process.env.XAI_MODEL ?? "grok-2-latest"
+      const xaiClient = createOpenAI({
+        apiKey: process.env.XAI_API_KEY,
+        baseURL: process.env.XAI_BASE_URL || "https://api.x.ai/v1",
+      })
+      this.providers.push({
+        name: "xai",
+        modelId: xaiModel,
+        getModel: () => xaiClient(xaiModel),
         isAvailable: true,
       })
     }

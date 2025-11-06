@@ -1,8 +1,8 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import maplibregl from "maplibre-gl"
-import { demoFields } from "@/lib/maps/demo-fields"
+import { createBrowserClient } from "@supabase/ssr"
 
 interface FarmAnalyticsMapProps {
   selectedFieldId?: string | null
@@ -14,6 +14,114 @@ export function FarmAnalyticsMap({ selectedFieldId, onFieldSelect, height = 520 
   const mapContainerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const mapReadyRef = useRef(false)
+  const [initialCenter, setInitialCenter] = useState<[number, number]>([31.2357, 30.0444])
+  const supabase = createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+  )
+
+  type FieldRow = {
+    id: string
+    name: string
+    crop_type: string | null
+    area: number
+    boundaries: any
+    farms: { latitude: number; longitude: number } | null
+  }
+
+  async function fetchFieldsGeoJSON() {
+    const { data, error } = await supabase
+      .from('fields')
+      .select('id, name, crop_type, area, boundaries, farms(latitude, longitude)')
+
+    if (error) {
+      console.error('[FarmAnalyticsMap] Failed to fetch fields', error)
+      return { type: 'FeatureCollection' as const, features: [] as any[] }
+    }
+
+    const rows = (data || []) as FieldRow[]
+
+    const normalizeToLngLat = (pt: any): [number, number] => {
+      if (!pt) return [31.2357, 30.0444]
+      if (Array.isArray(pt) && pt.length === 2) {
+        const a = Number(pt[0])
+        const b = Number(pt[1])
+        // Stored as [lat, lng]? swap to [lng, lat]
+        if (Math.abs(a) <= 90 && Math.abs(b) <= 180) {
+          return [b, a]
+        }
+        return [a, b]
+      }
+      if (typeof pt === 'object' && pt.lat !== undefined && pt.lng !== undefined) {
+        return [Number(pt.lng), Number(pt.lat)]
+      }
+      return [31.2357, 30.0444]
+    }
+
+    const features = await Promise.all(rows.map(async (row) => {
+      let polygon: [number, number][] | null = null
+      try {
+        const points: any[] = Array.isArray(row.boundaries) ? row.boundaries : []
+        if (points.length >= 3) {
+          polygon = points.map(normalizeToLngLat)
+          // Ensure closed polygon
+          if (polygon.length > 0 && (polygon[0][0] !== polygon[polygon.length-1][0] || polygon[0][1] !== polygon[polygon.length-1][1])) {
+            polygon.push(polygon[0])
+          }
+        }
+      } catch {}
+
+      // Fallback small square around farm location
+      if (!polygon && row.farms) {
+        const center: [number, number] = [row.farms.longitude, row.farms.latitude]
+        const d = 0.002
+        polygon = [
+          [center[0]-d, center[1]-d],
+          [center[0]+d, center[1]-d],
+          [center[0]+d, center[1]+d],
+          [center[0]-d, center[1]+d],
+          [center[0]-d, center[1]-d],
+        ]
+      }
+
+      // Latest monitoring metrics (optional)
+      let ndvi = 0.6
+      let yieldPotential = 80
+      try {
+        const { data: mon } = await supabase
+          .from('crop_monitoring')
+          .select('ndvi_value, monitoring_date')
+          .eq('field_id', row.id)
+          .order('monitoring_date', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+        if (mon?.ndvi_value != null) ndvi = Number(mon.ndvi_value)
+      } catch {}
+
+      return {
+        type: 'Feature' as const,
+        id: row.id,
+        properties: {
+          id: row.id,
+          name: row.name,
+          crop: row.crop_type ?? '—',
+          ndvi,
+          health: Math.max(0, Math.min(1, ndvi)),
+          yield: yieldPotential,
+        },
+        geometry: {
+          type: 'Polygon' as const,
+          coordinates: [polygon!],
+        },
+      }
+    }))
+
+    // Center on first field if available
+    const first = rows[0]
+    if (first?.farms) setInitialCenter([first.farms.longitude, first.farms.latitude])
+
+    return { type: 'FeatureCollection' as const, features }
+  }
 
   useEffect(() => {
     if (!mapContainerRef.current) return
@@ -21,7 +129,7 @@ export function FarmAnalyticsMap({ selectedFieldId, onFieldSelect, height = 520 
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
       style: "https://demotiles.maplibre.org/style.json",
-      center: demoFields[0]?.center ?? [31.2357, 30.0444],
+      center: initialCenter,
       zoom: 11,
       pitch: 55,
       bearing: -20,
@@ -32,7 +140,7 @@ export function FarmAnalyticsMap({ selectedFieldId, onFieldSelect, height = 520 
 
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right")
 
-    map.on("load", () => {
+    map.on("load", async () => {
       mapReadyRef.current = true
 
       // Note: Terrain disabled as demo tiles may not be available
@@ -45,25 +153,7 @@ export function FarmAnalyticsMap({ selectedFieldId, onFieldSelect, height = 520 
       // })
       // map.setTerrain({ source: "terrain-dem", exaggeration: 1.4 })
 
-      const geojson = {
-        type: "FeatureCollection" as const,
-        features: demoFields.map((field) => ({
-          type: "Feature" as const,
-          id: field.id,
-          properties: {
-            id: field.id,
-            name: field.name,
-            crop: field.crop,
-            ndvi: field.ndvi,
-            health: field.health,
-            yield: field.yieldPotential,
-          },
-          geometry: {
-            type: "Polygon" as const,
-            coordinates: [field.polygon],
-          },
-        })),
-      }
+      const geojson = await fetchFieldsGeoJSON()
 
       if (!map.getSource("farm-fields")) {
         map.addSource("farm-fields", {
@@ -139,7 +229,7 @@ export function FarmAnalyticsMap({ selectedFieldId, onFieldSelect, height = 520 
       mapRef.current = null
       mapReadyRef.current = false
     }
-  }, [onFieldSelect])
+  }, [onFieldSelect, initialCenter])
 
   useEffect(() => {
     if (!mapRef.current || !mapReadyRef.current) return
@@ -148,10 +238,10 @@ export function FarmAnalyticsMap({ selectedFieldId, onFieldSelect, height = 520 
       map.setFilter("field-selected", ["==", ["get", "id"], selectedFieldId ?? ""])
     }
 
-    const field = demoFields.find((item) => item.id === selectedFieldId)
-    if (field) {
+    if (selectedFieldId) {
       map.easeTo({
-        center: field.center,
+        // Keep current center (we do not know area center precisely); zoom in smoothly
+        center: map.getCenter(),
         zoom: 13,
         duration: 900,
         essential: true,
