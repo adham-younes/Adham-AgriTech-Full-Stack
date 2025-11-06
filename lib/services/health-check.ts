@@ -288,31 +288,55 @@ async function checkWeatherAPI(): Promise<ServiceHealthSnapshot> {
 export async function getPlatformHealth(
   options: HealthCheckOptions = {},
 ): Promise<{ services: ServiceHealthSnapshot[]; overall: ServiceHealthStatus }> {
-  const supabaseClient = await resolveSupabase(options)
-  const supabaseCheck = supabaseClient
-    ? checkSupabase({ supabase: supabaseClient })
-    : checkSupabase(options)
+  try {
+    // Run all health checks with individual error handling
+    const results = await Promise.allSettled([
+      checkSupabase(options).catch(handleHealthCheckError('supabase', 'قاعدة البيانات (Supabase)')),
+      checkAIProviders().catch(handleHealthCheckError('ai', 'مزودي الذكاء الاصطناعي')),
+      checkEOSDA().catch(handleHealthCheckError('eosda', 'خدمة الأقمار الصناعية (EOSDA)')),
+      checkWeatherAPI().catch(handleHealthCheckError('weather', 'خدمة الطقس')),
+    ]);
 
-  const [supabaseSnapshot, eosdaSnapshot, weatherSnapshot] = await Promise.all([
-    supabaseCheck,
-    checkEOSDA(),
-    checkWeatherAPI(),
-  ])
-  const aiSnapshot = checkAIProviders()
-  const services = [supabaseSnapshot, eosdaSnapshot, weatherSnapshot, aiSnapshot]
+    // Extract results, handling both success and failure cases
+    const services = results.map(result => 
+      result.status === 'fulfilled' ? result.value : result.reason
+    );
 
-  const order: Record<ServiceHealthStatus, number> = {
-    operational: 0,
-    degraded: 1,
-    down: 2,
-  }
+    // Determine overall status
+    const operationalCount = services.filter(s => s.status === 'operational').length;
+    const degradedCount = services.filter(s => s.status === 'degraded').length;
+    
+    let overall: ServiceHealthStatus = 'operational';
+    if (degradedCount > 0) overall = 'degraded';
+    if (operationalCount < services.length / 2) overall = 'down';
 
-  const overall = services.reduce<ServiceHealthStatus>((worst, service) => {
-    return order[service.status] > order[worst] ? service.status : worst
-  }, "operational")
+    // Persist results if we have a Supabase client
+    try {
+      const client = await resolveSupabase(options);
+      if (client) {
+        await persistHealthSnapshots(client, services, overall).catch(error => {
+          console.error('[HealthCheck] Failed to persist health snapshots:', error);
+        });
+      }
+    } catch (error) {
+      console.error('[HealthCheck] Error in persistence layer:', error);
+      // Don't fail the entire health check if persistence fails
+    }
 
-  if (supabaseClient) {
-    await persistHealthSnapshots(supabaseClient, services, overall)
+    return { services, overall };
+  } catch (error) {
+    console.error('[HealthCheck] Critical error in getPlatformHealth:', error);
+    // Return a minimal health check response if everything else fails
+    return {
+      services: [{
+        id: 'system',
+        label: 'النظام',
+        status: 'degraded',
+        details: 'تعذر الحصول على حالة النظام بالكامل',
+        checkedAt: new Date().toISOString(),
+      }],
+      overall: 'degraded',
+    };
   }
 
   return { services, overall }

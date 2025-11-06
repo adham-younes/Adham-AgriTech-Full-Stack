@@ -37,8 +37,8 @@ const nextConfig = {
   async redirects() {
     return [
       {
-        source: '/',
-        destination: '/auth/login',
+        source: '/satellite',
+        destination: '/dashboard/satellite',
         permanent: false,
       },
     ]

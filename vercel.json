@@ -10,10 +10,9 @@
     }
   ],
   "rewrites": [
-    { "source": "/api/health", "destination": "/api/services/health" },
-    { "source": "/", "destination": "/auth/login" }
+    { "source": "/api/health", "destination": "/api/services/health" }
   ],
   "redirects": [
-    { "source": "/", "destination": "/auth/login", "permanent": false }
+    { "source": "/satellite", "destination": "/dashboard/satellite", "permanent": false }
   ]
 }
