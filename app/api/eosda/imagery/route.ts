@@ -6,7 +6,8 @@ import {
   renderEOSDAImagery,
   fetchEOSDAStatistics,
 } from "@/lib/services/eosda"
-import { setFieldImagery } from "@/lib/maps/field-imagery-cache"
+import { upsertFieldImagerySnapshot } from "@/lib/maps/field-imagery-cache"
+import { createClient as createSupabaseServerClient } from "@/lib/supabase/server"
 
 function polygonToGeoJSON(polygon: [number, number][]) {
   return {
@@ -84,24 +85,34 @@ export async function POST(request: Request) {
       index: payload?.index ?? "ndvi",
     })
 
+    let snapshot = null
+
     if (payload?.fieldId) {
-      setFieldImagery({
-        fieldId: payload.fieldId,
-        sceneId: scene.id,
-        imageUrl: render.imageUrl,
-        bounds: render.bounds,
-        index: payload?.index ?? "ndvi",
-        capturedAt: scene.datetime,
-        provider: scene.platform,
-        cloudCover: scene.cloudCover,
-        statistics: {
-          index: payload?.index ?? "ndvi",
-          mean: statistics.mean,
-          min: statistics.min,
-          max: statistics.max,
-          stdDev: statistics.stdDev,
-        },
-      })
+      try {
+        const supabase = await createSupabaseServerClient()
+        snapshot = await upsertFieldImagerySnapshot(
+          {
+            fieldId: payload.fieldId,
+            sceneId: scene.id,
+            imageUrl: render.imageUrl,
+            bounds: render.bounds,
+            index: payload?.index ?? "ndvi",
+            capturedAt: scene.datetime,
+            provider: scene.platform,
+            cloudCover: scene.cloudCover,
+            statistics: {
+              index: payload?.index ?? "ndvi",
+              mean: statistics.mean,
+              min: statistics.min,
+              max: statistics.max,
+              stdDev: statistics.stdDev,
+            },
+          },
+          { supabase },
+        )
+      } catch (error) {
+        console.error("[EOSDA] Failed to persist imagery snapshot", error)
+      }
     }
 
     return NextResponse.json(
@@ -113,6 +124,7 @@ export async function POST(request: Request) {
         capturedAt: scene.datetime,
         imagery: render,
         statistics,
+        snapshot,
       },
       { status: 200 },
     )

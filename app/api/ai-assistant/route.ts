@@ -1,6 +1,6 @@
 import { streamText } from "ai"
 import { aiProviderRegistry, addProviderHeaders } from "@/lib/ai/provider-registry"
-import { getFieldImagery } from "@/lib/maps/field-imagery-cache"
+import { getLatestFieldImagerySnapshot } from "@/lib/maps/field-imagery-cache"
 import {
   isEOSDAConfigured,
   fetchEOSDANDVI,
@@ -266,7 +266,8 @@ export async function POST(request: Request) {
     )
   }
 
-  const fieldImagery = typeof fieldId === "string" ? getFieldImagery(fieldId) : null
+  const fieldImagery =
+    typeof fieldId === "string" ? await getLatestFieldImagerySnapshot(fieldId) : null
 
   const [satelliteContext, weatherContext, cropContext] = await Promise.all([
     getSatelliteContext(activeLanguage),
