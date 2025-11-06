@@ -111,33 +111,56 @@ function buildEOSDAUrl(path = ""): string {
   return normalizedPath ? `${trimmedBase}/${normalizedPath}` : trimmedBase
 }
 
+interface EOSDAResponseMeta {
+  status: number
+  durationMs: number
+}
+
 async function requestFromEOSDA<T>(
   path: string,
-  init?: RequestInit & { query?: Record<string, string | number | undefined> },
+  init?:
+    | (RequestInit & {
+        query?: Record<string, string | number | undefined>
+        onResponse?: (meta: EOSDAResponseMeta) => void
+      })
+    | undefined,
 ): Promise<T> {
   const endpoint = buildEOSDAUrl(path)
   const url = new URL(endpoint)
 
-  if (init?.query) {
-    Object.entries(init.query).forEach(([key, value]) => {
+  const queryParams = init?.query
+  if (queryParams) {
+    Object.entries(queryParams).forEach(([key, value]) => {
       if (value !== undefined && value !== null) {
         url.searchParams.set(key, String(value))
       }
     })
   }
 
+  const { query: _unusedQuery, onResponse, ...rest } = init ?? {}
   const token = await getEOSDAToken()
 
-  const response = await fetch(url.toString(), {
-    ...init,
+  const headersInit =
+    rest.headers instanceof Headers
+      ? Object.fromEntries(rest.headers.entries())
+      : (rest.headers as Record<string, string>) || {}
+
+  const requestOptions: RequestInit = {
+    ...rest,
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
       "X-Api-Key": token,
-      ...(init?.headers || {}),
+      ...headersInit,
     },
-    cache: init?.cache ?? "no-store",
-  })
+    cache: rest.cache ?? "no-store",
+  }
+
+  const startedAt = Date.now()
+  const response = await fetch(url.toString(), requestOptions)
+  const durationMs = Date.now() - startedAt
+
+  onResponse?.({ status: response.status, durationMs })
 
   if (!response.ok) {
     const errorText = await response.text()
@@ -226,15 +249,18 @@ export async function fetchEOSDASatelliteImage({
   }
 }
 
-export async function fetchEOSDANDVI({
-  center,
-  startDate,
-  endDate,
-}: {
-  center: { latitude: number; longitude: number }
-  startDate?: Date
-  endDate?: Date
-}): Promise<EOSDANDVIResponse> {
+export async function fetchEOSDANDVI(
+  {
+    center,
+    startDate,
+    endDate,
+  }: {
+    center: { latitude: number; longitude: number }
+    startDate?: Date
+    endDate?: Date
+  },
+  options?: { onResponse?: (meta: EOSDAResponseMeta) => void },
+): Promise<EOSDANDVIResponse> {
   try {
     // Get NDVI statistics
     const statsResponse = await requestFromEOSDA<{
@@ -258,11 +284,12 @@ export async function fetchEOSDANDVI({
           type: 'Point',
           coordinates: [center.longitude, center.latitude]
         },
-        datetime: startDate && endDate 
-          ? `${startDate.toISOString()}/${endDate.toISOString()}` 
+        datetime: startDate && endDate
+          ? `${startDate.toISOString()}/${endDate.toISOString()}`
           : undefined,
         collections: ['sentinel-2-l2a']
       }),
+      onResponse: options?.onResponse,
     })
 
     const [west, south, east, north] = statsResponse.data.bounds
