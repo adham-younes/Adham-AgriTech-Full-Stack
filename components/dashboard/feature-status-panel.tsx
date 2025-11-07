@@ -5,7 +5,7 @@
 // ===========================================
 
 import React, { useState } from "react"
-import { FeatureInfo } from "@/components/ui/feature-badge"
+import { FeatureInfoCard } from "@/components/ui/feature-badge"
 import { PLATFORM_FEATURES } from "@/lib/domain/types/feature-status"
 import { useTranslation } from "@/lib/i18n/use-language"
 
@@ -185,7 +185,7 @@ export const FeatureStatusPanel: React.FC<FeatureStatusPanelProps> = ({
       <div className="space-y-4">
         {filteredFeatures.map(feature => (
           <div key={feature.id} className="border border-border rounded-lg p-4 space-y-4">
-            <FeatureInfo
+            <FeatureInfoCard
               featureId={feature.id}
               showDescription={true}
               showRequirements={true}

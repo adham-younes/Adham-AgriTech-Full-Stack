@@ -42,6 +42,25 @@
     "resume": "Resume",
     "all": "All"
   },
+  "education": {
+    "title": "Educational Center",
+    "subtitle": "Learn precision agriculture, greenhouses, grow-lights, and satellite imagery.",
+    "cards": {
+      "satellite": {
+        "title": "Satellite Imagery 101",
+        "body": "Understand NDVI basics and how Sentinel data helps diagnose crop stress and support timely decisions."
+      },
+      "greenhouse": {
+        "title": "Greenhouses & Grow-Lights",
+        "body": "Control climate and light spectra to improve photosynthesis and yield, especially in low-radiation seasons."
+      },
+      "revolutionary": {
+        "title": "Revolutionary Farm: Sensors & Drones",
+        "body": "Use soil sensors, drones, and NDVI maps to drive precise irrigation and fertilization at zone-level."
+      }
+    },
+    "more_link": "Browse full learning center"
+  },
   "navigation": {
     "dashboard": "Dashboard",
     "farms": "Farms",
@@ -95,6 +114,10 @@
       "assistant": {
         "title": "AI Assistant",
         "description": "Smart agricultural assistant that answers questions and provides personalized advice"
+      },
+      "security": {
+        "title": "Security",
+        "description": "Best practices for data privacy and platform security"
       },
       "insights": {
         "title": "Agronomy Insights",

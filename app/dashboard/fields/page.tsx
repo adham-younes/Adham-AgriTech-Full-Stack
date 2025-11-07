@@ -95,14 +95,10 @@ export default function FieldsPage() {
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {fields.map((field) => {
-            const hectaresToFeddan = (hectares?: number | null) =>
-              typeof hectares === "number" && Number.isFinite(hectares) ? hectares * 2.381 : null
             const parseMaybeNumber = (value: unknown) => (typeof value === "string" ? Number.parseFloat(value) : (typeof value === "number" ? value : null))
             const displayArea = (() => {
-              const fromHectares = hectaresToFeddan(field.area_hectares)
-              if (fromHectares != null) return fromHectares.toFixed(2)
-              const fallback = parseMaybeNumber(field.area)
-              return fallback != null ? fallback.toFixed(2) : "--"
+              const feddan = parseMaybeNumber(field.area)
+              return feddan != null ? feddan.toFixed(2) : "--"
             })()
 
             return (

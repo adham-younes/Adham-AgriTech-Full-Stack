@@ -98,6 +98,28 @@ export class AIProviderRegistry {
       })
     }
 
+    // Allow operator to control provider priority without code changes
+    // AI_PROVIDER_ORDER: comma-separated ids e.g. "xai,groq,openai,google"
+    // AI_PRIMARY_PROVIDER: single id e.g. "xai"
+    const orderEnv = (process.env.AI_PROVIDER_ORDER || process.env.NEXT_PUBLIC_AI_PROVIDER_ORDER || "")
+      .toLowerCase()
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+    const primaryEnv = (process.env.AI_PRIMARY_PROVIDER || process.env.NEXT_PUBLIC_AI_PRIMARY_PROVIDER || "").toLowerCase()
+
+    if (orderEnv.length > 0) {
+      providers.sort((a, b) => {
+        const ia = orderEnv.indexOf(a.id)
+        const ib = orderEnv.indexOf(b.id)
+        const va = ia === -1 ? Number.MAX_SAFE_INTEGER : ia
+        const vb = ib === -1 ? Number.MAX_SAFE_INTEGER : ib
+        return va - vb
+      })
+    } else if (primaryEnv) {
+      providers.sort((a, b) => (a.id === primaryEnv ? -1 : b.id === primaryEnv ? 1 : 0))
+    }
+
     this.providers = providers
 
     if (this.providers.length === 0) {
@@ -106,7 +128,9 @@ export class AIProviderRegistry {
     }
 
     console.log(
-      `[AI Registry] Initialized ${this.providers.length} providers:`,
+      `[AI Registry] Initialized ${this.providers.length} providers (priority: ${
+        orderEnv.length ? orderEnv.join(" → ") : primaryEnv || "default"
+      }):`,
       this.providers.map((p) => `${p.id}:${p.modelId}`).join(", "),
     )
   }

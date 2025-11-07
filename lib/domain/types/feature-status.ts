@@ -222,7 +222,7 @@ export const PLATFORM_FEATURES: Record<string, FeatureInfo> = {
     lastUpdated: daysAgo(2),
     requirements: ['Sensor telemetry', 'Weather service', 'EOSDA API'],
     limitations: ['Requires calibrated devices', 'Satellite refresh subject to cloud cover'],
-    supportLevel: 'priority'
+    supportLevel: 'limited'
   },
   'marketplace': {
     id: 'marketplace',

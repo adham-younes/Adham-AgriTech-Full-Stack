@@ -27,12 +27,12 @@ const LanguageContext = createContext<LanguageContextValue | null>(null)
 const STORAGE_KEY = "adham-agritech-language"
 
 function getNestedValue(dictionary: Record<string, any>, key: string) {
-  return key.split(".").reduce((acc, part) => {
+  return key.split(".").reduce((acc: any, part: string) => {
     if (acc && typeof acc === "object" && part in acc) {
       return acc[part]
     }
     return undefined
-  }, dictionary as unknown) as string | undefined
+  }, dictionary as any) as string | undefined
 }
 
 function interpolate(template: string, values?: Record<string, string | number>) {

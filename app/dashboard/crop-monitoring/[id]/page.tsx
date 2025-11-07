@@ -216,13 +216,9 @@ export default function CropMonitoringDetailsPage() {
             <p className="text-sm text-muted-foreground">{t[lang].area}</p>
             <p className="font-semibold">
               {(() => {
-                const fromHectares = hectaresToFeddan(monitoring.fields?.area_hectares)
-                if (fromHectares != null) {
-                  return `${fromHectares.toFixed(2)} ${lang === 'ar' ? 'فدان' : 'feddans'}`
-                }
-                const fallback = parseMaybeNumber(monitoring.fields?.area)
-                return fallback != null
-                  ? `${fallback.toFixed(2)} ${lang === 'ar' ? 'فدان' : 'feddans'}`
+                const feddan = parseMaybeNumber(monitoring.fields?.area)
+                return feddan != null
+                  ? `${feddan.toFixed(2)} ${lang === 'ar' ? 'فدان' : 'feddans'}`
                   : lang === 'ar'
                     ? 'غير متوفر'
                     : 'N/A'

@@ -3,7 +3,8 @@
 // ===========================================
 
 import { useState, useEffect, useCallback } from 'react';
-import { GeoCoordinate, SatelliteImage, NDVIImage } from '../types';
+import { GeoCoordinate } from '../types';
+import type { SatelliteImage, NDVIImage } from '../services/SatelliteService';
 import { SatelliteService } from '../services/SatelliteService';
 
 interface UseSatelliteOptions {

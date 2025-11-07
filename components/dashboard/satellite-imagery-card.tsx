@@ -56,11 +56,6 @@ const createSatelliteStyle = (mode: 'satellite' | 'analysis'): StyleSpecificatio
       },
     },
   ],
-  fog: {
-    range: [0.6, 8],
-    'color': 'rgba(8, 20, 15, 0.7)',
-    'horizon-blend': 0.22,
-  },
 })
 
 export function SatelliteImageryCard() {
@@ -208,21 +203,20 @@ export function SatelliteImageryCard() {
       if (supabase) {
         const { data, error } = await supabase
           .from('fields')
-          .select('id, name, area_hectares, area, crop_type, farms(latitude, longitude, name)')
+          .select('id, name, area, crop_type, farms(latitude, longitude, name)')
           .eq('id', fieldId)
           .maybeSingle()
 
         if (!error && data) {
-          fieldName = data.name ?? fieldName
-          cropType = data.crop_type ?? null
-          areaHectares = typeof data.area_hectares === 'number' ? data.area_hectares : null
-          const fallbackArea = typeof data.area === 'number' ? data.area : null
-          if (!areaHectares && typeof fallbackArea === 'number') {
-            areaHectares = fallbackArea / 2.381
-          }
-          if (data.farms?.latitude && data.farms?.longitude) {
-            lat = data.farms.latitude
-            lng = data.farms.longitude
+          const row: any = data as any
+          fieldName = row.name ?? fieldName
+          cropType = row.crop_type ?? null
+          const fallbackArea = typeof row.area === 'number' ? row.area : null
+          // Assume stored area is in feddans. Convert to hectares only if needed for calculations.
+          areaHectares = typeof fallbackArea === 'number' ? fallbackArea / 2.381 : null
+          if (row.farms?.latitude && row.farms?.longitude) {
+            lat = row.farms.latitude
+            lng = row.farms.longitude
           }
         }
       }

@@ -20,6 +20,7 @@ type SupabaseFieldRow = {
   name: string | null
   crop_type: string | null
   area: number | string | null
+  // area_hectares not present in current schema; keep optional for forward compatibility
   area_hectares?: number | string | null
   ndvi_score?: number | string | null
   moisture_index?: number | string | null
@@ -196,6 +197,7 @@ export default function SatellitePage() {
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [requiresLogin, setRequiresLogin] = useState(false)
+  const [provider, setProvider] = useState<"eosda" | "copernicus" | "auto">("eosda")
 
   const supabase = useMemo(() => {
     try {
@@ -234,16 +236,34 @@ export default function SatellitePage() {
           return
         }
 
-        const { data, error } = await supabase
-          .from("fields")
-          .select(
-            "id, name, crop_type, area, area_hectares, ndvi_score, moisture_index, yield_potential, last_snapshot_at, updated_at, boundary_coordinates, centroid, latitude, longitude, farms(latitude, longitude)",
+        // First try: query with extended columns (if schema supports them)
+        let data: any[] | null = null
+        try {
+          const res = await supabase
+            .from("fields")
+            .select(
+              "id, name, crop_type, area, ndvi_score, moisture_index, yield_potential, last_snapshot_at, updated_at, boundary_coordinates, centroid, latitude, longitude, farms(latitude, longitude)",
+            )
+            .eq("user_id", user.id)
+            .limit(200)
+          if (res.error) throw res.error
+          data = res.data
+        } catch (colError: any) {
+          // Fallback if some columns (e.g., ndvi_score) do not exist in current DB schema
+          const looksLikeMissingColumn = /column|does not exist|unknown column/i.test(
+            String(colError?.message ?? ""),
           )
-          .eq("user_id", user.id)
-          .limit(200)
-
-        if (error) {
-          throw error
+          if (!looksLikeMissingColumn) throw colError
+          console.warn("[Satellite] Falling back to minimal fields selection due to schema mismatch:", colError?.message)
+          const res2 = await supabase
+            .from("fields")
+            .select(
+              "id, name, crop_type, area, last_snapshot_at, updated_at, boundary_coordinates, centroid, latitude, longitude, farms(latitude, longitude)",
+            )
+            .eq("user_id", user.id)
+            .limit(200)
+          if (res2.error) throw res2.error
+          data = res2.data
         }
 
         if (cancelled) return
@@ -343,6 +363,17 @@ export default function SatellitePage() {
           <p className="text-gray-400 mt-2 max-w-2xl">{t("satellite3d.subtitle")}</p>
         </div>
         <div className="flex items-center gap-2">
+          <div className="hidden sm:flex items-center gap-2 text-xs text-muted-foreground">
+            <span>{language === "ar" ? "المزوّد:" : "Provider:"}</span>
+            <select
+              className="rounded-md border bg-background px-2 py-1 text-foreground/80"
+              value={provider}
+              onChange={(e) => setProvider(e.target.value as any)}
+            >
+              <option value="eosda">EOSDA</option>
+              <option value="auto">Auto</option>
+            </select>
+          </div>
           <Button
             variant="outline"
             className="glass-card border-white/10 flex items-center gap-2"
@@ -362,6 +393,30 @@ export default function SatellitePage() {
       {errorMessage && (
         <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-100">
           {errorMessage}
+        </div>
+      )}
+
+      {/* Empty state for new users */}
+      {!isLoading && !errorMessage && !requiresLogin && fields.length === 0 && (
+        <div className="rounded-xl border border-white/10 bg-background/40 p-6">
+          <p className="text-sm text-muted-foreground mb-3">
+            {language === "ar"
+              ? "لا توجد حقول بعد. أضف مزرعة وحقلاً لعرض خرائط الأقمار الصناعية والتحليلات، أو زر مركز المعرفة لمعرفة كيفية رسم الحدود."
+              : "No fields yet. Add a farm and field to view satellite maps, or visit the knowledge hub to learn how to map your boundaries."}
+          </p>
+          <div className="flex gap-2">
+            <Link href="/dashboard/farms" className="underline text-primary">
+              {language === "ar" ? "إدارة المزارع" : "Manage Farms"}
+            </Link>
+            <span className="text-muted-foreground">•</span>
+            <Link href="/dashboard/fields/new" className="underline text-primary">
+              {language === "ar" ? "إضافة حقل" : "Add Field"}
+            </Link>
+            <span className="text-muted-foreground">•</span>
+            <Link href="/knowledge-hub" className="underline text-primary">
+              {language === "ar" ? "مركز المعرفة" : "Knowledge Hub"}
+            </Link>
+          </div>
         </div>
       )}
 

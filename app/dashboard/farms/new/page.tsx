@@ -224,7 +224,7 @@ export default function NewFarmPage() {
               showControls
               showGeolocate
               allowProviderSwitch={false}
-              onLocationSelect={(lat, lng) =>
+              onLocationSelect={(lat: number, lng: number) =>
                 setFormData((prev) => ({
                   ...prev,
                   latitude: lat.toFixed(6),

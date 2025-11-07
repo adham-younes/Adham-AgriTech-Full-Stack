@@ -4,7 +4,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { createClient as createSupabaseClient } from "@supabase/supabase-js"
-import type { BillingPlanId, UsageMetricSummary } from "@/lib/domain/types/billing"
+import type { BillingPlanId } from "@/lib/domain/types/billing"
 
 export interface UsageEvent {
   userId: string
@@ -122,6 +122,14 @@ export interface UsageSummary {
   totalEvents: number
   totalUnits: number
   byFeature: Record<string, UsageMetricSummary>
+}
+
+export interface UsageMetricSummary {
+  featureId: string
+  count: number
+  unit?: string
+  lastUsedAt?: string
+  metadata?: Record<string, any>
 }
 
 export async function getUsageSummary(options: UsageSummaryOptions): Promise<UsageSummary> {

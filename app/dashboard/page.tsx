@@ -67,9 +67,9 @@ export default async function DashboardPage() {
     <div className="space-y-6">
       <div className="glass-card p-6 rounded-2xl shadow-3d">
         <h2 className="text-4xl font-bold bg-gradient-to-r from-white to-gray-400 bg-clip-text text-transparent">
-          Smart Agriculture Dashboard
+          لوحة التحكم الرئيسية
         </h2>
-        <p className="text-gray-400 mt-2">Monitor your farms with AI-powered insights and satellite technology</p>
+        <p className="text-gray-400 mt-2">راقب مزارعك بتحليلات ذكية وصور أقمار صناعية</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -90,6 +90,19 @@ export default async function DashboardPage() {
           trendPositive
         />
       </div>
+
+      {(Number(fieldsCount || 0) === 0 && Number(farmsCount || 0) === 0) && (
+        <div className="rounded-xl border border-white/10 bg-background/40 p-5">
+          <p className="text-sm text-muted-foreground mb-3">
+            لا توجد مزارع أو حقول بعد. ابدأ بإضافة مزرعة أو إنشاء أول حقل لك.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <a href="/dashboard/farms" className="underline text-primary">إدارة المزارع</a>
+            <span className="text-muted-foreground">•</span>
+            <a href="/dashboard/fields/new" className="underline text-primary">إضافة حقل</a>
+          </div>
+        </div>
+      )}
 
       <ServiceHealthCard services={healthSnapshot.services} />
 

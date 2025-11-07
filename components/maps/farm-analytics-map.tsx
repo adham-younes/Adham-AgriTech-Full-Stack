@@ -31,7 +31,6 @@ const SATELLITE_STYLE: StyleSpecification = {
     { id: "esri-imagery", type: "raster", source: "worldImagery", paint: {} },
     { id: "esri-transport", type: "raster", source: "transportation", paint: { "raster-opacity": 0.18 } },
   ],
-  fog: { range: [0.6, 8], color: "rgba(8, 20, 15, 0.7)", "horizon-blend": 0.22 },
 }
 
 type FieldFeatureProperties = {

@@ -141,7 +141,7 @@ export async function getLatestFieldImagerySnapshot(
     .from("field_satellite_snapshots")
     .select("*")
     .eq("field_id", fieldId)
-    .order("captured_at", { ascending: false, nullsLast: false })
+    .order("captured_at", { ascending: false })
     .limit(1)
     .maybeSingle()
 
@@ -173,7 +173,7 @@ export async function listFieldImagerySnapshots(
     query = query.eq("field_id", options.fieldId)
   }
 
-  query = query.order("captured_at", { ascending: false, nullsLast: false })
+  query = query.order("captured_at", { ascending: false })
 
   if (options.limit) {
     query = query.limit(options.limit)

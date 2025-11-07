@@ -35,6 +35,8 @@ interface SatelliteMapProps {
   zoom?: number
   height?: string
   showControls?: boolean
+  showGeolocate?: boolean
+  allowProviderSwitch?: boolean
   onLocationSelect?: (lat: number, lng: number) => void
 }
 
@@ -76,6 +78,8 @@ export function SatelliteMap({
   zoom = 13,
   height = "400px",
   showControls = false,
+  showGeolocate = false,
+  allowProviderSwitch = true,
   onLocationSelect,
 }: SatelliteMapProps) {
   const initialCenter = useMemo(() => {
@@ -246,6 +250,22 @@ export function SatelliteMap({
           >
             Aswan
           </button>
+          {showGeolocate && (
+            <button
+              onClick={() => {
+                if (!navigator.geolocation) return
+                navigator.geolocation.getCurrentPosition((pos) => {
+                  const lat = pos.coords.latitude
+                  const lng = pos.coords.longitude
+                  setMapCenter([lat, lng])
+                  onLocationSelect?.(lat, lng)
+                })
+              }}
+              className="px-3 py-1 text-xs bg-primary/20 text-primary rounded-lg hover:bg-primary/30 transition-colors"
+            >
+              {lang === 'ar' ? 'استخدم موقعي الحالي' : 'Use my location'}
+            </button>
+          )}
         </div>
       )}
 
@@ -259,8 +279,6 @@ export function SatelliteMap({
           minZoom={2}
           maxZoom={19}
           preferCanvas
-          updateWhenZooming
-          updateWhenIdle
           style={{ height: "100%", width: "100%" }}
           onClick={handleMapClick}
         >

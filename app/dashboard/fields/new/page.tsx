@@ -126,6 +126,7 @@ export default function NewFieldPage() {
         return
       }
 
+      // Build insert payload
       const payload: Record<string, unknown> = {
         user_id: user.id,
         farm_id: formData.farm_id,
@@ -137,6 +138,21 @@ export default function NewFieldPage() {
 
       // store GeoJSON if column exists (boundary_coordinates)
       payload.boundary_coordinates = boundary
+
+      // compute centroid + lat/lng if available in schema
+      try {
+        const ring = (boundary.coordinates?.[0] ?? []) as [number, number][]
+        if (ring.length > 0) {
+          const sum = ring.reduce((acc, [lng, lat]) => ({ lng: acc.lng + lng, lat: acc.lat + lat }), { lng: 0, lat: 0 })
+          const cx = sum.lng / ring.length
+          const cy = sum.lat / ring.length
+          payload.centroid = { type: "Point", coordinates: [cx, cy] }
+          payload.latitude = cy
+          payload.longitude = cx
+        }
+      } catch {
+        // ignore centroid failure silently
+      }
 
       const { error } = await supabase.from("fields").insert(payload)
 
@@ -164,8 +180,8 @@ export default function NewFieldPage() {
   const boundaryInstructions = useMemo(
     () =>
       lang === "ar"
-        ? "ارسم مضلعاً يحيط بالحقل كما يظهر في الصورة الجوية. استخدم أزرار التحرير للتعديل أو الحذف."
-        : "Draw a polygon around the field boundary as it appears on the satellite image. Use the edit controls to adjust or delete.",
+        ? "وضع أربع نقاط يدوياً (زوايا الحقل) على الخريطة بالترتيب. سيتم إغلاق المضلع تلقائياً عند النقطة الرابعة."
+        : "Place four corner points manually on the map in order. The polygon closes automatically on the 4th point.",
     [lang],
   )
 
@@ -273,6 +289,7 @@ export default function NewFieldPage() {
               onAreaChange={setAutoAreaMeters}
               initialCenter={undefined}
               height={420}
+              enforceFourPoints
             />
             <p className="text-xs text-muted-foreground">{boundaryInstructions}</p>
             <p className="text-xs text-muted-foreground">{t[lang].areaAuto}</p>

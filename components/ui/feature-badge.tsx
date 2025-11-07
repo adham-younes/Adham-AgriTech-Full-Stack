@@ -73,7 +73,7 @@ interface FeatureInfoProps {
   className?: string;
 }
 
-export const FeatureInfo: React.FC<FeatureInfoProps> = ({
+export const FeatureInfoCard: React.FC<FeatureInfoProps> = ({
   featureId,
   showDescription = true,
   showRequirements = false,
@@ -116,7 +116,7 @@ export const FeatureInfo: React.FC<FeatureInfoProps> = ({
             Requirements:
           </h4>
           <ul className="text-xs text-gray-600 dark:text-gray-400 space-y-1">
-            {feature.requirements.map((req, index) => (
+            {feature.requirements.map((req: string, index: number) => (
               <li key={index} className="flex items-center gap-1">
                 <span className="text-green-500">✓</span>
                 {req}
@@ -132,7 +132,7 @@ export const FeatureInfo: React.FC<FeatureInfoProps> = ({
             Limitations:
           </h4>
           <ul className="text-xs text-gray-600 dark:text-gray-400 space-y-1">
-            {feature.limitations.map((limitation, index) => (
+            {feature.limitations.map((limitation: string, index: number) => (
               <li key={index} className="flex items-center gap-1">
                 <span className="text-yellow-500">⚠</span>
                 {limitation}
@@ -229,8 +229,7 @@ export const FeatureList: React.FC<FeatureListProps> = ({
   className = ''
 }) => {
   const { PLATFORM_FEATURES } = require('@/lib/domain/types/feature-status');
-  
-  const features = Object.values(PLATFORM_FEATURES).filter(feature => {
+  const features = (Object.values(PLATFORM_FEATURES) as FeatureInfo[]).filter((feature: FeatureInfo) => {
     if (showAll) return true;
     if (category && feature.category !== category) return false;
     if (status && feature.status !== status) return false;
@@ -239,8 +238,8 @@ export const FeatureList: React.FC<FeatureListProps> = ({
 
   return (
     <div className={`space-y-4 ${className}`}>
-      {features.map(feature => (
-        <FeatureInfo
+      {features.map((feature: FeatureInfo) => (
+        <FeatureInfoCard
           key={feature.id}
           featureId={feature.id}
           showDescription={true}

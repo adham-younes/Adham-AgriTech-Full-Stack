@@ -5,6 +5,8 @@ import Image from "next/image"
 
 export default function PartnersPage() {
   const hasApprovedPartners = techPartners.length > 0 || agriPartners.length > 0
+  const showPartners = process.env.NEXT_PUBLIC_SHOW_PARTNERS === 'true'
+  const canRenderPartners = showPartners && hasApprovedPartners
   return (
     <div className="min-h-screen bg-background">
       {/* Hero Section */}
@@ -35,7 +37,7 @@ export default function PartnersPage() {
             <p className="text-lg text-muted-foreground">Technology Partners</p>
           </div>
 
-          {!hasApprovedPartners ? (
+          {!canRenderPartners ? (
             <ComplianceNotice />
           ) : (
             <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
@@ -70,7 +72,7 @@ export default function PartnersPage() {
             <p className="text-lg text-muted-foreground">Agricultural Partners</p>
           </div>
 
-          {hasApprovedPartners ? (
+          {canRenderPartners ? (
             <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
               {agriPartners.map((partner) => (
                 <div key={partner.name} className="glass-card hover-lift group rounded-2xl p-8">
@@ -105,7 +107,7 @@ export default function PartnersPage() {
       </section>
 
       {/* Stats Section */}
-      {hasApprovedPartners && (
+      {canRenderPartners && (
         <section className="px-6 py-20">
           <div className="mx-auto max-w-7xl">
             <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">

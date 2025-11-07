@@ -105,7 +105,7 @@ export class WaterCalculationService {
     }
 
     // حساب كمية المياه المطلوبة
-    const areaHectares = field.area_hectares;
+    const areaHectares = (field as any).area_hectares ?? ((field as any).area ? Number((field as any).area) / 2.381 : undefined);
     const waterPerHectare = waterDeficit * 10000; // تحويل إلى لتر/هكتار
     const totalWaterNeeded = waterPerHectare * areaHectares;
 
@@ -174,7 +174,7 @@ export class WaterCalculationService {
     }
 
     const dailyRequirement = crop.water_requirements.daily_liters_per_hectare;
-    const fieldArea = field.area_hectares;
+    const fieldArea = (field as any).area_hectares ?? ((field as any).area ? Number((field as any).area) / 2.381 : undefined);
     
     // حساب متوسط الاستهلاك اليومي
     let totalConsumption = 0;

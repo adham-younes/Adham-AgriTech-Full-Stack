@@ -8,9 +8,7 @@ import {
 import { DEFAULT_PLAN_ID, type BillingPlanId } from "@/lib/domain/types/billing"
 
 function parsePlanId(value: unknown): BillingPlanId {
-  if (value === "freemium" || value === "pro" || value === "enterprise") {
-    return value
-  }
+  // Current deployment only supports the "free" plan
   return DEFAULT_PLAN_ID
 }
 

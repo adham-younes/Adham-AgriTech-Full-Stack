@@ -9,7 +9,7 @@ export class WeatherService {
   private static readonly BASE_URL = 'https://api.openweathermap.org/data/2.5';
   private static readonly CACHE_DURATION = 10 * 60 * 1000; // 10 minutes
 
-  private static cache = new Map<string, { data: WeatherData; timestamp: number }>();
+  private static cache = new Map<string, { data: any; timestamp: number }>();
 
   /**
    * الحصول على بيانات الطقس الحالية

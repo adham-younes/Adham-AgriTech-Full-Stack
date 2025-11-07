@@ -289,13 +289,24 @@ export async function getPlatformHealth(
   options: HealthCheckOptions = {},
 ): Promise<{ services: ServiceHealthSnapshot[]; overall: ServiceHealthStatus }> {
   try {
+    // Small helper to normalise rejections into snapshots
+    function handleHealthCheckError(id: string, label: string) {
+      return (err: any): ServiceHealthSnapshot => ({
+        id,
+        label,
+        status: 'degraded',
+        details: typeof err?.message === 'string' ? err.message : 'Health check failed',
+        checkedAt: new Date().toISOString(),
+      })
+    }
+
     // Run all health checks with individual error handling
-    const results = await Promise.allSettled([
-      checkSupabase(options).catch(handleHealthCheckError('supabase', 'قاعدة البيانات (Supabase)')),
-      checkAIProviders().catch(handleHealthCheckError('ai', 'مزودي الذكاء الاصطناعي')),
-      checkEOSDA().catch(handleHealthCheckError('eosda', 'خدمة الأقمار الصناعية (EOSDA)')),
-      checkWeatherAPI().catch(handleHealthCheckError('weather', 'خدمة الطقس')),
-    ]);
+    const results = await Promise.allSettled<Promise<ServiceHealthSnapshot> | ServiceHealthSnapshot>([
+      checkSupabase(options).catch((e) => handleHealthCheckError('supabase', 'قاعدة البيانات (Supabase)')(e)),
+      Promise.resolve().then(() => checkAIProviders()).catch((e) => handleHealthCheckError('ai', 'مزودي الذكاء الاصطناعي')),
+      checkEOSDA().catch((e) => handleHealthCheckError('eosda', 'خدمة الأقمار الصناعية (EOSDA)')(e)),
+      checkWeatherAPI().catch((e) => handleHealthCheckError('weather', 'خدمة الطقس')(e)),
+    ])
 
     // Extract results, handling both success and failure cases
     const services = results.map(result => 
@@ -338,8 +349,6 @@ export async function getPlatformHealth(
       overall: 'degraded',
     };
   }
-
-  return { services, overall }
 }
 
 async function persistHealthSnapshots(

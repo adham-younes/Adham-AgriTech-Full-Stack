@@ -72,7 +72,7 @@ export class AIStrategyService {
 أنت مساعد ذكي متخصص في الزراعة. قم بتحليل البيانات التالية وقدم توصيات عملية:
 
 بيانات الحقل:
-- المساحة: ${field.area_hectares} هكتار
+      - المساحة: ${((field as any).area_hectares ?? ((field as any).area ? Number((field as any).area)/2.381 : 'غير متوفر'))} هكتار
 - نوع التربة: ${field.soil_analysis?.ph_level ? `pH: ${field.soil_analysis.ph_level}` : 'غير محدد'}
 - المحصول الحالي: ${crop?.name || 'غير محدد'}
 
@@ -286,7 +286,7 @@ ${context ? `السياق الإضافي: ${context}` : ''}
 تحليل صحة المحصول:
 
 المحصول: ${crop.name}
-المساحة: ${field.area_hectares} هكتار
+المساحة: ${((field as any).area_hectares ?? ((field as any).area ? Number((field as any).area)/2.381 : 'غير متوفر'))} هكتار
 الطقس: ${weatherData.temperature}°C, رطوبة ${weatherData.humidity}%
 
 قم بتقييم:

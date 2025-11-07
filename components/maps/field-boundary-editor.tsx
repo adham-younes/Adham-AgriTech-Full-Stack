@@ -15,6 +15,7 @@ interface FieldBoundaryEditorProps {
   initialZoom?: number
   height?: number | string
   lang?: "ar" | "en"
+  enforceFourPoints?: boolean
 }
 
 const DEFAULT_CENTER: [number, number] = [30.0444, 31.2357]
@@ -188,6 +189,7 @@ export function FieldBoundaryEditor({
   initialZoom = 12,
   height = 360,
   lang = "ar",
+  enforceFourPoints = false,
 }: FieldBoundaryEditorProps) {
   const mapContainerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
@@ -197,6 +199,13 @@ export function FieldBoundaryEditor({
   const [currentArea, setCurrentArea] = useState<number | null>(null)
   const [drawReady, setDrawReady] = useState(false)
   const [hasGeometry, setHasGeometry] = useState(Boolean(value))
+  const [locked, setLocked] = useState(false)
+  const quadPointsRef = useRef<[number, number][]>([])
+  const addQuadPoint = useCallback((lng: number, lat: number) => {
+    if (locked) return
+    if (quadPointsRef.current.length >= 4) return
+    quadPointsRef.current = [...quadPointsRef.current, [lng, lat]]
+  }, [locked])
 
   const onChangeRef = useRef(onChange)
   const onAreaChangeRef = useRef(onAreaChange)
@@ -239,17 +248,116 @@ export function FieldBoundaryEditor({
     mapRef.current = map
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), "top-left")
 
+    const updateQuadLayers = () => {
+      if (!mapRef.current) return
+      const points = quadPointsRef.current
+      const lineCoords = points
+      const polygonCoords = points.length >= 3 ? [...points, points[0]] : []
+
+      const lineFc: FeatureCollection = {
+        type: "FeatureCollection",
+        features: lineCoords.length >= 2
+          ? [{ type: "Feature", geometry: { type: "LineString", coordinates: lineCoords as any }, properties: {} }]
+          : [],
+      }
+
+      const polyFc: FeatureCollection = {
+        type: "FeatureCollection",
+        features: polygonCoords.length >= 4
+          ? [{ type: "Feature", geometry: { type: "Polygon", coordinates: [polygonCoords as any] }, properties: {} }]
+          : [],
+      }
+
+      const ptsFc: FeatureCollection = {
+        type: "FeatureCollection",
+        features: points.map((p, idx) => ({
+          type: "Feature",
+          geometry: { type: "Point", coordinates: p as any },
+          properties: { idx },
+        })) as any,
+      }
+
+      if (!mapRef.current.getSource("quad-line")) {
+        mapRef.current.addSource("quad-line", { type: "geojson", data: lineFc })
+        mapRef.current.addLayer({ id: "quad-line-layer", type: "line", source: "quad-line", paint: { "line-color": "#22c55e", "line-width": 2 } })
+      } else {
+        ;(mapRef.current.getSource("quad-line") as maplibregl.GeoJSONSource).setData(lineFc)
+      }
+
+      if (!mapRef.current.getSource("quad-polygon")) {
+        mapRef.current.addSource("quad-polygon", { type: "geojson", data: polyFc })
+        mapRef.current.addLayer({ id: "quad-polygon-fill", type: "fill", source: "quad-polygon", paint: { "fill-color": "#22c55e", "fill-opacity": 0.12 } })
+        mapRef.current.addLayer({ id: "quad-polygon-stroke", type: "line", source: "quad-polygon", paint: { "line-color": "#15803d", "line-width": 2 } })
+      } else {
+        ;(mapRef.current.getSource("quad-polygon") as maplibregl.GeoJSONSource).setData(polyFc)
+      }
+
+      if (!mapRef.current.getSource("quad-points")) {
+        mapRef.current.addSource("quad-points", { type: "geojson", data: ptsFc })
+        mapRef.current.addLayer({
+          id: "quad-points-layer",
+          type: "circle",
+          source: "quad-points",
+          paint: {
+            "circle-radius": 5,
+            "circle-color": [
+              "case",
+              ["==", ["get", "idx"], 0], "#22c55e",
+              ["==", ["get", "idx"], 1], "#84cc16",
+              ["==", ["get", "idx"], 2], "#f59e0b",
+              "#e11d48",
+            ],
+            "circle-stroke-color": "#ffffff",
+            "circle-stroke-width": 1.5,
+          },
+        })
+      } else {
+        ;(mapRef.current.getSource("quad-points") as maplibregl.GeoJSONSource).setData(ptsFc)
+      }
+    }
+
+    const finalizeQuad = () => {
+      if (quadPointsRef.current.length !== 4) return
+      const ring = [...quadPointsRef.current, quadPointsRef.current[0]]
+      const polygon: GeoJSON.Polygon = { type: "Polygon", coordinates: [ring] as any }
+      const fc = { type: "Feature", geometry: polygon, properties: {} } as any
+      const polygonArea = area(fc)
+      lastPolygonRef.current = polygon
+      setCurrentArea(polygonArea)
+      setHasGeometry(true)
+      setLocked(true)
+      onChangeRef.current?.(polygon)
+      onAreaChangeRef.current?.(polygonArea)
+      // fit bounds
+      const bounds = new maplibregl.LngLatBounds()
+      ring.forEach((c) => bounds.extend(c as [number, number]))
+      if (!bounds.isEmpty()) mapRef.current?.fitBounds(bounds, { padding: 40, duration: 400 })
+    }
+
+    const handleQuadClick = (e: maplibregl.MapMouseEvent) => {
+      if (locked) return
+      if (quadPointsRef.current.length >= 4) return
+      addQuadPoint(e.lngLat.lng, e.lngLat.lat)
+      updateQuadLayers()
+      if (quadPointsRef.current.length === 4) finalizeQuad()
+    }
+
     const initializeDraw = async () => {
       try {
+        if (enforceFourPoints) {
+          // custom 4-point capture mode (no Mapbox Draw)
+          setDrawReady(true)
+          updateQuadLayers()
+          mapRef.current?.on("click", handleQuadClick)
+          return
+        }
+
         const DrawConstructor = await ensureMapboxDraw()
         if (!DrawConstructor || isCancelled || !mapRef.current) return
 
         const draw = new DrawConstructor({
           displayControlsDefault: false,
-          controls: {
-            polygon: true,
-            trash: true,
-          },
+          controls: { polygon: true, trash: true },
           defaultMode: "draw_polygon",
           styles: drawStyles,
         })
@@ -297,7 +405,7 @@ export function FieldBoundaryEditor({
 
           const bounds = new maplibregl.LngLatBounds()
           initialValue.coordinates[0]?.forEach((coord) => bounds.extend(coord as [number, number]))
-          if (bounds.isValid()) {
+          if (!bounds.isEmpty()) {
             mapRef.current.fitBounds(bounds, { padding: 40, duration: 0 })
           }
 
@@ -323,8 +431,12 @@ export function FieldBoundaryEditor({
         mapRef.current.off("draw.delete", updateHandlerRef.current)
       }
 
-      if (mapRef.current && drawRef.current) {
-        mapRef.current.removeControl(drawRef.current)
+      if (!enforceFourPoints) {
+        if (mapRef.current && drawRef.current) {
+          mapRef.current.removeControl(drawRef.current)
+        }
+      } else if (mapRef.current) {
+        mapRef.current.off("click", handleQuadClick)
       }
 
       map.remove()
@@ -347,7 +459,7 @@ export function FieldBoundaryEditor({
 
       const bounds = new maplibregl.LngLatBounds()
       value.coordinates[0]?.forEach((coord) => bounds.extend(coord as [number, number]))
-      if (mapRef.current && bounds.isValid()) {
+      if (mapRef.current && !bounds.isEmpty()) {
         mapRef.current.fitBounds(bounds, { padding: 40, duration: 400 })
       }
 
@@ -433,22 +545,99 @@ export function FieldBoundaryEditor({
         style={{ height: mapHeightStyle }}
       />
       <div className="flex flex-wrap gap-3 rounded-xl bg-background/70 p-3 text-xs sm:text-sm">
-        <button
-          type="button"
-          onClick={finalizeDrawing}
-          disabled={!drawReady}
-          className="rounded-full bg-emerald-500/15 px-4 py-2 font-medium text-emerald-200 transition hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {lang === "ar" ? "إنهاء الرسم وتثبيت الحدود" : "Finish drawing & lock boundary"}
-        </button>
-        <button
-          type="button"
-          onClick={clearBoundary}
-          disabled={!hasGeometry}
-          className="rounded-full border border-white/20 px-4 py-2 font-medium text-white/80 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {lang === "ar" ? "مسح الحدود وإعادة الرسم" : "Clear boundary"}
-        </button>
+        {!enforceFourPoints ? (
+          <>
+            <button
+              type="button"
+              onClick={finalizeDrawing}
+              disabled={!drawReady}
+              className="rounded-full bg-emerald-500/15 px-4 py-2 font-medium text-emerald-200 transition hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {lang === "ar" ? "إنهاء الرسم وتثبيت الحدود" : "Finish drawing & lock boundary"}
+            </button>
+            <button
+              type="button"
+              onClick={clearBoundary}
+              disabled={!hasGeometry}
+              className="rounded-full border border-white/20 px-4 py-2 font-medium text-white/80 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {lang === "ar" ? "مسح الحدود وإعادة الرسم" : "Clear boundary"}
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="rounded-full border border-white/20 px-4 py-2 text-white/80">
+              {lang === "ar"
+                ? `وضع أربع نقاط: ${quadPointsRef.current.length}/4`
+                : `Four‑point mode: ${quadPointsRef.current.length}/4`}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                if (!navigator.geolocation) return
+                navigator.geolocation.getCurrentPosition(
+                  (pos) => {
+                    const { longitude, latitude } = pos.coords
+                    addQuadPoint(longitude, latitude)
+                    updateQuadLayers()
+                    if (quadPointsRef.current.length === 4) finalizeQuad()
+                  },
+                  () => {/* ignore error */},
+                  { enableHighAccuracy: true, maximumAge: 10_000, timeout: 10_000 },
+                )
+              }}
+              disabled={!drawReady || quadPointsRef.current.length >= 4 || locked}
+              className="rounded-full border border-white/20 px-4 py-2 font-medium text-white/80 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {lang === "ar" ? "استخدم موقعي كنقطة" : "Use my location"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!mapRef.current) return
+                if (!locked && quadPointsRef.current.length === 4) {
+                  setLocked(true)
+                }
+              }}
+              disabled={!drawReady || quadPointsRef.current.length !== 4 || locked}
+              className="rounded-full bg-emerald-500/15 px-4 py-2 font-medium text-emerald-200 transition hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {lang === "ar" ? "تثبيت الحدود" : "Lock boundary"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                quadPointsRef.current = quadPointsRef.current.slice(0, -1)
+                setLocked(false)
+                updateQuadLayers()
+                // reset outputs
+                onChangeRef.current?.(null)
+                onAreaChangeRef.current?.(null)
+                setCurrentArea(null)
+                setHasGeometry(false)
+              }}
+              disabled={quadPointsRef.current.length === 0}
+              className="rounded-full border border-white/20 px-4 py-2 font-medium text-white/80 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {lang === "ar" ? "تراجع" : "Undo point"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                quadPointsRef.current = []
+                setLocked(false)
+                updateQuadLayers()
+                onChangeRef.current?.(null)
+                onAreaChangeRef.current?.(null)
+                setCurrentArea(null)
+                setHasGeometry(false)
+              }}
+              className="rounded-full border border-white/20 px-4 py-2 font-medium text-white/80 transition hover:bg-white/10"
+            >
+              {lang === "ar" ? "مسح الحدود" : "Clear"}
+            </button>
+          </>
+        )}
         {!drawReady && (
           <span className="text-[11px] text-orange-200 sm:text-xs">
             {lang === "ar"
@@ -461,11 +650,19 @@ export function FieldBoundaryEditor({
         <p className="font-semibold text-primary">
           {lang === "ar" ? "إرشادات رسم حدود الحقل" : "How to define your field"}
         </p>
-        <ul className="mt-2 list-disc space-y-1 ps-6 text-muted-foreground">
-          {instructions.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
+        {enforceFourPoints ? (
+          <ul className="mt-2 list-disc space-y-1 ps-6 text-muted-foreground">
+            <li>{lang === "ar" ? "انقر على الخريطة لإسقاط 4 نقاط (زوايا الحقل) بالترتيب." : "Click the map to drop 4 corner points in order."}</li>
+            <li>{lang === "ar" ? "سيتم إغلاق المضلع تلقائياً عند النقطة الرابعة." : "Polygon closes automatically on the 4th point."}</li>
+            <li>{lang === "ar" ? "استخدم زر \"تراجع\" لإزالة آخر نقطة أو \"مسح\" للبدء من جديد." : "Use Undo to remove the last point or Clear to restart."}</li>
+          </ul>
+        ) : (
+          <ul className="mt-2 list-disc space-y-1 ps-6 text-muted-foreground">
+            {instructions.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        )}
       </div>
       <div className="rounded-xl bg-primary/10 px-4 py-3 text-sm font-medium text-primary">
         {areaLabel}

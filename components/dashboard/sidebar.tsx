@@ -28,7 +28,7 @@ interface SidebarProps {
   profile: any
 }
 
-const navigation = [
+const baseNavigation = [
   { translationKey: "navigation.dashboard", href: "/dashboard", icon: LayoutDashboard },
   { translationKey: "navigation.satellite", href: "/dashboard/satellite", icon: Satellite },
   { translationKey: "navigation.farms", href: "/dashboard/farms", icon: Sprout },
@@ -67,7 +67,24 @@ export function DashboardSidebar({ user, profile }: SidebarProps) {
 
       {/* Navigation */}
       <nav className="flex-1 space-y-1 overflow-y-auto p-4">
-        {navigation.map((item) => {
+        {(() => {
+          const showPartners = process.env.NEXT_PUBLIC_SHOW_PARTNERS === 'true'
+          const showAdvanced = process.env.NEXT_PUBLIC_ENABLE_ADVANCED_NAV === 'true'
+          const advancedSet = new Set([
+            '/dashboard/agronomy-insights',
+            '/dashboard/reports',
+            '/dashboard/marketplace',
+            '/dashboard/forum',
+            '/dashboard/features',
+            '/partners',
+          ])
+          // Hide partners unless enabled; hide other advanced until explicitly enabled
+          const navigation = baseNavigation.filter((i) => {
+            if (i.href === '/partners') return showPartners
+            return advancedSet.has(i.href) ? showAdvanced : true
+          })
+          return navigation
+        })().map((item) => {
           const isActive = pathname === item.href
 
           return (

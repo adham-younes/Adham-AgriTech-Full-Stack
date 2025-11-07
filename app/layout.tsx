@@ -1,11 +1,10 @@
 import type React from "react"
 import type { Metadata } from "next"
-import { GeistSans } from "geist/font/sans"
-import { GeistMono } from "geist/font/mono"
 import { Analytics } from "@vercel/analytics/next"
 import { Suspense } from "react"
 import "./globals.css"
 import { LanguageProvider } from "@/lib/i18n/language-context"
+import { TopNav } from "@/components/layout/top-nav"
 
 export const metadata: Metadata = {
   title: "Adham AgriTech - Smart Agriculture Platform",
@@ -23,8 +22,9 @@ export default function RootLayout({
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
       </head>
-      <body className={`font-sans ${GeistSans.variable} ${GeistMono.variable} antialiased`}>
+      <body className={`font-sans antialiased`}>
         <LanguageProvider>
+          <TopNav />
           <Suspense fallback={null}>{children}</Suspense>
         </LanguageProvider>
         <Analytics />

@@ -87,17 +87,11 @@ export default function FarmDetailsPage() {
     return <div>Farm not found</div>
   }
 
-  const hectaresToFeddan = (hectares?: number | null) =>
-    typeof hectares === "number" && Number.isFinite(hectares) ? hectares * 2.381 : null
-
-  const formatFeddan = (hectares?: number | null, fallback?: number | string | null) => {
-    const numericFallback = typeof fallback === "string" ? Number.parseFloat(fallback) : fallback
-    const feddanValue = hectaresToFeddan(hectares)
-    const candidate = feddanValue ?? (typeof numericFallback === "number" && Number.isFinite(numericFallback) ? numericFallback : null)
-    return candidate != null ? candidate.toFixed(2) : "--"
-  }
-
-  const totalAreaFeddan = formatFeddan(farm.total_area_hectares, farm.total_area)
+  const parseMaybeNumber = (value: unknown) => (typeof value === "string" ? Number.parseFloat(value) : (typeof value === "number" ? value : null))
+  const totalAreaFeddan = (() => {
+    const feddan = parseMaybeNumber(farm.total_area ?? farm.area ?? farm.size)
+    return feddan != null ? feddan.toFixed(2) : "--"
+  })()
 
   return (
     <div className="space-y-6">
@@ -187,9 +181,7 @@ export default function FarmDetailsPage() {
                   <div className="space-y-1 text-sm">
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">{t[lang].fieldArea}:</span>
-                      <span>
-                        {formatFeddan(field.area_hectares, field.area)} {lang === "ar" ? "فدان" : "feddans"}
-                      </span>
+                      <span>{parseMaybeNumber(field.area)?.toFixed(2) ?? "--"} {lang === "ar" ? "فدان" : "feddans"}</span>
                     </div>
                     {field.crop_type && (
                       <div className="flex justify-between">

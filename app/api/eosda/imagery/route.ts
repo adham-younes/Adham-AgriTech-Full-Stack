@@ -19,6 +19,7 @@ type FieldGeometryRow = {
   latitude?: number | string | null
   longitude?: number | string | null
   area?: number | string | null
+  // area_hectares may not exist; keep optional to compute when present
   area_hectares?: number | string | null
   farms?: {
     latitude?: number | string | null
@@ -168,7 +169,7 @@ export async function POST(request: Request) {
       const { data, error } = await supabaseClient
         .from("fields")
         .select(
-          "boundary_coordinates, centroid, latitude, longitude, area, area_hectares, farms(latitude, longitude)",
+          "boundary_coordinates, centroid, latitude, longitude, area, farms(latitude, longitude)",
         )
         .eq("id", payload.fieldId)
         .maybeSingle()
@@ -178,9 +179,11 @@ export async function POST(request: Request) {
       } else if (data) {
         center = parseCentroid(data as FieldGeometryRow)
         const areaHectares =
-          parseNumber((data as FieldGeometryRow).area_hectares) ??
-          parseNumber((data as FieldGeometryRow).area) ??
-          null
+          // if area_hectares field exists use it; otherwise treat 'area' as feddans and convert
+          ("area_hectares" in (data as any) && parseNumber((data as any).area_hectares)) ||
+          (parseNumber((data as FieldGeometryRow).area) != null
+            ? (parseNumber((data as FieldGeometryRow).area) as number) / 2.381
+            : null)
         const areaFeddan = hectaresToFeddan(areaHectares)
         polygon =
           parsePolygonCoordinates((data as FieldGeometryRow).boundary_coordinates) ??
@@ -258,7 +261,6 @@ export async function POST(request: Request) {
               max: statistics.max,
               stdDev: statistics.stdDev,
             },
-            centroid: center,
           },
           { supabase: supabaseClient },
         )
