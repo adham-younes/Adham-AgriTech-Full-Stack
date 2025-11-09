@@ -93,6 +93,14 @@ export function SatelliteImageryCard() {
     }
   }, [])
 
+  useEffect(() => {
+    return () => {
+      if (overlayData?.url?.startsWith('blob:')) {
+        URL.revokeObjectURL(overlayData.url)
+      }
+    }
+  }, [overlayData?.url])
+
   const hectaresToFeddan = (hectares?: number | null) =>
     typeof hectares === 'number' && Number.isFinite(hectares) ? hectares * 2.381 : null
 
@@ -224,35 +232,45 @@ export function SatelliteImageryCard() {
       setCoordinates([lng, lat])
       setZoom(16)
 
+      const bboxDelta = 0.015
+      const bounds: [number, number][] = [
+        [lng - bboxDelta, lat - bboxDelta],
+        [lng + bboxDelta, lat + bboxDelta],
+      ]
+
       try {
-        const imageryRes = await fetch('/api/eosda/image', {
+        const imageryRes = await fetch('/api/sentinel/imagery', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ latitude: lat, longitude: lng, width: 768, height: 768 }),
+          body: JSON.stringify({
+            bounds,
+            date: new Date().toISOString().split('T')[0],
+            width: 768,
+            height: 768,
+          }),
         })
 
         if (imageryRes.ok) {
-          const payload = await imageryRes.json()
-          if (payload?.url && payload?.bounds) {
-            const { north, south, east, west } = payload.bounds
-            const coordinates: [number, number][] = [
-              [west, north],
-              [east, north],
-              [east, south],
-              [west, south],
-            ]
-            setOverlayData({ url: payload.url, coordinates, capturedAt: payload.capturedAt })
-            setOverlayStatus('idle')
-          } else {
-            setOverlayData(null)
-            setOverlayStatus('error')
-          }
+          const blob = await imageryRes.blob()
+          const objectUrl = URL.createObjectURL(blob)
+          const west = bounds[0][0]
+          const south = bounds[0][1]
+          const east = bounds[1][0]
+          const north = bounds[1][1]
+          const coordinates: [number, number][] = [
+            [west, north],
+            [east, north],
+            [east, south],
+            [west, south],
+          ]
+          setOverlayData({ url: objectUrl, coordinates, capturedAt: new Date().toISOString() })
+          setOverlayStatus('idle')
         } else {
           setOverlayData(null)
           setOverlayStatus('error')
         }
       } catch (error) {
-        console.error('[SatelliteCard] EOSDA overlay failed:', error)
+        console.error('[SatelliteCard] Sentinel overlay failed:', error)
         setOverlayData(null)
         setOverlayStatus('error')
       }
@@ -348,13 +366,13 @@ export function SatelliteImageryCard() {
             </div>
 
             {overlayStatus === 'loading' && (
-              <div className="absolute top-4 left-4 rounded-full bg-black/70 px-4 py-1 text-xs text-gray-200">
-                جارٍ تحميل صورة EOSDA عالية الدقة...
-              </div>
+            <div className="absolute top-4 left-4 rounded-full bg-black/70 px-4 py-1 text-xs text-gray-200">
+              جارٍ تحميل صورة Sentinel Hub عالية الدقة...
+            </div>
             )}
             {overlayStatus === 'error' && (
               <div className="absolute top-4 left-4 rounded-full bg-red-500/30 px-4 py-1 text-xs text-red-100">
-                تعذر تحميل صورة EOSDA، تم عرض الخريطة الافتراضية.
+                تعذر تحميل صورة Sentinel Hub، تم عرض الخريطة الافتراضية.
               </div>
             )}
           </div>
@@ -390,7 +408,7 @@ export function SatelliteImageryCard() {
                 </div>
                 {overlayData?.capturedAt && (
                   <p className="text-xs text-muted-foreground">
-                    تاريخ آخر صورة EOSDA: {format(new Date(overlayData.capturedAt), 'dd MMM yyyy', { locale: ar })}
+                    تاريخ آخر صورة Sentinel Hub: {format(new Date(overlayData.capturedAt), 'dd MMM yyyy', { locale: ar })}
                   </p>
                 )}
               </div>

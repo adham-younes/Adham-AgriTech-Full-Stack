@@ -27,7 +27,7 @@ export default function CropMonitoringDetailsPage() {
   const [monitoring, setMonitoring] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [lang, setLang] = useState<"ar" | "en">("ar")
-  const [eosdaImageUrl, setEosdaImageUrl] = useState<string | null>(null)
+  const [sentinelImageUrl, setSentinelImageUrl] = useState<string | null>(null)
 
   const hectaresToFeddan = (hectares?: number | null) =>
     typeof hectares === "number" && Number.isFinite(hectares) ? hectares * 2.381 : null
@@ -65,28 +65,43 @@ export default function CropMonitoringDetailsPage() {
   }
 
   useEffect(() => {
-    async function fetchEosdaImage() {
+    async function fetchSentinelImage() {
       try {
         if (!monitoring || monitoring.satellite_image_url) return
         const lat = monitoring.fields?.latitude ?? monitoring.fields?.farms?.latitude
         const lng = monitoring.fields?.longitude ?? monitoring.fields?.farms?.longitude
         if (typeof lat !== 'number' || typeof lng !== 'number') return
 
-        const res = await fetch('/api/eosda/image', {
+        const delta = 0.015
+        const bounds = [
+          [lng - delta, lat - delta],
+          [lng + delta, lat + delta],
+        ]
+
+        const res = await fetch('/api/sentinel/imagery', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ latitude: lat, longitude: lng, width: 960, height: 540 }),
+          body: JSON.stringify({ bounds, date: new Date().toISOString().split('T')[0], width: 960, height: 540 }),
         })
         if (!res.ok) return
-        const data = await res.json()
-        if (data?.url) setEosdaImageUrl(data.url)
+        const blob = await res.blob()
+        const objectUrl = URL.createObjectURL(blob)
+        setSentinelImageUrl(objectUrl)
       } catch (err) {
-        console.error('[EOSDA] Fallback image fetch failed', err)
+        console.error('[Sentinel] Image fetch failed', err)
       }
     }
 
-    fetchEosdaImage()
+    fetchSentinelImage()
   }, [monitoring])
+
+  useEffect(() => {
+    return () => {
+      if (sentinelImageUrl?.startsWith('blob:')) {
+        URL.revokeObjectURL(sentinelImageUrl)
+      }
+    }
+  }, [sentinelImageUrl])
 
   const getHealthColor = (health: string) => {
     switch (health) {
@@ -324,12 +339,12 @@ export default function CropMonitoringDetailsPage() {
         />
       )}
 
-      {(monitoring.satellite_image_url || eosdaImageUrl) && (
+      {(monitoring.satellite_image_url || sentinelImageUrl) && (
         <Card className="p-6">
           <h2 className="text-xl font-bold mb-4">{t[lang].satelliteImage}</h2>
           <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-muted">
             <Image
-              src={monitoring.satellite_image_url || eosdaImageUrl || "/placeholder.svg"}
+              src={monitoring.satellite_image_url || sentinelImageUrl || "/placeholder.svg"}
               alt="Satellite imagery"
               fill
               className="object-cover"

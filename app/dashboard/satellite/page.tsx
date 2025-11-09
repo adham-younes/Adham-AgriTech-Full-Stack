@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { FarmAnalyticsMap, type FarmAnalyticsFeature } from "@/components/maps/farm-analytics-map"
+import { AdvancedSatelliteDashboard } from "@/components/advanced-satellite-dashboard"
 import { useTranslation } from "@/lib/i18n/use-language"
 
 const FEDDAN_PER_HECTARE = 2.381
@@ -194,7 +195,7 @@ export default function SatellitePage() {
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [requiresLogin, setRequiresLogin] = useState(false)
-  const [provider, setProvider] = useState<"eosda" | "copernicus" | "auto">("eosda")
+  const [provider, setProvider] = useState<"sentinel" | "eosda" | "copernicus" | "auto">("sentinel")
 
   const supabase = useMemo(() => {
     try {
@@ -396,6 +397,7 @@ export default function SatellitePage() {
               value={provider}
               onChange={(e) => setProvider(e.target.value as any)}
             >
+              <option value="sentinel">{language === "ar" ? "سنتينل هب" : "Sentinel Hub"}</option>
               <option value="eosda">EOSDA</option>
               <option value="auto">Auto</option>
             </select>
@@ -606,6 +608,11 @@ export default function SatellitePage() {
           </div>
         </CardContent>
       </Card>
+      </div>
+
+      <section className="mt-4">
+        <AdvancedSatelliteDashboard />
+      </section>
     </div>
   )
 }
