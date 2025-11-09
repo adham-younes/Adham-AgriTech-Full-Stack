@@ -57,12 +57,16 @@ const TOKEN_REFRESH_BUFFER = 1000 * 30 // 30 seconds
 
 function getEOSDAConfig() {
   const trim = (v?: string) => (typeof v === "string" ? v.trim() : v)
+  const modeEnv = (trim(process.env.EOSDA_API_MODE) || "").toLowerCase()
+  const mode: "connect" | "stac" = modeEnv === "connect" ? "connect" : "stac"
   const apiKey = trim(process.env.EOSDA_API_KEY) as string | undefined
-  const apiBaseUrl = (trim(process.env.EOSDA_API_BASE_URL) || "https://api.eos.com/api/data/v1") as string
+  const defaultBase = mode === "connect" ? "https://api-connect.eos.com" : "https://api.eos.com/api/data/v1"
+  const apiBaseUrl = (trim(process.env.EOSDA_API_BASE_URL) || defaultBase) as string
 
   return {
     apiKey,
     apiBaseUrl,
+    mode,
     isValid: Boolean(apiKey),
   }
 }
@@ -150,8 +154,10 @@ async function requestFromEOSDA<T>(
     ...rest,
     headers: {
       "Content-Type": "application/json",
-      // Use X-Api-Key only; avoid Authorization header to satisfy EOSDA auth expectations
+      // Prefer explicit x-api-key header; some gateways are picky about header casing
+      "x-api-key": token,
       "X-Api-Key": token,
+      Accept: "application/json",
       ...headersInit,
     },
     cache: rest.cache ?? "no-store",
@@ -171,6 +177,75 @@ async function requestFromEOSDA<T>(
   return (await response.json()) as T
 }
 
+// -------------------------------
+// Connect-mode helpers
+// -------------------------------
+function makeTinyPolygonAround(lat: number, lon: number, delta = 0.01) {
+  const ring: [number, number][] = [
+    [lon - delta, lat - delta],
+    [lon + delta, lat - delta],
+    [lon + delta, lat + delta],
+    [lon - delta, lat + delta],
+    [lon - delta, lat - delta],
+  ]
+  return { type: "Polygon", coordinates: [ring] } as {
+    type: "Polygon"
+    coordinates: [Array<[number, number]>]
+  }
+}
+
+function toBBoxFromCenter(lat: number, lon: number, delta = 0.01) {
+  const west = lon - delta
+  const east = lon + delta
+  const south = lat - delta
+  const north = lat + delta
+  return { west, east, south, north }
+}
+
+async function connectSearchViewId(args: {
+  latitude: number
+  longitude: number
+  startDate?: string
+  endDate?: string
+  cloudCoverage?: number
+}): Promise<{ viewId: string | null; cloud?: number; date?: string }> {
+  const { latitude, longitude, startDate, endDate, cloudCoverage } = args
+  const geom = makeTinyPolygonAround(latitude, longitude)
+  const payloadBase = {
+    fields: ["sceneID", "cloudCoverage", "tms", "date"],
+    limit: 1,
+    page: 1,
+    search: {
+      date: startDate && endDate ? { from: startDate, to: endDate } : undefined,
+      cloudCoverage: typeof cloudCoverage === "number" ? { from: 0, to: cloudCoverage } : undefined,
+      shapeRelation: "INTERSECTS",
+      shape: geom,
+    },
+    sort: { date: "desc" as const },
+  }
+
+  const datasets = [
+    "/api/lms/search/v2/sentinel2l2a",
+    "/api/lms/search/v2/sentinel2",
+  ]
+
+  for (const path of datasets) {
+    try {
+      const res = await requestFromEOSDA<{
+        results?: Array<{ view_id?: string; cloudCoverage?: number; date?: string }>
+      }>(path, { method: "POST", body: JSON.stringify(payloadBase) })
+      const first = res?.results?.[0]
+      if (first?.view_id) {
+        return { viewId: first.view_id, cloud: first.cloudCoverage, date: first.date }
+      }
+    } catch {
+      // try next
+    }
+  }
+
+  return { viewId: null }
+}
+
 export async function fetchEOSDASatelliteImage({
   center,
   zoom = 15,
@@ -180,34 +255,105 @@ export async function fetchEOSDASatelliteImage({
   cloudCoverage
 }: EOSDASatelliteImageRequest): Promise<EOSDASatelliteImageResponse> {
   try {
+    const { mode } = getEOSDAConfig()
+
+    if (mode === "connect") {
+      const found = await connectSearchViewId({
+        latitude: center.latitude,
+        longitude: center.longitude,
+        startDate,
+        endDate,
+        cloudCoverage,
+      })
+
+      if (!found.viewId) {
+        throw new Error('No satellite scenes found (connect)')
+      }
+
+      const bbox = toBBoxFromCenter(center.latitude, center.longitude, 0.01)
+      const bboxParam = `${bbox.west};${bbox.east};4326/${bbox.south};${bbox.north};4326`
+      const bands = 'B04,B03,B02'
+      const query = new URLSearchParams({
+        viewId: found.viewId,
+        bands,
+        zoom: String(10),
+        bbox: bboxParam,
+        width: String(size.width),
+        height: String(size.height),
+        calibrate: '1',
+      })
+
+      return {
+        id: found.viewId,
+        url: `/api/eosda/proxy?${query.toString()}`,
+        bounds: { north: bbox.north, south: bbox.south, east: bbox.east, west: bbox.west },
+        cloudCoverage: found.cloud,
+        capturedAt: found.date,
+        source: 'eosda-connect',
+      }
+    }
+
     // Search for satellite scenes
-    const searchResponse = await requestFromEOSDA<{
-      data: Array<{
-        id: string
-        attributes: {
-          datetime: string
-          cloud_cover?: number
-          bbox?: number[]
-        }
-      }>
-    }>('/search', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        geometry: {
-          type: 'Point',
-          coordinates: [center.longitude, center.latitude]
-        },
-        datetime: startDate && endDate ? `${startDate}/${endDate}` : undefined,
-        collections: ['sentinel-2-l2a'],
-        limit: 1,
-        query: {
-          'eo:cloud_cover': cloudCoverage ? { lte: cloudCoverage } : undefined
-        }
-      }),
-    })
+    const searchResponse = await (async () => {
+      try {
+        return await requestFromEOSDA<{
+          data: Array<{
+            id: string
+            attributes: {
+              datetime: string
+              cloud_cover?: number
+              bbox?: number[]
+            }
+          }>
+        }>("/search", {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            geometry: {
+              type: 'Point',
+              coordinates: [center.longitude, center.latitude]
+            },
+            datetime: startDate && endDate ? `${startDate}/${endDate}` : undefined,
+            collections: ['sentinel-2-l2a'],
+            limit: 1,
+            query: {
+              'eo:cloud_cover': cloudCoverage ? { lte: cloudCoverage } : undefined
+            }
+          }),
+        })
+      } catch (primaryErr) {
+        // Fallback to STAC search path commonly used by providers
+        return await requestFromEOSDA<{
+          data: Array<{
+            id: string
+            attributes: {
+              datetime: string
+              cloud_cover?: number
+              bbox?: number[]
+            }
+          }>
+        }>("/stac/search", {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            geometry: {
+              type: 'Point',
+              coordinates: [center.longitude, center.latitude]
+            },
+            datetime: startDate && endDate ? `${startDate}/${endDate}` : undefined,
+            collections: ['sentinel-2-l2a'],
+            limit: 1,
+            query: {
+              'eo:cloud_cover': cloudCoverage ? { lte: cloudCoverage } : undefined
+            }
+          }),
+        })
+      }
+    })()
 
     if (!searchResponse.data || searchResponse.data.length === 0) {
       throw new Error('No satellite scenes found')
@@ -216,22 +362,44 @@ export async function fetchEOSDASatelliteImage({
     const scene = searchResponse.data[0]
 
     // Get imagery for the scene
-    const imageryResponse = await requestFromEOSDA<{
-      data: {
-        image_url: string
-        bounds: number[]
-        datetime: string
-        resolution?: number
-        cloud_cover?: number
+    const imageryResponse = await (async () => {
+      try {
+        return await requestFromEOSDA<{
+          data: {
+            image_url: string
+            bounds: number[]
+            datetime: string
+            resolution?: number
+            cloud_cover?: number
+          }
+        }>(`/imagery/${scene.id}`, {
+          query: {
+            format: 'png',
+            width: size.width.toString(),
+            height: size.height.toString(),
+            bbox: `${center.longitude - 0.01},${center.latitude - 0.01},${center.longitude + 0.01},${center.latitude + 0.01}`
+          }
+        })
+      } catch (primaryErr) {
+        // Fallback to alternate render path
+        return await requestFromEOSDA<{
+          data: {
+            image_url: string
+            bounds: number[]
+            datetime: string
+            resolution?: number
+            cloud_cover?: number
+          }
+        }>(`/render/${scene.id}`, {
+          query: {
+            format: 'png',
+            width: size.width.toString(),
+            height: size.height.toString(),
+            bbox: `${center.longitude - 0.01},${center.latitude - 0.01},${center.longitude + 0.01},${center.latitude + 0.01}`
+          }
+        })
       }
-    }>(`/imagery/${scene.id}`, {
-      query: {
-        format: 'png',
-        width: size.width.toString(),
-        height: size.height.toString(),
-        bbox: `${center.longitude - 0.01},${center.latitude - 0.01},${center.longitude + 0.01},${center.latitude + 0.01}`
-      }
-    })
+    })()
 
     const [west, south, east, north] = imageryResponse.data.bounds
 
@@ -263,35 +431,133 @@ export async function fetchEOSDANDVI(
   options?: { onResponse?: (meta: EOSDAResponseMeta) => void },
 ): Promise<EOSDANDVIResponse> {
   try {
-    // Get NDVI statistics
-    const statsResponse = await requestFromEOSDA<{
-      data: {
-        ndvi_map_url: string
-        statistics: {
-          mean: number
-          min: number
-          max: number
-        }
-        bounds: number[]
-        datetime: string
-      }
-    }>('/statistics/ndvi', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        geometry: {
-          type: 'Point',
-          coordinates: [center.longitude, center.latitude]
+    const { mode } = getEOSDAConfig()
+
+    if (mode === 'connect') {
+      const geom = makeTinyPolygonAround(center.latitude, center.longitude)
+      const body = {
+        type: 'mt_stats',
+        params: {
+          bm_type: 'NDVI',
+          date_start: startDate ? startDate.toISOString().slice(0, 10) : undefined,
+          date_end: endDate ? endDate.toISOString().slice(0, 10) : undefined,
+          geometry: geom,
+          sensors: ['sentinel2'],
+          limit: 10,
         },
-        datetime: startDate && endDate
-          ? `${startDate.toISOString()}/${endDate.toISOString()}`
-          : undefined,
-        collections: ['sentinel-2-l2a']
-      }),
-      onResponse: options?.onResponse,
-    })
+      }
+
+      const created = await requestFromEOSDA<{ status: string; task_id?: string }>(
+        '/api/gdw/api',
+        { method: 'POST', body: JSON.stringify(body), onResponse: options?.onResponse },
+      )
+
+      if (!created.task_id) throw new Error('NDVI task creation failed')
+
+      const result = await requestFromEOSDA<{
+        result?: Array<{ date?: string; indexes?: { NDVI?: { average?: number } } }>
+      }>(`/api/gdw/api/${created.task_id}`)
+
+      const entry = result?.result?.[0]
+      const mean = entry?.indexes?.NDVI?.average
+      if (typeof mean !== 'number') throw new Error('NDVI result unavailable (connect)')
+
+      return {
+        id: entry?.date,
+        url: '',
+        ndvi_value: mean,
+        statistics: { mean },
+        bounds: undefined,
+        date: entry?.date || new Date().toISOString(),
+      }
+    }
+
+    // Get NDVI statistics
+    const statsResponse = await (async () => {
+      try {
+        return await requestFromEOSDA<{
+          data: {
+            ndvi_map_url: string
+            statistics: {
+              mean: number
+              min: number
+              max: number
+            }
+            bounds: number[]
+            datetime: string
+          }
+        }>("/statistics/ndvi", {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            geometry: {
+              type: 'Point',
+              coordinates: [center.longitude, center.latitude]
+            },
+            datetime: startDate && endDate
+              ? `${startDate.toISOString()}/${endDate.toISOString()}`
+              : undefined,
+            collections: ['sentinel-2-l2a']
+          }),
+          onResponse: options?.onResponse,
+        })
+      } catch (primaryErr) {
+        // Fallback NDVI paths commonly used by EOSDA-like services
+        try {
+          return await requestFromEOSDA<{
+            data: {
+              ndvi_map_url: string
+              statistics: { mean: number; min: number; max: number }
+              bounds: number[]
+              datetime: string
+            }
+          }>("/indices/ndvi", {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              geometry: {
+                type: 'Point',
+                coordinates: [center.longitude, center.latitude]
+              },
+              datetime: startDate && endDate
+                ? `${startDate.toISOString()}/${endDate.toISOString()}`
+                : undefined,
+              collections: ['sentinel-2-l2a']
+            }),
+            onResponse: options?.onResponse,
+          })
+        } catch (secondaryErr) {
+          return await requestFromEOSDA<{
+            data: {
+              ndvi_map_url: string
+              statistics: { mean: number; min: number; max: number }
+              bounds: number[]
+              datetime: string
+            }
+          }>("/statistics/index/ndvi", {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              geometry: {
+                type: 'Point',
+                coordinates: [center.longitude, center.latitude]
+              },
+              datetime: startDate && endDate
+                ? `${startDate.toISOString()}/${endDate.toISOString()}`
+                : undefined,
+              collections: ['sentinel-2-l2a']
+            }),
+            onResponse: options?.onResponse,
+          })
+        }
+      }
+    })()
 
     const [west, south, east, north] = statsResponse.data.bounds
 

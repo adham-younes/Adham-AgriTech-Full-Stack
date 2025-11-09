@@ -134,9 +134,11 @@ export function SatelliteMap({
 
   // Get attribution based on current provider
   const getAttribution = () => {
-    return satelliteProvider === 'eosda' && EOSDA_TILE_URL
-      ? '&copy; <a href="https://eosda.com/">EOSDA</a>'
-      : '&copy; <a href="https://www.esri.com/">Esri</a>'
+    if (satelliteProvider === 'eosda' && EOSDA_TILE_URL) {
+      return '&copy; <a href="https://eosda.com/">EOS Data Analytics</a>'
+    }
+    // Standard Esri World Imagery attribution
+    return 'Imagery &copy; Esri, Maxar, Earthstar Geographics'
   }
 
   const labels = {

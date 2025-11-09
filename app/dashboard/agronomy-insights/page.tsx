@@ -83,24 +83,89 @@ const sensorReadings = {
 
 export default function AgronomyInsightsPage() {
   const [activeField, setActiveField] = useState(sensorNetworks[0])
+  const [lang, setLang] = useState<"ar" | "en">("ar")
 
-  const canopyScore = useMemo(() => {
-    return Math.round((activeField.soilMoisture / 60) * 100)
-  }, [activeField.soilMoisture])
+  const t = {
+    ar: {
+      pageTitle: "تحليلات زراعية",
+      subtitle: "رؤى زراعية فورية مدعومة ببيانات المستشعرات وصور الأقمار الصناعية وتنبؤات الذكاء الاصطناعي.",
+      generate: "إنشاء توصية جديدة",
+      updatedAgo: "تم التحديث منذ 5 دقائق",
+      aiRecs: "توصيات بالذكاء الاصطناعي",
+      aiRecsDesc: "نماذج مدمجة تجمع بين المستشعرات الأرضية وشرائط الأقمار الصناعية والتنبؤات الموسمية.",
+      sensorNetwork: "شبكة المستشعرات",
+      sensorSelect: "اختر حقلاً لمراجعة حالة القياسات والتنبيهات.",
+      alerts: (n: number) => (n === 1 ? "1 تنبيه" : `${n} تنبيهات`),
+      stable: "مستقر",
+      soilCanopy: (m: number, c: number) => `رطوبة التربة ${m}% · حرارة الغطاء ${c.toFixed(1)}°م`,
+      canopyHealth: "درجة صحة الغطاء النباتي",
+      canopyNote: "حُسبت باستخدام تدرجات NDVI ورطوبة الورق وبيانات البخر-نتح.",
+      wxVeg: "الطقس واتجاه الغطاء النباتي",
+      wxVegDesc: (name: string) => `مركب NDVI أسبوعي متوافق مع رصد الطقس الموضعي لحقل ${name}.`,
+      vegNote: "أُعيد معايرة خط الأساس لمؤشر الغطاء باستخدام حزم Sentinel‑2 (8/4/3) وقياسات أرضية.",
+      streams: "بيانات القياسات",
+      streamsDesc: "قارن ملخصات المستشعرات اليومية للرطوبة وحرارة الغطاء والموصلية.",
+      tabs: { moisture: "الرطوبة", temperature: "حرارة الغطاء", conductivity: "الموصلية" },
+      day: (i: number) => `اليوم ${i}`,
+      confidence: (p: number) => `${p}% ثقة`,
+      howToTitle: "طريقة الاستخدام",
+      howToSteps: [
+        "اختر حقلاً من شبكة المستشعرات لعرض حالته.",
+        "راجع التوصيات الذكية وحدد إجراءات الري/التغذية.",
+        "استخدم التبويبات لمقارنة قراءات الرطوبة والحرارة والموصلية عبر الأيام.",
+      ],
+      langToggle: "EN",
+    },
+    en: {
+      pageTitle: "Agronomy Intelligence",
+      subtitle: "Real‑time agronomic insights powered by sensor telemetry, satellite imagery, and AI forecasting.",
+      generate: "Generate New Insight",
+      updatedAgo: "Updated 5 minutes ago",
+      aiRecs: "AI Recommendations",
+      aiRecsDesc: "Blended models combining ground sensors, satellite bands, and seasonal AI forecasting.",
+      sensorNetwork: "Sensor Network",
+      sensorSelect: "Select a field to review telemetry status and anomalies.",
+      alerts: (n: number) => `${n} alerts`,
+      stable: "Stable",
+      soilCanopy: (m: number, c: number) => `Soil moisture ${m}% · Canopy ${c.toFixed(1)}°C`,
+      canopyHealth: "Canopy health score",
+      canopyNote: "Calculated using NDVI gradients, leaf wetness, and evapotranspiration data.",
+      wxVeg: "Weather & Vegetation Trend",
+      wxVegDesc: (name: string) => `Weekly NDVI composite aligned with hyper‑local weather observations for ${name}.`,
+      vegNote: "Vegetation index baseline recalibrated using Sentinel‑2 bands 8/4/3 and ground spectral readings.",
+      streams: "Telemetry Streams",
+      streamsDesc: "Compare daily sensor summaries across moisture, canopy temperature, and EC.",
+      tabs: { moisture: "Moisture", temperature: "Canopy Temp", conductivity: "EC" },
+      day: (i: number) => `Day ${i}`,
+      confidence: (p: number) => `${p}% confidence`,
+      howToTitle: "How to use",
+      howToSteps: [
+        "Pick a field from Sensor Network to focus the view.",
+        "Read AI recommendations and decide irrigation/nutrition actions.",
+        "Use tabs to compare moisture, canopy temperature, and EC across days.",
+      ],
+      langToggle: "ع",
+    },
+  }
+
+  const canopyScore = useMemo(() => Math.round((activeField.soilMoisture / 60) * 100), [activeField.soilMoisture])
 
   return (
     <div className="space-y-8 p-6 sm:p-8">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h1 className="text-3xl font-bold sm:text-4xl">Agronomy Intelligence</h1>
-          <p className="text-muted-foreground">
-            Real-time agronomic insights powered by sensor telemetry, satellite imagery, and AI forecasting.
-          </p>
+          <h1 className="text-3xl font-bold sm:text-4xl">{t[lang].pageTitle}</h1>
+          <p className="text-muted-foreground">{t[lang].subtitle}</p>
         </div>
-        <Button className="gap-2" variant="outline">
-          <Sparkles className="h-4 w-4" />
-          Generate New Insight
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" className="gap-2" onClick={() => setLang(lang === "ar" ? "en" : "ar")}> 
+            {t[lang].langToggle}
+          </Button>
+          <Button className="gap-2" variant="outline">
+            <Sparkles className="h-4 w-4" />
+            {t[lang].generate}
+          </Button>
+        </div>
       </header>
 
       <section className="grid gap-6 lg:grid-cols-3">
@@ -109,33 +174,34 @@ export default function AgronomyInsightsPage() {
             <div>
               <CardTitle className="flex items-center gap-2 text-xl">
                 <BrainCircuit className="h-5 w-5 text-primary" />
-                AI Recommendations
+                {t[lang].aiRecs}
               </CardTitle>
-              <CardDescription>
-                Blended models combining ground sensors, ESD satellite bands, and seasonal AI forecasting.
-              </CardDescription>
+              <CardDescription>{t[lang].aiRecsDesc}</CardDescription>
             </div>
             <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-400">
-              Updated 5 minutes ago
+              {t[lang].updatedAgo}
             </Badge>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-3">
             <InsightCard
-              title="Irrigation"
+              title={lang === "ar" ? "الري" : "Irrigation"}
               description={agronomyInsights.irrigation.recommendation}
               confidence={agronomyInsights.irrigation.confidence}
+              confidenceLabel={t[lang].confidence(agronomyInsights.irrigation.confidence)}
               icon={<Droplets className="h-5 w-5" />}
             />
             <InsightCard
-              title="Nutrition"
+              title={lang === "ar" ? "التغذية" : "Nutrition"}
               description={agronomyInsights.nutrition.recommendation}
               confidence={agronomyInsights.nutrition.confidence}
+              confidenceLabel={t[lang].confidence(agronomyInsights.nutrition.confidence)}
               icon={<Leaf className="h-5 w-5" />}
             />
             <InsightCard
-              title="Disease Risk"
+              title={lang === "ar" ? "مخاطر الأمراض" : "Disease Risk"}
               description={agronomyInsights.disease.recommendation}
               confidence={agronomyInsights.disease.confidence}
+              confidenceLabel={t[lang].confidence(agronomyInsights.disease.confidence)}
               icon={<Activity className="h-5 w-5" />}
             />
           </CardContent>
@@ -145,9 +211,9 @@ export default function AgronomyInsightsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <RadioTower className="h-5 w-5 text-primary" />
-              Sensor Network
+              {t[lang].sensorNetwork}
             </CardTitle>
-            <CardDescription>Select a field to review telemetry status and anomalies.</CardDescription>
+            <CardDescription>{t[lang].sensorSelect}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
@@ -165,21 +231,19 @@ export default function AgronomyInsightsPage() {
                   <div className="flex items-center justify-between">
                     <span className="font-semibold">{field.name}</span>
                     <Badge variant="outline" className="border-transparent bg-emerald-500/10 text-emerald-400">
-                      {field.anomalies.length ? `${field.anomalies.length} alerts` : "Stable"}
+                      {field.anomalies.length ? t[lang].alerts(field.anomalies.length) : t[lang].stable}
                     </Badge>
                   </div>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Soil moisture {field.soilMoisture}% · Canopy {field.canopyTemp.toFixed(1)}°C
+                    {t[lang].soilCanopy(field.soilMoisture, field.canopyTemp)}
                   </p>
                 </button>
               ))}
             </div>
             <div className="rounded-xl border border-primary/30 bg-primary/10 p-4">
-              <p className="text-sm font-medium text-primary">Canopy health score</p>
+              <p className="text-sm font-medium text-primary">{t[lang].canopyHealth}</p>
               <p className="mt-2 text-3xl font-bold text-primary">{canopyScore}%</p>
-              <p className="mt-1 text-xs text-primary/80">
-                Calculated using NDVI gradients, leaf wetness, and evapotranspiration data.
-              </p>
+              <p className="mt-1 text-xs text-primary/80">{t[lang].canopyNote}</p>
             </div>
           </CardContent>
         </Card>
@@ -190,11 +254,9 @@ export default function AgronomyInsightsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <CloudSunRain className="h-5 w-5 text-primary" />
-              Weather & Vegetation Trend
+              {t[lang].wxVeg}
             </CardTitle>
-            <CardDescription>
-              Weekly NDVI composite aligned with hyper-local weather observations for {activeField.name}.
-            </CardDescription>
+            <CardDescription>{t[lang].wxVegDesc(activeField.name)}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-end gap-4">
@@ -208,9 +270,7 @@ export default function AgronomyInsightsPage() {
                 </div>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground">
-              Vegetation index baseline recalibrated using Sentinel-2 bands 8/4/3 and on-ground spectral readings.
-            </p>
+            <p className="text-xs text-muted-foreground">{t[lang].vegNote}</p>
           </CardContent>
         </Card>
 
@@ -218,27 +278,47 @@ export default function AgronomyInsightsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <TrendingUp className="h-5 w-5 text-primary" />
-              Telemetry Streams
+              {t[lang].streams}
             </CardTitle>
-            <CardDescription>Compare daily sensor summaries across moisture, canopy temperature, and EC.</CardDescription>
+            <CardDescription>{t[lang].streamsDesc}</CardDescription>
           </CardHeader>
           <CardContent>
             <Tabs defaultValue="moisture" className="space-y-4">
               <TabsList className="grid grid-cols-3">
-                <TabsTrigger value="moisture">Moisture</TabsTrigger>
-                <TabsTrigger value="temperature">Canopy Temp</TabsTrigger>
-                <TabsTrigger value="conductivity">EC</TabsTrigger>
+                <TabsTrigger value="moisture">{t[lang].tabs.moisture}</TabsTrigger>
+                <TabsTrigger value="temperature">{t[lang].tabs.temperature}</TabsTrigger>
+                <TabsTrigger value="conductivity">{t[lang].tabs.conductivity}</TabsTrigger>
               </TabsList>
               <TabsContent value="moisture">
-                <StreamList unit="%" data={sensorReadings.moisture} />
+                <StreamList unit="%" data={sensorReadings.moisture} dayLabel={t[lang].day} />
               </TabsContent>
               <TabsContent value="temperature">
-                <StreamList unit="°C" data={sensorReadings.temperature} />
+                <StreamList unit="°C" data={sensorReadings.temperature} dayLabel={t[lang].day} />
               </TabsContent>
               <TabsContent value="conductivity">
-                <StreamList unit="dS/m" data={sensorReadings.conductivity} />
+                <StreamList unit="dS/m" data={sensorReadings.conductivity} dayLabel={t[lang].day} />
               </TabsContent>
             </Tabs>
+          </CardContent>
+        </Card>
+      </section>
+
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle>{t[lang].howToTitle}</CardTitle>
+            <CardDescription>
+              {lang === "ar"
+                ? "ملخص سريع لاستخدام التحليلات لاتخاذ قرارات عملية"
+                : "Quick guide to use analytics for actionable decisions"}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="list-disc space-y-2 pl-6 text-sm text-muted-foreground">
+              {t[lang].howToSteps.map((s, i) => (
+                <li key={i}>{s}</li>
+              ))}
+            </ul>
           </CardContent>
         </Card>
       </section>
@@ -250,11 +330,13 @@ function InsightCard({
   title,
   description,
   confidence,
+  confidenceLabel,
   icon,
 }: {
   title: string
   description: string
   confidence: number
+  confidenceLabel: string
   icon: React.ReactNode
 }) {
   return (
@@ -265,7 +347,7 @@ function InsightCard({
           <span className="font-semibold">{title}</span>
         </div>
         <Badge variant="outline" className="border-primary/40 text-primary">
-          {confidence}% confidence
+          {confidenceLabel}
         </Badge>
       </div>
       <p className="text-sm text-muted-foreground">{description}</p>
@@ -273,7 +355,7 @@ function InsightCard({
   )
 }
 
-function StreamList({ data, unit }: { data: number[]; unit: string }) {
+function StreamList({ data, unit, dayLabel }: { data: number[]; unit: string; dayLabel: (i: number) => string }) {
   return (
     <div className="grid gap-2 sm:grid-cols-2">
       {data.map((value, index) => (
@@ -281,7 +363,7 @@ function StreamList({ data, unit }: { data: number[]; unit: string }) {
           key={index}
           className="flex items-center justify-between rounded-xl border border-border/60 bg-muted/20 px-3 py-2 text-sm"
         >
-          <span className="text-muted-foreground">Day {index + 1}</span>
+          <span className="text-muted-foreground">{dayLabel(index + 1)}</span>
           <span className="font-semibold text-primary">
             {value}
             {unit}
