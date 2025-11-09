@@ -83,6 +83,13 @@
     "profile": "Profile",
     "settings": "Settings"
   },
+  "navigation_groups": {
+    "overview": "Overview",
+    "operations": "Field Operations",
+    "insights": "Insights",
+    "engagement": "Engagement",
+    "platform": "Platform"
+  },
   "branding": {
     "name": "Adham AgriTech",
     "tagline": "Smart Agriculture Platform"
@@ -320,6 +327,10 @@
     "chat_history": "Chat History",
     "recent_chats": "Recent chats",
     "no_history": "No chat history yet",
+    "history_toggle": {
+      "show": "Show recent chats",
+      "hide": "Hide recent chats"
+    },
     "recommendations": "Recommendations",
     "diagnosis": "Diagnosis",
     "advice": "Advice",
@@ -372,6 +383,7 @@
       "issues": "Issue Detection",
       "export": "Export Data"
     },
+    "ndvi_missing": "No NDVI readings yet for this field. Capture a crop monitoring pass or request new EOSDA imagery to unlock vegetation insights.",
     "summary": {
       "fields": "Fields monitored",
       "health": "Average health",
@@ -403,6 +415,7 @@
       "satellite_copernicus": "Satellite (Copernicus)",
       "satellite_eosda": "Satellite (EOSDA)"
     },
+    "sensors_hint": "Set SENSOR_HUB_API_URL and SENSOR_HUB_API_KEY (Project → Settings → Environment Variables) then redeploy or trigger a new health check.",
     "timeline": "Execution timeline",
     "timeline_empty": "No recent checks yet"
   },

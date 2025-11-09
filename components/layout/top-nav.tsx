@@ -2,13 +2,15 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Sprout } from "lucide-react"
+import { Sprout, Menu, X } from "lucide-react"
+import { useState } from "react"
 import { useTranslation } from "@/lib/i18n/use-language"
 
 export function TopNav() {
   const pathname = usePathname()
-  const { t, language } = useTranslation()
+  const { t, language, toggleLanguage } = useTranslation()
   const isDashboard = pathname?.startsWith("/dashboard")
+  const [open, setOpen] = useState(false)
 
   if (isDashboard) return null
 
@@ -34,6 +36,7 @@ export function TopNav() {
           <span className="text-base sm:text-lg font-semibold">{t("branding.name")}</span>
         </Link>
 
+        {/* Desktop nav */}
         <nav className="hidden md:flex items-center gap-4 text-sm">
           {links.filter(Boolean).map((item) => (
             <Link
@@ -46,8 +49,56 @@ export function TopNav() {
               {item!.label}
             </Link>
           ))}
+          <button
+            type="button"
+            onClick={toggleLanguage}
+            className="ml-2 rounded-md border border-white/10 px-2 py-1 text-xs text-white/80 hover:text-primary"
+            aria-label={language === "ar" ? "English" : "العربية"}
+          >
+            {language === "ar" ? "EN" : "ع"}
+          </button>
         </nav>
+
+        {/* Mobile toggles */}
+        <div className="md:hidden flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleLanguage}
+            className="rounded-md border border-white/10 px-2 py-1 text-xs text-white/80 hover:text-primary"
+            aria-label={language === "ar" ? "English" : "العربية"}
+          >
+            {language === "ar" ? "EN" : "ع"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            className="rounded-md border border-white/10 p-2 text-white/80 hover:text-primary"
+            aria-label={open ? (language === "ar" ? "إغلاق القائمة" : "Close menu") : (language === "ar" ? "فتح القائمة" : "Open menu")}
+          >
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
+
+      {/* Mobile menu panel */}
+      {open && (
+        <div className="md:hidden border-t border-white/10 bg-black/85 backdrop-blur-xl">
+          <nav className="mx-auto max-w-7xl px-4 py-3 flex flex-col gap-2 text-sm">
+            {links.filter(Boolean).map((item) => (
+              <Link
+                key={item!.href}
+                href={item!.href}
+                onClick={() => setOpen(false)}
+                className={`rounded-md px-3 py-2 transition-colors hover:text-primary ${
+                  pathname === item!.href ? "text-primary" : "text-white/80"
+                }`}
+              >
+                {item!.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+      )}
     </header>
   )
 }

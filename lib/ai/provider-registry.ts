@@ -43,9 +43,12 @@ export class AIProviderRegistry {
   private initializeProviders() {
     const providers: AIProvider[] = []
 
-    if (process.env.GROQ_API_KEY) {
-      const groqClient = createGroq({ apiKey: process.env.GROQ_API_KEY })
-      const groqModel = process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile"
+    const trim = (v?: string) => (typeof v === "string" ? v.trim() : v)
+
+    if (trim(process.env.GROQ_API_KEY)) {
+      const groqKey = trim(process.env.GROQ_API_KEY) as string
+      const groqClient = createGroq({ apiKey: groqKey })
+      const groqModel = trim(process.env.GROQ_MODEL) || "llama-3.3-70b-versatile"
       providers.push({
         id: "groq",
         name: "Groq",
@@ -56,11 +59,12 @@ export class AIProviderRegistry {
       })
     }
 
-    if (process.env.XAI_API_KEY) {
-      const xaiModel = process.env.XAI_MODEL ?? "grok-2-latest"
+    if (trim(process.env.XAI_API_KEY)) {
+      const xaiKey = trim(process.env.XAI_API_KEY) as string
+      const xaiModel = trim(process.env.XAI_MODEL) || "grok-2-latest"
       const xaiClient = createOpenAI({
-        apiKey: process.env.XAI_API_KEY,
-        baseURL: process.env.XAI_BASE_URL || "https://api.x.ai/v1",
+        apiKey: xaiKey,
+        baseURL: trim(process.env.XAI_BASE_URL) || "https://api.x.ai/v1",
       })
       providers.push({
         id: "xai",
@@ -72,9 +76,10 @@ export class AIProviderRegistry {
       })
     }
 
-    if (process.env.OPENAI_API_KEY) {
-      const openaiClient = createOpenAI({ apiKey: process.env.OPENAI_API_KEY })
-      const openaiModel = process.env.OPENAI_MODEL ?? "gpt-4o-mini"
+    if (trim(process.env.OPENAI_API_KEY)) {
+      const openaiKey = trim(process.env.OPENAI_API_KEY) as string
+      const openaiClient = createOpenAI({ apiKey: openaiKey })
+      const openaiModel = trim(process.env.OPENAI_MODEL) || "gpt-4o-mini"
       providers.push({
         id: "openai",
         name: "OpenAI",
@@ -85,9 +90,10 @@ export class AIProviderRegistry {
       })
     }
 
-    if (process.env.GOOGLE_AI_API_KEY) {
-      const googleClient = createGoogleGenerativeAI({ apiKey: process.env.GOOGLE_AI_API_KEY })
-      const googleModel = process.env.GOOGLE_AI_MODEL ?? "gemini-1.5-pro-latest"
+    if (trim(process.env.GOOGLE_AI_API_KEY)) {
+      const googleKey = trim(process.env.GOOGLE_AI_API_KEY) as string
+      const googleClient = createGoogleGenerativeAI({ apiKey: googleKey })
+      const googleModel = trim(process.env.GOOGLE_AI_MODEL) || "gemini-1.5-pro-latest"
       providers.push({
         id: "google",
         name: "Google Gemini",
@@ -101,12 +107,13 @@ export class AIProviderRegistry {
     // Allow operator to control provider priority without code changes
     // AI_PROVIDER_ORDER: comma-separated ids e.g. "xai,groq,openai,google"
     // AI_PRIMARY_PROVIDER: single id e.g. "xai"
-    const orderEnv = (process.env.AI_PROVIDER_ORDER || process.env.NEXT_PUBLIC_AI_PROVIDER_ORDER || "")
+    const orderEnv = (trim(process.env.AI_PROVIDER_ORDER) || trim(process.env.NEXT_PUBLIC_AI_PROVIDER_ORDER) || "")
       .toLowerCase()
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean)
-    const primaryEnv = (process.env.AI_PRIMARY_PROVIDER || process.env.NEXT_PUBLIC_AI_PRIMARY_PROVIDER || "").toLowerCase()
+    const primaryEnv = (trim(process.env.AI_PRIMARY_PROVIDER) || trim(process.env.NEXT_PUBLIC_AI_PRIMARY_PROVIDER) || "")
+      .toLowerCase()
 
     if (orderEnv.length > 0) {
       providers.sort((a, b) => {

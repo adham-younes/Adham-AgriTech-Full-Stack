@@ -28,29 +28,66 @@ interface SidebarProps {
   profile: any
 }
 
-const baseNavigation = [
-  { translationKey: "navigation.dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { translationKey: "navigation.satellite", href: "/dashboard/satellite", icon: Satellite },
-  { translationKey: "navigation.farms", href: "/dashboard/farms", icon: Sprout },
-  { translationKey: "navigation.fields", href: "/dashboard/fields", icon: MapPin },
-  { translationKey: "navigation.soil_analysis", href: "/dashboard/soil-analysis", icon: Droplets },
-  { translationKey: "navigation.crop_monitoring", href: "/dashboard/crop-monitoring", icon: Sprout },
-  { translationKey: "navigation.weather", href: "/dashboard/weather", icon: Cloud },
-  { translationKey: "navigation.irrigation", href: "/dashboard/irrigation", icon: Droplets },
-  { translationKey: "navigation.ai_assistant", href: "/dashboard/ai-assistant", icon: MessageSquare },
-  { translationKey: "navigation.agronomy_insights", href: "/dashboard/agronomy-insights", icon: BrainCircuit },
-  { translationKey: "navigation.reports", href: "/dashboard/reports", icon: FileText },
-  { translationKey: "navigation.notifications", href: "/dashboard/notifications", icon: Bell },
-  { translationKey: "navigation.marketplace", href: "/dashboard/marketplace", icon: ShoppingCart },
-  { translationKey: "navigation.forum", href: "/dashboard/forum", icon: Users },
-  { translationKey: "navigation.services", href: "/dashboard/services", icon: Activity },
-  { translationKey: "navigation.features", href: "/dashboard/features", icon: Code },
-  { translationKey: "navigation.partners", href: "/partners", icon: Handshake },
+const navigationItems = {
+  dashboard: { translationKey: "navigation.dashboard", href: "/dashboard", icon: LayoutDashboard },
+  satellite: { translationKey: "navigation.satellite", href: "/dashboard/satellite", icon: Satellite },
+  ai: { translationKey: "navigation.ai_assistant", href: "/dashboard/ai-assistant", icon: MessageSquare },
+  farms: { translationKey: "navigation.farms", href: "/dashboard/farms", icon: Sprout },
+  fields: { translationKey: "navigation.fields", href: "/dashboard/fields", icon: MapPin },
+  soil: { translationKey: "navigation.soil_analysis", href: "/dashboard/soil-analysis", icon: Droplets },
+  cropMonitoring: { translationKey: "navigation.crop_monitoring", href: "/dashboard/crop-monitoring", icon: Sprout },
+  weather: { translationKey: "navigation.weather", href: "/dashboard/weather", icon: Cloud },
+  irrigation: { translationKey: "navigation.irrigation", href: "/dashboard/irrigation", icon: Droplets },
+  agronomy: { translationKey: "navigation.agronomy_insights", href: "/dashboard/agronomy-insights", icon: BrainCircuit },
+  reports: { translationKey: "navigation.reports", href: "/dashboard/reports", icon: FileText },
+  notifications: { translationKey: "navigation.notifications", href: "/dashboard/notifications", icon: Bell },
+  marketplace: { translationKey: "navigation.marketplace", href: "/dashboard/marketplace", icon: ShoppingCart },
+  forum: { translationKey: "navigation.forum", href: "/dashboard/forum", icon: Users },
+  services: { translationKey: "navigation.services", href: "/dashboard/services", icon: Activity },
+  features: { translationKey: "navigation.features", href: "/dashboard/features", icon: Code },
+  partners: { translationKey: "navigation.partners", href: "/partners", icon: Handshake },
+}
+
+const navGroups = [
+  { id: "overview", titleKey: "navigation_groups.overview", items: ["dashboard", "satellite", "ai"] },
+  {
+    id: "operations",
+    titleKey: "navigation_groups.operations",
+    items: ["farms", "fields", "soil", "cropMonitoring"],
+  },
+  {
+    id: "insights",
+    titleKey: "navigation_groups.insights",
+    items: ["weather", "irrigation", "agronomy", "reports"],
+  },
+  {
+    id: "engagement",
+    titleKey: "navigation_groups.engagement",
+    items: ["notifications", "marketplace", "forum", "partners"],
+  },
+  { id: "platform", titleKey: "navigation_groups.platform", items: ["services", "features"] },
 ]
 
 export function DashboardSidebar({ user, profile }: SidebarProps) {
   const pathname = usePathname()
   const { t } = useTranslation()
+  const showPartners = process.env.NEXT_PUBLIC_SHOW_PARTNERS === "true"
+  const showAdvanced = process.env.NEXT_PUBLIC_ENABLE_ADVANCED_NAV === "true"
+  const advancedSet = new Set([
+    "/dashboard/agronomy-insights",
+    "/dashboard/reports",
+    "/dashboard/marketplace",
+    "/dashboard/forum",
+    "/dashboard/features",
+    "/partners",
+  ])
+
+  const isVisible = (itemId: keyof typeof navigationItems) => {
+    const item = navigationItems[itemId]
+    if (!item) return false
+    if (item.href === "/partners") return showPartners
+    return advancedSet.has(item.href) ? showAdvanced : true
+  }
 
   return (
     <aside className="flex w-full flex-col border-l bg-sidebar">
@@ -66,43 +103,40 @@ export function DashboardSidebar({ user, profile }: SidebarProps) {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 space-y-1 overflow-y-auto p-4">
-        {(() => {
-          const showPartners = process.env.NEXT_PUBLIC_SHOW_PARTNERS === 'true'
-          const showAdvanced = process.env.NEXT_PUBLIC_ENABLE_ADVANCED_NAV === 'true'
-          const advancedSet = new Set([
-            '/dashboard/agronomy-insights',
-            '/dashboard/reports',
-            '/dashboard/marketplace',
-            '/dashboard/forum',
-            '/dashboard/features',
-            '/partners',
-          ])
-          // Hide partners unless enabled; hide other advanced until explicitly enabled
-          const navigation = baseNavigation.filter((i) => {
-            if (i.href === '/partners') return showPartners
-            return advancedSet.has(i.href) ? showAdvanced : true
-          })
-          return navigation
-        })().map((item) => {
-          const isActive = pathname === item.href
-
+      <nav className="flex-1 space-y-4 overflow-y-auto p-4">
+        {navGroups.map((group) => {
+          const visibleItems = group.items.filter((id) => isVisible(id as keyof typeof navigationItems))
+          if (visibleItems.length === 0) return null
           return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                "group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
-                isActive
-                  ? "bg-primary text-primary-foreground shadow-lg glow-primary"
-                  : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-accent-foreground",
-              )}
-            >
-              <span className="flex items-center gap-3">
-                <item.icon className="h-5 w-5 flex-shrink-0" />
-                <span>{t(item.translationKey)}</span>
-              </span>
-            </Link>
+            <div key={group.id} className="space-y-2">
+              <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground/70 px-2">
+                {t(group.titleKey)}
+              </p>
+              <div className="space-y-1">
+                {visibleItems.map((id) => {
+                  const item = navigationItems[id as keyof typeof navigationItems]
+                  const isActive = pathname === item.href
+                  const Icon = item.icon
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        "group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
+                        isActive
+                          ? "bg-primary text-primary-foreground shadow-lg glow-primary"
+                          : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-accent-foreground",
+                      )}
+                    >
+                      <span className="flex items-center gap-3">
+                        <Icon className="h-5 w-5 flex-shrink-0" />
+                        <span>{t(item.translationKey)}</span>
+                      </span>
+                    </Link>
+                  )
+                })}
+              </div>
+            </div>
           )
         })}
       </nav>

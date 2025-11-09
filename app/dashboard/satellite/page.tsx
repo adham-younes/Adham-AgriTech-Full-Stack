@@ -25,16 +25,19 @@ type SupabaseFieldRow = {
   ndvi_score?: number | string | null
   moisture_index?: number | string | null
   yield_potential?: number | string | null
-  last_snapshot_at?: string | null
   updated_at?: string | null
   boundary_coordinates?: unknown
-  centroid?: unknown
   latitude?: number | string | null
   longitude?: number | string | null
   farms?: {
     latitude?: number | string | null
     longitude?: number | string | null
   } | null
+}
+
+type FieldMonitoringSnapshot = {
+  ndvi?: number | null
+  lastUpdated?: string | null
 }
 
 function parseNumber(value: unknown): number | null {
@@ -72,27 +75,18 @@ function parsePercentage(value: unknown): number | null {
   return Math.round(numeric)
 }
 
-function parseCentroid(row: SupabaseFieldRow): [number, number] | null {
-  const centroid = row.centroid
-  if (centroid) {
-    if (Array.isArray(centroid) && centroid.length >= 2) {
-      const lng = parseNumber(centroid[0])
-      const lat = parseNumber(centroid[1])
-      if (lng != null && lat != null) return [lng, lat]
-    }
+function computePolygonCenter(polygon: [number, number][]): [number, number] | null {
+  if (!polygon || polygon.length === 0) return null
+  const { lng, lat } = polygon.reduce(
+    (acc, [lon, la]) => ({ lng: acc.lng + lon, lat: acc.lat + la }),
+    { lng: 0, lat: 0 },
+  )
+  return [lng / polygon.length, lat / polygon.length]
+}
 
-    if (typeof centroid === "object" && centroid !== null) {
-      const coordinates = (centroid as any).coordinates
-      if (Array.isArray(coordinates) && coordinates.length >= 2) {
-        const lng = parseNumber(coordinates[0])
-        const lat = parseNumber(coordinates[1])
-        if (lng != null && lat != null) return [lng, lat]
-      }
-      const lng = parseNumber((centroid as any).longitude)
-      const lat = parseNumber((centroid as any).latitude)
-      if (lng != null && lat != null) return [lng, lat]
-    }
-  }
+function deriveCenter(row: SupabaseFieldRow, polygon: [number, number][] | null): [number, number] {
+  const polygonCenter = polygon ? computePolygonCenter(polygon) : null
+  if (polygonCenter) return polygonCenter
 
   const lat = parseNumber(row.latitude)
   const lng = parseNumber(row.longitude)
@@ -102,7 +96,7 @@ function parseCentroid(row: SupabaseFieldRow): [number, number] | null {
   const farmLng = parseNumber(row.farms?.longitude)
   if (farmLng != null && farmLat != null) return [farmLng, farmLat]
 
-  return null
+  return [31.2357, 30.0444]
 }
 
 function parsePolygonCoordinates(value: unknown): [number, number][] | null {
@@ -152,28 +146,31 @@ function generateFallbackPolygon(center: [number, number], areaFeddan: number | 
   ]
 }
 
-function normaliseField(row: SupabaseFieldRow): FarmAnalyticsFeature | null {
+function clampNdvi(value: number | null | undefined): number | null {
+  if (value == null || Number.isNaN(value)) return null
+  if (value > 1.2) return Math.min(1, Math.max(0, value / 100))
+  if (value < -1) return null
+  return Math.min(1, Math.max(0, value))
+}
+
+function normaliseField(row: SupabaseFieldRow, snapshot?: FieldMonitoringSnapshot | null): FarmAnalyticsFeature | null {
   if (!row.id) return null
 
-  const center = parseCentroid(row) ?? [31.2357, 30.0444]
-  const areaHectares =
-    parseNumber(row.area_hectares) ??
-    parseNumber(row.area) ??
-    null
+  const areaHectares = parseNumber(row.area_hectares) ?? parseNumber(row.area) ?? null
   const areaFeddan = hectaresToFeddan(areaHectares)
 
-  const polygon =
-    parsePolygonCoordinates(row.boundary_coordinates) ??
-    generateFallbackPolygon(center, areaFeddan)
+  const parsedPolygon = parsePolygonCoordinates(row.boundary_coordinates)
+  const center = deriveCenter(row, parsedPolygon)
+  const polygon = parsedPolygon ?? generateFallbackPolygon(center, areaFeddan)
 
-  const ndvi = parseNdvi(row.ndvi_score)
+  const ndvi = snapshot?.ndvi != null ? clampNdvi(snapshot.ndvi) : parseNdvi(row.ndvi_score)
   const moisture = parsePercentage(row.moisture_index)
   const yieldPotential = parsePercentage(row.yield_potential)
   const health =
     ndvi ??
     (yieldPotential != null ? Math.min(1, Math.max(0, yieldPotential / 100)) : null)
 
-  const lastUpdated = row.last_snapshot_at ?? row.updated_at ?? null
+  const lastUpdated = snapshot?.lastUpdated ?? row.updated_at ?? null
 
   return {
     id: row.id,
@@ -238,11 +235,12 @@ export default function SatellitePage() {
 
         // First try: query with extended columns (if schema supports them)
         let data: any[] | null = null
+        const monitoringSnapshots = new Map<string, FieldMonitoringSnapshot>()
         try {
           const res = await supabase
             .from("fields")
             .select(
-              "id, name, crop_type, area, ndvi_score, moisture_index, yield_potential, last_snapshot_at, updated_at, boundary_coordinates, centroid, latitude, longitude, farms(latitude, longitude)",
+              "id, name, crop_type, area, ndvi_score, moisture_index, yield_potential, updated_at, boundary_coordinates, latitude, longitude, farms(latitude, longitude)",
             )
             .eq("user_id", user.id)
             .limit(200)
@@ -258,7 +256,7 @@ export default function SatellitePage() {
           const res2 = await supabase
             .from("fields")
             .select(
-              "id, name, crop_type, area, last_snapshot_at, updated_at, boundary_coordinates, centroid, latitude, longitude, farms(latitude, longitude)",
+              "id, name, crop_type, area, updated_at, boundary_coordinates, latitude, longitude, farms(latitude, longitude)",
             )
             .eq("user_id", user.id)
             .limit(200)
@@ -266,10 +264,38 @@ export default function SatellitePage() {
           data = res2.data
         }
 
+        const fieldIds = (data ?? []).map((row) => row?.id).filter((id): id is string => Boolean(id))
+        if (fieldIds.length > 0) {
+          const { data: monitoringRows, error: monitoringError } = await supabase
+            .from("crop_monitoring")
+            .select("field_id, monitoring_date, ndvi_value")
+            .in("field_id", fieldIds)
+            .order("monitoring_date", { ascending: false })
+          if (monitoringError) {
+            console.warn("[Satellite] Unable to load NDVI snapshots:", monitoringError.message)
+          } else {
+            monitoringRows?.forEach((row) => {
+              if (!row.field_id || monitoringSnapshots.has(row.field_id)) return
+              const ndviValue =
+                typeof row.ndvi_value === "number" ? row.ndvi_value : parseNumber(row.ndvi_value)
+              monitoringSnapshots.set(row.field_id, {
+                ndvi: ndviValue ?? null,
+                lastUpdated: row.monitoring_date ?? null,
+              })
+            })
+          }
+        }
+
         if (cancelled) return
 
         const normalised =
-          data?.map((row) => normaliseField(row as SupabaseFieldRow)).filter(Boolean) ?? []
+          data
+            ?.map((row) => {
+              const fieldId = (row as SupabaseFieldRow).id
+              const snapshot = fieldId ? monitoringSnapshots.get(fieldId) : null
+              return normaliseField(row as SupabaseFieldRow, snapshot)
+            })
+            .filter(Boolean) ?? []
 
         setFields(normalised)
 
@@ -476,6 +502,11 @@ export default function SatellitePage() {
                 </div>
               ) : (
                 <p className="text-sm text-gray-400">{t("satellite3d.select_prompt")}</p>
+              )}
+              {selectedField && selectedField.ndvi == null && (
+                <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
+                  {t("satellite3d.ndvi_missing")}
+                </div>
               )}
               <div className="flex gap-2">
                 <Link

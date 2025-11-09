@@ -1,3 +1,4 @@
+export const runtime = "nodejs"
 import { NextResponse } from 'next/server'
 import { 
   fetchEOSDASatelliteImage, 
@@ -14,6 +15,15 @@ export async function GET(request: Request) {
     const lng = parseFloat(searchParams.get('lng') || '31.2357')
     const startDate = searchParams.get('startDate')
     const endDate = searchParams.get('endDate')
+    const cloud = Number.parseInt(searchParams.get('cloud') || '20')
+    const width = Number.parseInt(searchParams.get('width') || '1024')
+    const height = Number.parseInt(searchParams.get('height') || '1024')
+
+    // Provide a sensible default window (last 14 days) if no dates supplied
+    const now = new Date()
+    const defaultStart = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000)
+    const rangeStartISO = (startDate || defaultStart.toISOString())
+    const rangeEndISO = (endDate || now.toISOString())
 
     if (!isEOSDAConfigured()) {
       return NextResponse.json(
@@ -29,10 +39,10 @@ export async function GET(request: Request) {
         const data = await fetchEOSDASatelliteImage({
           center,
           zoom: 15,
-          size: { width: 1024, height: 1024 },
-          startDate,
-          endDate: endDate || undefined,
-          cloudCoverage: 20
+          size: { width: Number.isFinite(width) ? width : 1024, height: Number.isFinite(height) ? height : 1024 },
+          startDate: rangeStartISO,
+          endDate: rangeEndISO,
+          cloudCoverage: Number.isFinite(cloud) ? cloud : 20,
         })
         return NextResponse.json(data)
       }
@@ -40,8 +50,8 @@ export async function GET(request: Request) {
       case 'ndvi': {
         const data = await fetchEOSDANDVI({
           center,
-          startDate: startDate ? new Date(startDate) : undefined,
-          endDate: endDate ? new Date(endDate) : undefined
+          startDate: new Date(rangeStartISO),
+          endDate: new Date(rangeEndISO)
         })
         return NextResponse.json(data)
       }

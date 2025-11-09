@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { createBrowserClient } from "@supabase/ssr"
 import { Button } from "@/components/ui/button"
@@ -117,6 +117,23 @@ export default function NewFarmPage() {
     }
   }
 
+  useEffect(() => {
+    if (formData.latitude && formData.longitude) return
+    if (!navigator.geolocation) return
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const lat = position.coords.latitude.toFixed(6)
+        const lng = position.coords.longitude.toFixed(6)
+        setFormData((prev) => ({ ...prev, latitude: lat, longitude: lng }))
+      },
+      () => {
+        // fallback to Cairo if user denies
+        setFormData((prev) => ({ ...prev, latitude: "30.0444", longitude: "31.2357" }))
+      },
+      { enableHighAccuracy: false, timeout: 5000 },
+    )
+  }, [formData.latitude, formData.longitude])
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -183,32 +200,21 @@ export default function NewFarmPage() {
             </div>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="latitude">{t[lang].latitude}</Label>
-              <Input
-                id="latitude"
-                type="number"
-                step="0.000001"
-                value={formData.latitude}
-                onChange={(e) => setFormData({ ...formData, latitude: e.target.value })}
-                placeholder={t[lang].latitudePlaceholder}
-                required
-              />
+          <div className="rounded-2xl border border-dashed border-white/10 bg-muted/10 p-4 text-sm text-muted-foreground">
+            <p className="font-medium text-white mb-2">{lang === 'ar' ? 'الموقع الحالي' : 'Current coordinates'}</p>
+            <div className="flex flex-wrap gap-4 text-xs sm:text-sm">
+              <span>
+                {lang === 'ar' ? 'خط العرض:' : 'Latitude:'} {formData.latitude || t[lang].latitudePlaceholder}
+              </span>
+              <span>
+                {lang === 'ar' ? 'خط الطول:' : 'Longitude:'} {formData.longitude || t[lang].longitudePlaceholder}
+              </span>
             </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="longitude">{t[lang].longitude}</Label>
-              <Input
-                id="longitude"
-                type="number"
-                step="0.000001"
-                value={formData.longitude}
-                onChange={(e) => setFormData({ ...formData, longitude: e.target.value })}
-                placeholder={t[lang].longitudePlaceholder}
-                required
-              />
-            </div>
+            <p className="mt-3 text-xs text-muted-foreground">
+              {lang === 'ar'
+                ? 'نعتمد موقعك الحالي عند السماح بالوصول، ويمكنك تعديل النقطة عبر النقر على الخريطة أو استخدام الأزرار السريعة.'
+                : 'We use your current location when permission is granted. Click the map or the quick buttons to reposition.'}
+            </p>
           </div>
 
           <div className="space-y-3">

@@ -30,58 +30,58 @@ export default function HomePage() {
 
   const liveMetrics = [
     {
-      title: isArabic ? "NDVI المباشر" : "Live NDVI",
+      title: isArabic ? "مؤشر الغطاء النباتي" : "Live NDVI",
       value: "0.72",
-      trend: isArabic ? "+0.05 خلال أسبوع" : "+0.05 weekly",
+      trend: isArabic ? "+0.05 أسبوعياً" : "+0.05 weekly",
       description: isArabic
-        ? "مراقبة 35 حقل ذكي مع متوسط صحة نباتية عالي."
-        : "Tracking 35 smart fields with above-average vegetation health.",
-      image: "/education/satellite.jpg",
+        ? "نمزج بيانات Sentinel وEOSDA لرسم تدرج الإجهاد لحظياً عبر 35 حقل."
+        : "We blend Sentinel and EOSDA captures to score vegetation stress across 35 active fields.",
+      image: "/images/StockCake-Drone_Agricultural_Monitoring_1762501699.jpg",
     },
     {
-      title: isArabic ? "استهلاك المياه" : "Water usage",
+      title: isArabic ? "كفاءة المياه" : "Water efficiency",
       value: "-14%",
       trend: isArabic ? "توفير هذا الموسم" : "Savings this season",
       description: isArabic
-        ? "تحليل 12 شبكة ري بالتنقيط مع توصيات ضخ ذكية."
-        : "Analyzing 12 drip networks with smart pumping guidance.",
-      image: "/education/greenhouse.jpg",
+        ? "نضبط جداول الري وفق التبخر اليومي ومستشعرات التدفق لنمنع الضخ الزائد."
+        : "Irrigation runtimes follow daily evapotranspiration and inline flow meters to avoid oversupply.",
+      image: "/images/StockCake-Farmer_Using_Technology_1762501722.jpg",
     },
     {
-      title: isArabic ? "كشف الآفات" : "Pest scouting",
+      title: isArabic ? "رصد الآفات" : "Pest scouting",
       value: "9 حالات",
       trend: isArabic ? "تم احتواؤها" : "Resolved",
       description: isArabic
-        ? "صور درون عالية الدقة تربط الحالات بمركز المعرفة تلقائيًا."
-        : "High-res drone captures linked to the knowledge hub automatically.",
-      image: "/education/precision.jpg",
+        ? "خوارزميات الرؤية تتبع صور الدرون والحساسات وتفتح أوامر علاج تلقائياً."
+        : "Vision models fuse drone passes and sensor humidity to auto-open containment tasks.",
+      image: "/images/StockCake-agriculture_Images_and_Photos_1762501339.jpg",
     },
   ]
 
   const stories = [
     {
-      title: isArabic ? "مزرعة النيل في رشيد" : "Nile Farm - Rashid",
-      impact: isArabic ? "+27% إنتاج قمحي" : "+27% wheat yield",
+      title: isArabic ? "سيناريو منصة الري الذكي" : "Smart irrigation scenario",
+      impact: isArabic ? "+27% إنتاجية" : "+27% productivity",
       summary: isArabic
-        ? "دمج خرائط NDVI مع توصيات الري قلّل استهلاك المياه 18% ورفع الإنتاجية."
-        : "Combining NDVI layers with irrigation playbooks cut water use by 18% while boosting yield.",
+        ? "تمت جدولة الضخ وفق خرائط الأقمار الصناعية والتوقعات الجوية مما حسن توزيع المياه والعمالة."
+        : "Pumping schedules aligned with satellite maps and forecasts to balance water and crew resources.",
       quote: isArabic
-        ? '"نرى الإجهاد قبل حدوثه بأيام، ونرسل فرقنا فورًا."'
-        : '"We see stress days before it hits and mobilize crews instantly."',
-      author: isArabic ? "- م. أحمد، مدير المزرعة" : "- Eng. Ahmed, Farm Director",
-      image: "/assets/images/real_photos/precision-harvest.jpg",
+        ? '"الخريطة الحرارية المتكاملة كشفت مناطق الإجهاد مبكراً لأي محصول."'
+        : '"The unified heat map highlighted stress zones early for any crop."',
+      author: isArabic ? "- فريق العمليات" : "- Operations crew",
+      image: "/images/StockCake-Drone_Agricultural_Monitoring_1762501699.jpg",
     },
     {
-      title: isArabic ? "واحة الحساسات" : "Sensor Oasis",
-      impact: isArabic ? "-32% مياه" : "-32% water",
+      title: isArabic ? "تكامل الحساسات والذكاء الاصطناعي" : "Sensors + AI integration",
+      impact: isArabic ? "-32% استهلاك مياه" : "-32% water use",
       summary: isArabic
-        ? "الحساسات المتصلة والمساعد الذكي خفّضا الهدر وحددا مواعيد الري."
-        : "Connected probes plus the AI assistant trimmed waste and locked irrigation timing.",
+        ? "ربط الحساسات بالمساعد سمح بإطلاق إنذارات تلقائية وإنشاء مهام مختصرة للفرق الميدانية."
+        : "Linking sensors with the assistant triggered automated alerts and concise field tasks.",
       quote: isArabic
-        ? '"المساعد يقترح مقالات عند كل توصية، فيسهُل تدريب الفريق."'
-        : '"Assistant links articles with each recommendation, so the crew learns fast."',
-      author: isArabic ? "- سارة، مهندسة زراعية" : "- Sara, Agronomist",
-      image: "/assets/images/real_photos/soil-sensor.jpg",
+        ? '"الإشعارات الموحدة سهّلت تدريب الفرق على كل حالة جديدة."'
+        : '"Unified alerts made onboarding easy for every scenario."',
+      author: isArabic ? "- فريق الدعم" : "- Support team",
+      image: "/images/StockCake-Farmer_Using_Technology_1762501722.jpg",
     },
   ]
 
@@ -90,8 +90,8 @@ export default function HomePage() {
       {/* Hero */}
       <section className="relative flex min-h-[80vh] items-center justify-center overflow-hidden px-4 sm:px-6 py-12 sm:py-20">
         <Image
-          src="/assets/images/real_photos/smart-farming-technology.jpg"
-          alt="Smart farming hero"
+          src="/images/smart-farming-technology-stockcake.jpg"
+          alt={isArabic ? "درون يراقب حقل" : "Drone inspecting farmland"}
           fill
           priority
           className="object-cover opacity-30"
@@ -249,23 +249,21 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Video spotlight */}
+      {/* NDVI explainer banner (replaces video) */}
       <section className="px-4 sm:px-6 py-12 sm:py-20">
         <div className="glass-card mx-auto max-w-6xl rounded-3xl border border-white/10 overflow-hidden">
           <div className="grid md:grid-cols-2">
             <div className="relative h-64 md:h-full">
-              <video
-                className="h-full w-full object-cover"
-                autoPlay
-                loop
-                muted
-                playsInline
-                poster="/assets/images/real_photos/greenhouse-lights.png"
-              >
-                <source src="/assets/images/real_photos/greenhouse-insights.mp4" type="video/mp4" />
-              </video>
+              <Image
+                src="/images/ai-generated-8851632.png"
+                alt={isArabic ? "شرح NDVI" : "NDVI explainer"}
+                fill
+                className="object-cover"
+                priority={false}
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30" />
               <div className="absolute top-4 left-4 rounded-full bg-black/70 px-3 py-1 text-xs text-white/80">
-                {isArabic ? "مقتطف تدريبي" : "Training Highlight"}
+                {isArabic ? "معلومة سريعة" : "Quick Tip"}
               </div>
             </div>
             <div className="p-6 space-y-4">
@@ -274,8 +272,8 @@ export default function HomePage() {
               </h3>
               <p className="text-sm text-muted-foreground leading-relaxed">
                 {isArabic
-                  ? "مقتطف من مركز المعرفة يشرح خطوات مقارنة لقطات الأقمار الصناعية مع قراءات الحساسات لتحديد مناطق الإجهاد، مع توصيات عملية داخل لوحة التحكم."
-                  : "A knowledge hub snippet showing how satellite captures sync with sensor data to flag stress zones, complete with actionable playbooks inside the dashboard."}
+                  ? "يُظهر NDVI صحة الغطاء النباتي. نقارن اللقطات بالأسبوع الماضي، ونربطها بقراءات الرطوبة لتحديد مناطق الإجهاد وتوجيه الري بدقة."
+                  : "NDVI highlights vegetation health. We compare this week’s capture to last week, blending soil-moisture to target stress zones and guide precise irrigation."}
               </p>
               <div className="flex flex-wrap gap-2 text-xs">
                 <span className="rounded-full bg-primary/10 px-3 py-1 text-primary">NDVI</span>
@@ -283,7 +281,7 @@ export default function HomePage() {
                 <span className="rounded-full bg-primary/10 px-3 py-1 text-primary">IoT</span>
               </div>
               <Button asChild>
-                <Link href="/knowledge-hub">{isArabic ? "شاهد المزيد" : "Watch more"}</Link>
+                <Link href="/knowledge-hub">{isArabic ? "تعرّف أكثر" : "Learn more"}</Link>
               </Button>
             </div>
           </div>
@@ -302,22 +300,22 @@ export default function HomePage() {
             <EduCard
               title={t('education.cards.satellite.title')}
               accent="from-cyan-400/60 via-sky-500/30 to-slate-900/40"
-              body={t('education.cards.satellite.body')}
-              imageSrc="/education/satellite.jpg"
+              body={isArabic ? "لمحة عامة عن كيفية قراءة الطبقات الطيفية وربطها بمؤشرات الصحة النباتية." : "A general overview on reading spectral layers and mapping them to vegetation health."}
+              imageSrc="/images/generated-9258309.png"
               imageAlt="Global satellite view illustrating agricultural regions and terrain patterns."
             />
             <EduCard
               title={t('education.cards.greenhouse.title')}
               accent="from-purple-400/60 via-fuchsia-500/30 to-indigo-900/40"
-              body={t('education.cards.greenhouse.body')}
-              imageSrc="/education/greenhouse.jpg"
+              body={isArabic ? "مبادئ تنظيم الحرارة والرطوبة داخل البيوت المزودة بحساسات." : "Principles for balancing temperature and humidity across sensor-enabled greenhouses."}
+              imageSrc="/images/StockCake-agriculture_Images_and_Photos_1762501339.jpg"
               imageAlt="Smart greenhouse interior with illuminated rows of crops under grow-lights."
             />
             <EduCard
               title={t('education.cards.revolutionary.title')}
               accent="from-emerald-400/60 via-emerald-500/30 to-emerald-900/40"
-              body={t('education.cards.revolutionary.body')}
-              imageSrc="/education/precision.jpg"
+              body={isArabic ? "كيف تتكامل الحساسات مع الدرون لتحديد مناطق التدخل بسرعة." : "How sensors and drones coordinate to pinpoint intervention zones fast."}
+              imageSrc="/images/modern-farming-8836913_1280.png"
               imageAlt="Top-down capture of precision-farmed plots with sensors and drone support."
             />
           </div>
@@ -335,8 +333,8 @@ export default function HomePage() {
         <div className="mx-auto max-w-4xl text-center relative z-10">
           <div className="glass-card p-8 sm:p-12 rounded-3xl shadow-3d">
             <Zap className="h-12 w-12 sm:h-16 sm:w-16 text-primary mx-auto mb-4 sm:mb-6 drop-shadow-glow" />
-            <h2 className="mb-4 sm:mb-6 text-3xl sm:text-4xl md:text-5xl font-bold bg-gradient-to-b from-white to-gray-400 bg-clip-text text-transparent">Ready to Improve Your Farm's Productivity?</h2>
-            <p className="mb-6 sm:mb-8 text-base sm:text-lg text-gray-400">Join thousands of farmers using Adham AgriTech to manage their farms</p>
+            <h2 className="mb-4 sm:mb-6 text-3xl sm:text-4xl md:text-5xl font-bold bg-gradient-to-b from-white to-gray-400 bg-clip-text text-transparent">{t('landing.cta.title')}</h2>
+            <p className="mb-6 sm:mb-8 text-base sm:text-lg text-gray-400">{t('landing.cta.subtitle')}</p>
             <Button asChild size="lg" className="text-base sm:text-lg shadow-3d shadow-primary/50 hover:shadow-primary/70 hover:scale-105 transition-all duration-300">
               <Link href="/dashboard">
                 <Sparkles className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />

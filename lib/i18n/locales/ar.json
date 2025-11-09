@@ -83,6 +83,13 @@
     "profile": "الملف الشخصي",
     "settings": "الإعدادات"
   },
+  "navigation_groups": {
+    "overview": "النظرة العامة",
+    "operations": "إدارة الحقول",
+    "insights": "التحليلات",
+    "engagement": "التفاعل والخدمات",
+    "platform": "البنية والمنصة"
+  },
   "branding": {
     "name": "Adham AgriTech",
     "tagline": "منصة الزراعة الذكية"
@@ -320,6 +327,10 @@
     "chat_history": "تاريخ المحادثة",
     "recent_chats": "المحادثات الأخيرة",
     "no_history": "لا توجد محادثات سابقة",
+    "history_toggle": {
+      "show": "عرض المحادثات الأخيرة",
+      "hide": "إخفاء المحادثات الأخيرة"
+    },
     "recommendations": "التوصيات",
     "diagnosis": "التشخيص",
     "advice": "النصائح",
@@ -372,6 +383,7 @@
       "issues": "كشف المشكلات",
       "export": "تصدير البيانات"
     },
+    "ndvi_missing": "لا توجد قراءات NDVI محفوظة لهذا الحقل بعد. اطلب لقطة مراقبة جديدة أو حدّث صور EOSDA لتفعيل التحليلات.",
     "summary": {
       "fields": "الحقول المراقبة",
       "health": "متوسط الصحة",
@@ -400,6 +412,7 @@
       "esd": "خدمة الأقمار الصناعية",
       "supabase": "قاعدة البيانات"
     },
+    "sensors_hint": "أضف المتغيرين SENSOR_HUB_API_URL و SENSOR_HUB_API_KEY داخل إعدادات المشروع في Vercel ثم أعد النشر أو شغّل فحص الصحة من جديد.",
     "timeline": "خط سير التنفيذ",
     "timeline_empty": "لا يوجد تنفيذ حديث بعد"
   },

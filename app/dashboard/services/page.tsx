@@ -172,15 +172,20 @@ export default function ServicesPage() {
               {Object.entries(health.services).map(([key, service]) => (
                 <Card key={key} className={`glass-card p-6 border ${STATUS_COLORS[service.status]}`}>
                   <div className="flex items-start justify-between">
-                    <div>
-                      <div className="flex items-center gap-2 mb-3">
-                        {STATUS_ICONS[service.status]}
-                        <h3 className="text-lg font-semibold">
-                          {t(`services_status.services.${key}`, { fallback: key })}
-                        </h3>
-                      </div>
-                      <p className="text-sm text-gray-300 leading-relaxed">{service.message}</p>
+                  <div>
+                    <div className="flex items-center gap-2 mb-3">
+                      {STATUS_ICONS[service.status]}
+                      <h3 className="text-lg font-semibold">
+                        {t(`services_status.services.${key}`, { fallback: key })}
+                      </h3>
                     </div>
+                    <p className="text-sm text-gray-300 leading-relaxed">{service.message}</p>
+                    {key === "sensors" && service.status === "error" && (
+                      <p className="mt-2 text-xs text-amber-200">
+                        {t("services_status.sensors_hint")}
+                      </p>
+                    )}
+                  </div>
                     <div className="text-right text-xs text-gray-400">
                       <p>{t("services_status.latency")}</p>
                       <p className="font-mono text-sm text-green-300">

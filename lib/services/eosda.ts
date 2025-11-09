@@ -56,8 +56,9 @@ const TOKEN_CACHE_TTL = 1000 * 60 * 55 // 55 minutes
 const TOKEN_REFRESH_BUFFER = 1000 * 30 // 30 seconds
 
 function getEOSDAConfig() {
-  const apiKey = process.env.EOSDA_API_KEY
-  const apiBaseUrl = process.env.EOSDA_API_BASE_URL || "https://api.eos.com/api/data/v1"
+  const trim = (v?: string) => (typeof v === "string" ? v.trim() : v)
+  const apiKey = trim(process.env.EOSDA_API_KEY) as string | undefined
+  const apiBaseUrl = (trim(process.env.EOSDA_API_BASE_URL) || "https://api.eos.com/api/data/v1") as string
 
   return {
     apiKey,
@@ -87,9 +88,9 @@ async function getEOSDAToken(): Promise<string> {
     return cachedToken.token
   }
 
-  // For API key authentication, the token is the API key itself
-  // In some cases, we might need to exchange it for a bearer token
-  // For now, we'll use the API key directly
+  // For API key authentication, the token is the API key itself.
+  // Some EOSDA endpoints reject unexpected Authorization formats.
+  // We will use only X-Api-Key header with the raw key.
   cachedToken = {
     token: apiKey,
     expiresAt: now + TOKEN_CACHE_TTL,
@@ -149,7 +150,7 @@ async function requestFromEOSDA<T>(
     ...rest,
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
+      // Use X-Api-Key only; avoid Authorization header to satisfy EOSDA auth expectations
       "X-Api-Key": token,
       ...headersInit,
     },
