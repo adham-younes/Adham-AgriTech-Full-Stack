@@ -5,16 +5,28 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
 
+type SatelliteProvider = "eosda" | "esri" | "sentinel" | "maptiler"
+const PROVIDER_PRIORITY: SatelliteProvider[] = ["sentinel", "maptiler", "eosda", "esri"]
+
 // Tile providers
 const EOSDA_TILE_URL = process.env.NEXT_PUBLIC_EOSDA_TILE_URL || ""
+const SENTINEL_TILE_URL = process.env.NEXT_PUBLIC_SENTINEL_TILE_URL || ""
 const ESRI_TILE_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+const MAPTILER_KEY = process.env.NEXT_PUBLIC_MAPTILER_KEY?.trim() ?? ""
+const MAPTILER_TILE_URL =
+  process.env.NEXT_PUBLIC_MAPTILER_TILE_URL?.trim() ||
+  (MAPTILER_KEY ? `https://api.maptiler.com/tiles/satellite/{z}/{x}/{y}.jpg?key=${MAPTILER_KEY}` : "")
 
 // Get satellite provider from environment
-const getSatelliteProvider = () => {
-  if (typeof window !== 'undefined') {
-    return (process.env.NEXT_PUBLIC_SATELLITE_PROVIDER || 'esri') as 'eosda' | 'esri'
+const getSatelliteProvider = (): SatelliteProvider => {
+  if (typeof window !== "undefined") {
+    const raw = process.env.NEXT_PUBLIC_SATELLITE_PROVIDER
+    const normalized = raw?.toLowerCase() as SatelliteProvider | undefined
+    if (normalized && PROVIDER_PRIORITY.includes(normalized)) {
+      return normalized
+    }
   }
-  return 'esri'
+  return "esri"
 }
 
 // Fix for default markers in React Leaflet
@@ -24,6 +36,8 @@ L.Icon.Default.mergeOptions({
   iconUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png",
   shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png",
 })
+
+const inferTileSize = (url?: string) => (/PopularWebMercator512/i.test(url ?? "") ? 512 : 256)
 
 interface SatelliteMapProps {
   latitude?: number | null
@@ -91,13 +105,13 @@ export function SatelliteMap({
 
   const [mapCenter, setMapCenter] = useState<[number, number]>(initialCenter)
   const [selectedLocation, setSelectedLocation] = useState<[number, number] | null>(null)
-  const [satelliteProvider, setSatelliteProvider] = useState<'eosda' | 'esri'>('esri')
+  const [satelliteProvider, setSatelliteProvider] = useState<SatelliteProvider>("esri")
   const [providerError, setProviderError] = useState<string | null>(null)
 
   // Initialize satellite provider
   useEffect(() => {
     const provider = getSatelliteProvider()
-    setSatelliteProvider(provider as 'eosda' | 'esri')
+    setSatelliteProvider(provider)
     console.log(`[SatelliteMap] Using provider: ${provider}`)
   }, [])
 
@@ -114,32 +128,101 @@ export function SatelliteMap({
     onLocationSelect?.(lat, lng)
   }
 
+  function withDefaultSentinelParams(url?: string) {
+    if (!url) return url
+    const hasTime = /([&?])TIME=/.test(url)
+    const hasMaxcc = /([&?])maxcc=/.test(url)
+    let result = url
+    if (!hasTime) {
+      const now = new Date()
+      const start = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000)
+      const iso = (d: Date) => d.toISOString().split('T')[0]
+      const sep = result.includes('?') ? '&' : '?'
+      result += `${sep}TIME=${iso(start)}/${iso(now)}`
+    }
+    if (!hasMaxcc) {
+      const sep = result.includes('?') ? '&' : '?'
+      result += `${sep}maxcc=80`
+    }
+    return result
+  }
+
+  const sentinelProxyTemplate = (() => {
+    const now = new Date()
+    const start = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000)
+    const iso = (d: Date) => d.toISOString().split('T')[0]
+    return `/api/sentinel/tiles/{z}/{x}/{y}?tileMatrixSet=PopularWebMercator512&layer=SENTINEL-2-L2A&time=${iso(start)}/${iso(now)}`
+  })()
+
+  const activeSentinelTiles = SENTINEL_TILE_URL
+    ? withDefaultSentinelParams(SENTINEL_TILE_URL)
+    : sentinelProxyTemplate
+
+  const isProviderAvailable = (provider: SatelliteProvider) => {
+    switch (provider) {
+      case "eosda":
+        return Boolean(EOSDA_TILE_URL)
+      case "sentinel":
+        return Boolean(activeSentinelTiles)
+      case "maptiler":
+        return Boolean(MAPTILER_TILE_URL)
+      case "esri":
+      default:
+        return true
+    }
+  }
+
   // Handle provider fallback
   const handleProviderError = (error: string) => {
     console.error(`[SatelliteMap] Provider ${satelliteProvider} error:`, error)
     setProviderError(error)
-    
-    if (satelliteProvider === 'eosda') {
-      console.log('[SatelliteMap] Falling back to Esri')
-      setSatelliteProvider('esri')
+
+    const fallbackSequence = PROVIDER_PRIORITY.filter((provider) => provider !== satelliteProvider)
+    const nextProvider = fallbackSequence.find((candidate) => isProviderAvailable(candidate))
+
+    if (nextProvider && nextProvider !== satelliteProvider) {
+      console.log(`[SatelliteMap] Falling back to ${nextProvider}`)
+      setSatelliteProvider(nextProvider)
       setProviderError(null)
     }
   }
 
   // Get tile URL based on current provider
   const getTileUrl = () => {
-    if (satelliteProvider === 'eosda' && EOSDA_TILE_URL) return EOSDA_TILE_URL
+    if (satelliteProvider === "eosda" && EOSDA_TILE_URL) return EOSDA_TILE_URL
+    if (satelliteProvider === "sentinel" && activeSentinelTiles) return activeSentinelTiles
+    if (satelliteProvider === "maptiler" && MAPTILER_TILE_URL) return MAPTILER_TILE_URL
     return ESRI_TILE_URL
   }
 
   // Get attribution based on current provider
   const getAttribution = () => {
-    if (satelliteProvider === 'eosda' && EOSDA_TILE_URL) {
+    if (satelliteProvider === "eosda" && EOSDA_TILE_URL) {
       return '&copy; <a href="https://eosda.com/">EOS Data Analytics</a>'
+    }
+    if (satelliteProvider === "sentinel" && activeSentinelTiles) {
+      return '&copy; <a href="https://www.sentinel-hub.com/">Sentinel Hub</a>'
+    }
+    if (satelliteProvider === "maptiler" && MAPTILER_TILE_URL) {
+      return '&copy; <a href="https://www.maptiler.com/">MapTiler</a> & contributors'
     }
     // Standard Esri World Imagery attribution
     return 'Imagery &copy; Esri, Maxar, Earthstar Geographics'
   }
+
+  const providerDisplayNames: Record<SatelliteProvider, { ar: string; en: string }> = {
+    sentinel: { ar: "Ø³Ù†ØªÙŠÙ†Ù„ (HD)", en: "Sentinel Hub (HD)" },
+    maptiler: { ar: "MapTiler (HD)", en: "MapTiler (HD)" },
+    eosda: { ar: "EOSDA", en: "EOSDA" },
+    esri: { ar: "Esri World Imagery", en: "Esri World Imagery" },
+  }
+
+  const availableProviders = useMemo(
+    () => PROVIDER_PRIORITY.filter((provider) => isProviderAvailable(provider)),
+    [activeSentinelTiles],
+  )
+
+  const activeProviderLabel = providerDisplayNames[satelliteProvider][lang]
 
   const labels = {
     ar: {
@@ -214,17 +297,43 @@ export function SatelliteMap({
       {/* Provider Info */}
       <div className="mb-2 flex items-center justify-between">
         <div className="text-xs text-muted-foreground">
-          {activeLabels.provider}: <span className="font-medium">{satelliteProvider.toUpperCase()}</span>
+          {activeLabels.provider}: <span className="font-medium">{activeProviderLabel}</span>
           {providerError && (
             <span className="ml-2 text-red-500">({providerError})</span>
           )}
         </div>
-        {satelliteProvider === 'esri' && (
+        {satelliteProvider === "esri" && !SENTINEL_TILE_URL && !MAPTILER_TILE_URL && !EOSDA_TILE_URL && (
           <div className="text-xs text-orange-500">
-            {lang === 'ar' ? 'Ù…Ø²ÙˆØ¯ Ø§Ø­ØªÙŠØ§Ø·ÙŠ' : 'Fallback provider'}
+            {lang === "ar" ? "ãÒæÏ ÇÍÊíÇØí" : "Fallback provider"}
           </div>
         )}
       </div>
+
+      {allowProviderSwitch && availableProviders.length > 1 && (
+        <div className="mb-4 flex flex-wrap gap-2">
+          {availableProviders.map((providerId) => {
+            const isActive = providerId === satelliteProvider
+            return (
+              <button
+                key={providerId}
+                onClick={() => {
+                  setProviderError(null)
+                  setSatelliteProvider(providerId)
+                }}
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                  isActive
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-background/80 text-muted-foreground hover:border-primary/60"
+                }`}
+                aria-pressed={isActive}
+              >
+                {providerDisplayNames[providerId][lang]}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
 
       {showControls && (
         <div className="mb-4 flex flex-wrap gap-2">
@@ -289,6 +398,13 @@ export function SatelliteMap({
           {/* Satellite Layer */}
           <TileLayer
             url={getTileUrl()}
+            tileSize={
+              satelliteProvider === "sentinel"
+                ? inferTileSize(activeSentinelTiles)
+                : satelliteProvider === "maptiler"
+                  ? 512
+                  : 256
+            }
             attribution={getAttribution()}
             eventHandlers={{
               tileerror: () => {

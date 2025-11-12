@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import { ArrowLeft, Loader2 } from "lucide-react"
 import Link from "next/link"
 import dynamic from "next/dynamic"
@@ -24,12 +23,10 @@ export default function NewFarmPage() {
   const [lang, setLang] = useState<"ar" | "en">("ar")
   const [formData, setFormData] = useState({
     name: "",
-    description: "",
     location: "",
-    total_area: "",
-    latitude: "",
-    longitude: "",
+    crop_type: "",
   })
+  const [coords, setCoords] = useState<{ latitude: string; longitude: string } | null>(null)
 
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -37,13 +34,14 @@ export default function NewFarmPage() {
   )
 
   const mapCenter = useMemo(() => {
-    const lat = Number.parseFloat(formData.latitude)
-    const lng = Number.parseFloat(formData.longitude)
+    if (!coords) return undefined
+    const lat = Number.parseFloat(coords.latitude)
+    const lng = Number.parseFloat(coords.longitude)
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
       return undefined
     }
     return [lat, lng] as [number, number]
-  }, [formData.latitude, formData.longitude])
+  }, [coords])
 
   const t = {
     ar: {
@@ -51,16 +49,10 @@ export default function NewFarmPage() {
       back: "رجوع",
       name: "اسم المزرعة",
       namePlaceholder: "أدخل اسم المزرعة",
-      description: "الوصف",
-      descriptionPlaceholder: "وصف المزرعة",
       location: "الموقع",
       locationPlaceholder: "المدينة، المحافظة",
-      area: "المساحة (فدان)",
-      areaPlaceholder: "0",
-      latitude: "خط العرض",
-      latitudePlaceholder: "30.0444",
-      longitude: "خط الطول",
-      longitudePlaceholder: "31.2357",
+      crop: "نوع المحصول الرئيسي",
+      cropPlaceholder: "ذرة، قمح، نخيل...",
       cancel: "إلغاء",
       save: "حفظ المزرعة",
       saving: "جاري الحفظ...",
@@ -70,16 +62,10 @@ export default function NewFarmPage() {
       back: "Back",
       name: "Farm Name",
       namePlaceholder: "Enter farm name",
-      description: "Description",
-      descriptionPlaceholder: "Farm description",
       location: "Location",
       locationPlaceholder: "City, Governorate",
-      area: "Area (acres)",
-      areaPlaceholder: "0",
-      latitude: "Latitude",
-      latitudePlaceholder: "30.0444",
-      longitude: "Longitude",
-      longitudePlaceholder: "31.2357",
+      crop: "Primary Crop",
+      cropPlaceholder: "Corn, Wheat, Palm...",
       cancel: "Cancel",
       save: "Save Farm",
       saving: "Saving...",
@@ -99,11 +85,10 @@ export default function NewFarmPage() {
       const { error } = await supabase.from("farms").insert({
         user_id: user.id,
         name: formData.name,
-        description: formData.description,
         location: formData.location,
-        total_area: Number.parseFloat(formData.total_area),
-        latitude: Number.parseFloat(formData.latitude),
-        longitude: Number.parseFloat(formData.longitude),
+        crop_type: formData.crop_type || null,
+        latitude: coords ? Number.parseFloat(coords.latitude) : null,
+        longitude: coords ? Number.parseFloat(coords.longitude) : null,
       })
 
       if (error) throw error
@@ -118,21 +103,21 @@ export default function NewFarmPage() {
   }
 
   useEffect(() => {
-    if (formData.latitude && formData.longitude) return
+    if (coords) return
     if (!navigator.geolocation) return
     navigator.geolocation.getCurrentPosition(
       (position) => {
         const lat = position.coords.latitude.toFixed(6)
         const lng = position.coords.longitude.toFixed(6)
-        setFormData((prev) => ({ ...prev, latitude: lat, longitude: lng }))
+        setCoords({ latitude: lat, longitude: lng })
       },
       () => {
         // fallback to Cairo if user denies
-        setFormData((prev) => ({ ...prev, latitude: "30.0444", longitude: "31.2357" }))
+        setCoords({ latitude: "30.0444", longitude: "31.2357" })
       },
       { enableHighAccuracy: false, timeout: 5000 },
     )
-  }, [formData.latitude, formData.longitude])
+  }, [coords])
 
   return (
     <div className="space-y-6">
@@ -163,17 +148,6 @@ export default function NewFarmPage() {
             />
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="description">{t[lang].description}</Label>
-            <Textarea
-              id="description"
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              placeholder={t[lang].descriptionPlaceholder}
-              rows={3}
-            />
-          </div>
-
           <div className="grid gap-6 md:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="location">{t[lang].location}</Label>
@@ -187,15 +161,12 @@ export default function NewFarmPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="area">{t[lang].area}</Label>
+              <Label htmlFor="crop">{t[lang].crop}</Label>
               <Input
-                id="area"
-                type="number"
-                step="0.01"
-                value={formData.total_area}
-                onChange={(e) => setFormData({ ...formData, total_area: e.target.value })}
-                placeholder={t[lang].areaPlaceholder}
-                required
+                id="crop"
+                value={formData.crop_type}
+                onChange={(e) => setFormData({ ...formData, crop_type: e.target.value })}
+                placeholder={t[lang].cropPlaceholder}
               />
             </div>
           </div>
@@ -204,16 +175,16 @@ export default function NewFarmPage() {
             <p className="font-medium text-white mb-2">{lang === 'ar' ? 'الموقع الحالي' : 'Current coordinates'}</p>
             <div className="flex flex-wrap gap-4 text-xs sm:text-sm">
               <span>
-                {lang === 'ar' ? 'خط العرض:' : 'Latitude:'} {formData.latitude || t[lang].latitudePlaceholder}
+                {lang === 'ar' ? 'خط العرض:' : 'Latitude:'} {coords?.latitude ?? '—'}
               </span>
               <span>
-                {lang === 'ar' ? 'خط الطول:' : 'Longitude:'} {formData.longitude || t[lang].longitudePlaceholder}
+                {lang === 'ar' ? 'خط الطول:' : 'Longitude:'} {coords?.longitude ?? '—'}
               </span>
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
               {lang === 'ar'
-                ? 'نعتمد موقعك الحالي عند السماح بالوصول، ويمكنك تعديل النقطة عبر النقر على الخريطة أو استخدام الأزرار السريعة.'
-                : 'We use your current location when permission is granted. Click the map or the quick buttons to reposition.'}
+                ? 'نعتمد موقعك الحالي عند السماح بالوصول، ويمكنك تعديل النقطة عبر النقر على الخريطة.'
+                : 'We use your current location when permission is granted. Click the map to reposition.'}
             </p>
           </div>
 
@@ -221,27 +192,25 @@ export default function NewFarmPage() {
             <Label className="font-medium">
               {lang === "ar" ? "حدد موقع المزرعة من الخريطة" : "Pin the farm location on the map"}
             </Label>
-            <SatelliteMap
-              latitude={mapCenter?.[0]}
-              longitude={mapCenter?.[1]}
-              lang={lang}
-              zoom={mapCenter ? 14 : 6}
-              height="360px"
-              showControls
-              showGeolocate
-              allowProviderSwitch={false}
-              onLocationSelect={(lat: number, lng: number) =>
-                setFormData((prev) => ({
-                  ...prev,
-                  latitude: lat.toFixed(6),
-                  longitude: lng.toFixed(6),
-                }))
-              }
-            />
+            <div className="rounded-2xl border border-white/10 overflow-hidden">
+              <SatelliteMap
+                latitude={mapCenter?.[0]}
+                longitude={mapCenter?.[1]}
+                lang={lang}
+                zoom={mapCenter ? 15 : 6}
+                height="360px"
+                showControls
+                showGeolocate
+                allowProviderSwitch={false}
+                onLocationSelect={(lat: number, lng: number) =>
+                  setCoords({ latitude: lat.toFixed(6), longitude: lng.toFixed(6) })
+                }
+              />
+            </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
               {lang === "ar"
-                ? "انقر على الخريطة لتحديد الحقل أو استخدم زر \"استخدم موقعي الحالي\". سيتم ملء حقول خط العرض وخط الطول تلقائياً."
-                : 'Tap the map to drop a pin or press "Use my current location". Latitude and longitude fields update automatically.'}
+                ? "ارسم حدود المزرعة أو انقر لتغيير الموقع. يمكنك دوماً تعديل النقطة قبل الحفظ."
+                : "Draw or tap to adjust the farm location. You can always fine-tune the pin before saving."}
             </p>
           </div>
 

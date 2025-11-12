@@ -22,6 +22,9 @@ const FieldBoundaryEditor = dynamic(
 
 type Polygon = GeoJSON.Polygon | null
 
+const SQUARE_METERS_PER_FEDDAN = 4200
+const SQUARE_METERS_PER_HECTARE = 10_000
+
 export default function NewFieldPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -32,11 +35,11 @@ export default function NewFieldPage() {
   const [lang, setLang] = useState<"ar" | "en">("ar")
   const [boundary, setBoundary] = useState<Polygon>(null)
   const [autoAreaMeters, setAutoAreaMeters] = useState<number | null>(null)
-  const [areaEdited, setAreaEdited] = useState(false)
+  const [useManualArea, setUseManualArea] = useState(false)
+  const [manualArea, setManualArea] = useState("")
   const [formData, setFormData] = useState({
     name: "",
     farm_id: farmIdParam || "",
-    area: "",
     crop_type: "",
     soil_type: "",
   })
@@ -73,19 +76,33 @@ export default function NewFieldPage() {
       namePlaceholder: "أدخل اسم الحقل",
       farm: "المزرعة",
       selectFarm: "اختر المزرعة",
-      area: "المساحة (فدان)",
-      areaPlaceholder: "0",
+      areaCardTitle: "المساحة المحسوبة تلقائياً",
+      areaCardSubtitle: "ارسم حدود الحقل وسيتم احتساب المساحة تلقائياً.",
+      areaReady: "تم الحساب",
+      areaWaiting: "ارسم الحدود لحساب المساحة",
+      areaFeddan: "المساحة بالفدان",
+      areaHectare: "المساحة بالهكتار",
+      areaAutoHint: "سنستخدم القيمة المحسوبة تلقائياً بعد إنهاء الرسم.",
+      manualEnable: "تعديل المساحة يدوياً",
+      manualDisable: "اعتمد على القياس التلقائي",
+      manualLabel: "أدخل المساحة (فدان)",
+      manualPlaceholder: "مثال: 12.5",
+      manualUnit: "سيتم استخدام هذه القيمة أثناء الحفظ.",
+      manualHelp: "اكتب القيمة المؤكدة لديك بالفدان عند الحاجة.",
+      areaSaveLabel: "سيتم حفظ {value} فدان لهذا الحقل.",
       cropType: "نوع المحصول",
       cropPlaceholder: "قمح، ذرة، قطن، إلخ",
       soilType: "نوع التربة",
       soilPlaceholder: "طينية، رملية، إلخ",
       boundary: "حدد حدود الحقل على الخريطة",
-      areaAuto: "تم احتساب المساحة تلقائياً من الخريطة (يمكن تعديلها يدوياً إذا لزم الأمر).",
+      areaAuto: "يتم احتساب المساحة تلقائياً من الخريطة ويمكن تعديلها من البطاقة أعلاه.",
       cancel: "إلغاء",
       save: "حفظ الحقل",
       saving: "جاري الحفظ...",
       boundaryRequired: "يرجى رسم حدود الحقل قبل الحفظ.",
       successRedirect: "/dashboard/fields",
+      areaMissing: "يرجى رسم الحدود لحساب المساحة أو إدخالها يدوياً.",
+      manualMissing: "يرجى إدخال قيمة المساحة بالفدان قبل الحفظ.",
     },
     en: {
       title: "Add New Field",
@@ -94,21 +111,56 @@ export default function NewFieldPage() {
       namePlaceholder: "Enter field name",
       farm: "Farm",
       selectFarm: "Select farm",
-      area: "Area (feddan)",
-      areaPlaceholder: "0",
+      areaCardTitle: "Auto-calculated area",
+      areaCardSubtitle: "Draw the boundary and we will measure the field automatically.",
+      areaReady: "Ready",
+      areaWaiting: "Draw boundary to calculate",
+      areaFeddan: "Area (feddan)",
+      areaHectare: "Area (hectare)",
+      areaAutoHint: "We will rely on the calculated value once you finish drawing.",
+      manualEnable: "Override manually",
+      manualDisable: "Use calculated area",
+      manualLabel: "Enter area (feddan)",
+      manualPlaceholder: "e.g. 12.5",
+      manualUnit: "This value overrides the calculated area.",
+      manualHelp: "Only override if you have an official measurement.",
+      areaSaveLabel: "{value} feddan will be stored for this field.",
       cropType: "Crop Type",
       cropPlaceholder: "Wheat, Corn, Cotton, etc.",
       soilType: "Soil Type",
       soilPlaceholder: "Clay, Sandy, etc.",
       boundary: "Draw the field boundary on the map",
-      areaAuto: "Area is calculated automatically from the polygon. Adjust manually if needed.",
+      areaAuto: "Area is calculated automatically from the map. Use the card above to override it.",
       cancel: "Cancel",
       save: "Save Field",
       saving: "Saving...",
       boundaryRequired: "Please draw the field boundary before saving.",
       successRedirect: "/dashboard/fields",
+      areaMissing: "Please draw the boundary or enter the area manually.",
+      manualMissing: "Provide the manual area value before saving.",
     },
   } as const
+
+  const autoAreaFeddan = useMemo(() => {
+    if (!autoAreaMeters) return null
+    return autoAreaMeters / SQUARE_METERS_PER_FEDDAN
+  }, [autoAreaMeters])
+
+  const autoAreaHectare = useMemo(() => {
+    if (!autoAreaMeters) return null
+    return autoAreaMeters / SQUARE_METERS_PER_HECTARE
+  }, [autoAreaMeters])
+
+  const finalAreaPreview = useMemo(() => {
+    if (useManualArea) {
+      if (!manualArea.trim()) return null
+      const parsed = Number.parseFloat(manualArea)
+      if (Number.isNaN(parsed)) return null
+      return parsed.toFixed(2)
+    }
+    if (!autoAreaFeddan) return null
+    return autoAreaFeddan.toFixed(2)
+  }, [autoAreaFeddan, manualArea, useManualArea])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -126,15 +178,34 @@ export default function NewFieldPage() {
         return
       }
 
+      let resolvedAreaFeddan = autoAreaFeddan
+
+      if (useManualArea) {
+        const manualValue = manualArea.trim()
+        const parsedManual = Number.parseFloat(manualValue)
+        if (!manualValue || Number.isNaN(parsedManual)) {
+          alert(t[lang].manualMissing)
+          setLoading(false)
+          return
+        }
+        resolvedAreaFeddan = parsedManual
+      }
+
+      if (resolvedAreaFeddan === null || Number.isNaN(resolvedAreaFeddan)) {
+        alert(t[lang].areaMissing)
+        setLoading(false)
+        return
+      }
+
       // Build insert payload
       const payload: Record<string, unknown> = {
         user_id: user.id,
         farm_id: formData.farm_id,
         name: formData.name,
-        area: Number.parseFloat(formData.area),
+        area: Number(resolvedAreaFeddan.toFixed(2)),
         crop_type: formData.crop_type || null,
         soil_type: formData.soil_type || null,
-    }
+      }
 
       // store GeoJSON if column exists (boundary_coordinates)
       payload.boundary_coordinates = boundary
@@ -166,16 +237,6 @@ export default function NewFieldPage() {
       setLoading(false)
     }
   }
-
-  useEffect(() => {
-    if (!areaEdited && autoAreaMeters) {
-      const feddan = autoAreaMeters / 4200
-      setFormData((prev) => ({
-        ...prev,
-        area: feddan.toFixed(2),
-      }))
-    }
-  }, [autoAreaMeters, areaEdited])
 
   const boundaryInstructions = useMemo(
     () =>
@@ -234,27 +295,69 @@ export default function NewFieldPage() {
             </Select>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="area">{t[lang].area}</Label>
-              <Input
-                id="area"
-                type="number"
-                step="0.01"
-                value={formData.area}
-                onChange={(e) => {
-                  setAreaEdited(true)
-                  setFormData({ ...formData, area: e.target.value })
-                }}
-                placeholder={t[lang].areaPlaceholder}
-                required
-              />
-              {autoAreaMeters && (
-                <p className="text-xs text-muted-foreground">
-                  {lang === "ar"
-                    ? `المساحة المحسوبة: ${(autoAreaMeters / 10_000).toFixed(2)} هكتار`
-                    : `Calculated area: ${(autoAreaMeters / 10_000).toFixed(2)} hectares`}
+          <div className="space-y-6">
+            <div className="space-y-4 rounded-2xl border border-primary/20 bg-muted/30 p-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <div>
+                  <p className="text-base font-semibold">{t[lang].areaCardTitle}</p>
+                  <p className="text-sm text-muted-foreground">{t[lang].areaCardSubtitle}</p>
+                </div>
+                <span
+                  className={`text-xs font-semibold ${
+                    autoAreaMeters ? "text-emerald-600" : "text-amber-600"
+                  }`}
+                >
+                  {autoAreaMeters ? t[lang].areaReady : t[lang].areaWaiting}
+                </span>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="rounded-xl bg-background/70 p-3 shadow-inner">
+                  <p className="text-xs text-muted-foreground">{t[lang].areaFeddan}</p>
+                  <p className="text-2xl font-bold">{autoAreaFeddan ? autoAreaFeddan.toFixed(2) : "—"}</p>
+                </div>
+                <div className="rounded-xl bg-background/70 p-3 shadow-inner">
+                  <p className="text-xs text-muted-foreground">{t[lang].areaHectare}</p>
+                  <p className="text-2xl font-bold">{autoAreaHectare ? autoAreaHectare.toFixed(2) : "—"}</p>
+                </div>
+              </div>
+              {finalAreaPreview && (
+                <p className="text-sm text-muted-foreground">
+                  {t[lang].areaSaveLabel.replace("{value}", finalAreaPreview)}
                 </p>
+              )}
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setUseManualArea((prev) => !prev)}
+                >
+                  {useManualArea ? t[lang].manualDisable : t[lang].manualEnable}
+                </Button>
+                <span className="text-xs text-muted-foreground">
+                  {useManualArea ? t[lang].manualHelp : t[lang].areaAutoHint}
+                </span>
+              </div>
+              {useManualArea && (
+                <div className="grid gap-2 md:grid-cols-[max-content,1fr] md:items-center">
+                  <Label htmlFor="manual-area" className="text-sm font-medium">
+                    {t[lang].manualLabel}
+                  </Label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Input
+                      id="manual-area"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={manualArea}
+                      onChange={(e) => setManualArea(e.target.value)}
+                      placeholder={t[lang].manualPlaceholder}
+                      className="sm:max-w-[200px]"
+                    />
+                    <span className="text-xs text-muted-foreground">{t[lang].manualUnit}</span>
+                  </div>
+                </div>
               )}
             </div>
 

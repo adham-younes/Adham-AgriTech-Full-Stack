@@ -24,42 +24,108 @@ const ESRI_TILE_URL =
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
 const TRANSPORT_TILE_URL =
   "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}"
+const ESRI_ATTRIBUTION = "Imagery © Esri, Maxar, Earthstar Geographics"
+const SENTINEL_ATTRIBUTION = "Imagery © Sentinel Hub, Copernicus"
 
-const SATELLITE_STYLE: StyleSpecification = {
-  version: 8,
-  sources: {
-    satellite: {
-      type: "raster",
-      tiles: [ESRI_TILE_URL],
-      tileSize: 256,
-      attribution: "Imagery © Esri, Maxar, Earthstar Geographics",
-    },
-    transportation: {
-      type: "raster",
-      tiles: [TRANSPORT_TILE_URL],
-      tileSize: 256,
-      attribution: "Roads © Esri",
-    },
-  },
-  layers: [
-    {
-      id: "satellite-layer",
-      type: "raster",
-      source: "satellite",
-      minzoom: 0,
-      maxzoom: 20,
-    },
-    {
-      id: "transportation-layer",
-      type: "raster",
-      source: "transportation",
-      minzoom: 6,
-      maxzoom: 22,
-      paint: {
-        "raster-opacity": 0.6,
+const inferTileSize = (url?: string | null) => (/PopularWebMercator512/i.test(url ?? "") ? 512 : 256)
+
+const withDefaultSentinelParams = (url?: string | null) => {
+  if (!url) return url ?? undefined
+  let result = url
+  const hasTime = /([&?])time=/i.test(result)
+  const hasMaxcc = /([&?])maxcc=/i.test(result)
+  if (!hasTime) {
+    const now = new Date()
+    const start = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000)
+    const iso = (d: Date) => d.toISOString().split("T")[0]
+    const timeRange = `${iso(start)}/${iso(now)}`
+    result += `${result.includes("?") ? "&" : "?"}time=${timeRange}`
+  }
+  if (!hasMaxcc) {
+    result += `${result.includes("?") ? "&" : "?"}maxcc=20`
+  }
+  return result
+}
+
+const SENTINEL_TILE_TEMPLATE = (() => {
+  const now = new Date()
+  const start = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000)
+  const iso = (d: Date) => d.toISOString().split("T")[0]
+  return `/api/sentinel/tiles/{z}/{x}/{y}?tileMatrixSet=PopularWebMercator512&layer=SENTINEL-2-L2A&time=${iso(
+    start,
+  )}/${iso(now)}&maxcc=20`
+})()
+
+const SENTINEL_TILE_URL =
+  process.env.NEXT_PUBLIC_DISABLE_SENTINEL === "1"
+    ? null
+    : withDefaultSentinelParams(process.env.NEXT_PUBLIC_SENTINEL_TILE_URL || SENTINEL_TILE_TEMPLATE)
+
+const buildStyle = (options?: { sentinelTile?: string | null }): StyleSpecification => {
+  const sentinelTile = options?.sentinelTile ?? undefined
+  return {
+    version: 8,
+    sources: {
+      ...(sentinelTile
+        ? {
+            sentinel: {
+              type: "raster",
+              tiles: [sentinelTile],
+              tileSize: inferTileSize(sentinelTile),
+              attribution: SENTINEL_ATTRIBUTION,
+            },
+          }
+        : {}),
+      esri: {
+        type: "raster",
+        tiles: [ESRI_TILE_URL],
+        tileSize: 256,
+        attribution: ESRI_ATTRIBUTION,
+      },
+      transportation: {
+        type: "raster",
+        tiles: [TRANSPORT_TILE_URL],
+        tileSize: 256,
+        attribution: "Roads © Esri",
       },
     },
-  ],
+    layers: [
+      ...(sentinelTile
+        ? [
+            {
+              id: "sentinel-layer",
+              type: "raster",
+              source: "sentinel",
+              minzoom: 0,
+              maxzoom: 22,
+              paint: {
+                "raster-opacity": 1,
+              },
+            } as const,
+          ]
+        : []),
+      {
+        id: "esri-layer",
+        type: "raster",
+        source: "esri",
+        minzoom: 0,
+        maxzoom: 22,
+        paint: {
+          "raster-opacity": sentinelTile ? 0 : 1,
+        },
+      },
+      {
+        id: "transportation-layer",
+        type: "raster",
+        source: "transportation",
+        minzoom: 6,
+        maxzoom: 22,
+        paint: {
+          "raster-opacity": 0.6,
+        },
+      },
+    ],
+  }
 }
 
 const drawStyles = [
@@ -200,7 +266,12 @@ export function FieldBoundaryEditor({
   const [drawReady, setDrawReady] = useState(false)
   const [hasGeometry, setHasGeometry] = useState(Boolean(value))
   const [locked, setLocked] = useState(false)
+  const [imageryProvider, setImageryProvider] = useState<"sentinel" | "esri">(
+    SENTINEL_TILE_URL ? "sentinel" : "esri",
+  )
+  const [providerFallback, setProviderFallback] = useState(false)
   const quadPointsRef = useRef<[number, number][]>([])
+  const fallbackTriggeredRef = useRef(false)
   const addQuadPoint = useCallback((lng: number, lat: number) => {
     if (locked) return
     if (quadPointsRef.current.length >= 4) return
@@ -224,6 +295,22 @@ export function FieldBoundaryEditor({
     () => (typeof height === "number" ? `${height}px` : height),
     [height],
   )
+  const enableImageryFallback = useCallback(() => {
+    if (fallbackTriggeredRef.current) return
+    fallbackTriggeredRef.current = true
+    setProviderFallback(true)
+    setImageryProvider("esri")
+    requestAnimationFrame(() => {
+      const mapInstance = mapRef.current
+      if (!mapInstance) return
+      if (mapInstance.getLayer("sentinel-layer")) {
+        mapInstance.setPaintProperty("sentinel-layer", "raster-opacity", 0)
+      }
+      if (mapInstance.getLayer("esri-layer")) {
+        mapInstance.setPaintProperty("esri-layer", "raster-opacity", 1)
+      }
+    })
+  }, [])
 
   const initialCenterRef = useRef<[number, number]>(
     (initialValueRef.current?.coordinates?.[0]?.[0] as [number, number]) ??
@@ -238,7 +325,7 @@ export function FieldBoundaryEditor({
 
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
-      style: SATELLITE_STYLE,
+      style: buildStyle({ sentinelTile: SENTINEL_TILE_URL }),
       center: initialCenterRef.current,
       zoom: initialValueRef.current ? initialZoomRef.current : 9,
       attributionControl: false,
@@ -247,6 +334,21 @@ export function FieldBoundaryEditor({
     map.doubleClickZoom.disable()
     mapRef.current = map
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), "top-left")
+
+    const handleImageryError = (event: any) => {
+      if (!SENTINEL_TILE_URL) return
+      const sourceId = event?.sourceId
+      const message = String(event?.error?.message ?? "")
+      if (sourceId === "sentinel" || /sentinel|tile/i.test(message)) {
+        enableImageryFallback()
+      }
+    }
+
+    if (SENTINEL_TILE_URL) {
+      map.on("error", handleImageryError)
+    } else {
+      setImageryProvider("esri")
+    }
 
     const updateQuadLayers = () => {
       if (!mapRef.current) return
@@ -439,6 +541,9 @@ export function FieldBoundaryEditor({
         mapRef.current.off("click", handleQuadClick)
       }
 
+      if (SENTINEL_TILE_URL) {
+        map.off("error", handleImageryError)
+      }
       map.remove()
       mapRef.current = null
       drawRef.current = null
@@ -539,6 +644,23 @@ export function FieldBoundaryEditor({
 
   return (
     <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between text-xs text-muted-foreground">
+        <span>{lang === "ar" ? "مزود صور الأقمار الصناعية" : "Satellite imagery provider"}</span>
+        <span
+          className={`font-semibold ${
+            imageryProvider === "sentinel" ? "text-emerald-500" : "text-amber-500"
+          }`}
+        >
+          {imageryProvider === "sentinel" ? "Sentinel Hub" : "Esri World Imagery"}
+        </span>
+      </div>
+      {providerFallback && (
+        <div className="text-[11px] text-amber-500">
+          {lang === "ar"
+            ? "تم التبديل تلقائياً إلى المزود الاحتياطي لضمان استمرار عرض الخريطة."
+            : "Automatically switched to the fallback provider to keep the map running."}
+        </div>
+      )}
       <div
         ref={mapContainerRef}
         className="overflow-hidden rounded-xl border border-primary/30 shadow-lg"

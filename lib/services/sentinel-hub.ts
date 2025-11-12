@@ -1,5 +1,6 @@
 const OAUTH_URL = "https://services.sentinel-hub.com/oauth/token"
 const PROCESS_URL = "https://services.sentinel-hub.com/api/v1/process"
+const WMTS_URL = "https://services.sentinel-hub.com/ogc/wmts"
 
 const clientId = process.env.VITE_SENTINEL_HUB_CLIENT_ID || process.env.SENTINEL_HUB_CLIENT_ID
 const clientSecret = process.env.VITE_SENTINEL_HUB_CLIENT_SECRET || process.env.SENTINEL_HUB_CLIENT_SECRET
@@ -57,6 +58,13 @@ export interface SentinelBounds {
   south: number
   east: number
   north: number
+}
+
+function requireInstanceId(): string {
+  if (!configId) {
+    throw new Error("Sentinel Hub instance/config ID is not configured")
+  }
+  return configId
 }
 
 interface SentinelProcessOptions {
@@ -228,4 +236,59 @@ export function toBoundsFromCenter(center: { latitude: number; longitude: number
     south: center.latitude - delta,
     north: center.latitude + delta,
   }
+}
+
+interface SentinelTileOptions {
+  tileMatrixSet?: string
+  tileMatrix: string
+  tileRow: string
+  tileCol: string
+  layer?: string
+  format?: string
+  style?: string
+  timeRange?: string
+}
+
+export async function fetchSentinelTile({
+  tileMatrixSet = "PopularWebMercator512",
+  tileMatrix,
+  tileRow,
+  tileCol,
+  layer = "SENTINEL-2-L2A",
+  format = "image/png",
+  style = "default",
+  timeRange,
+}: SentinelTileOptions): Promise<Buffer> {
+  const instanceId = requireInstanceId()
+  const token = await getAccessToken()
+  const params = new URLSearchParams({
+    service: "WMTS",
+    request: "GetTile",
+    version: "1.0.0",
+    layer,
+    style,
+    format,
+    TileMatrixSet: tileMatrixSet,
+    TileMatrix: tileMatrix,
+    TileRow: tileRow,
+    TileCol: tileCol,
+  })
+  if (timeRange) {
+    params.set("TIME", timeRange)
+  }
+
+  const upstream = `${WMTS_URL}/${instanceId}?${params.toString()}`
+  const response = await fetch(upstream, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+
+  if (!response.ok) {
+    const text = await response.text()
+    throw new Error(`Sentinel tile request failed (${response.status}): ${text}`)
+  }
+
+  const buffer = await response.arrayBuffer()
+  return Buffer.from(buffer)
 }

@@ -608,7 +608,6 @@ export default function SatellitePage() {
           </div>
         </CardContent>
       </Card>
-      </div>
 
       <section className="mt-4">
         <AdvancedSatelliteDashboard />

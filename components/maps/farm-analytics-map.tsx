@@ -5,6 +5,48 @@ import maplibregl, { type StyleSpecification } from "maplibre-gl"
 import type { FeatureCollection, Polygon } from "geojson"
 
 const DEFAULT_CENTER: [number, number] = [31.2357, 30.0444]
+const SENTINEL_TILE_URL = process.env.NEXT_PUBLIC_SENTINEL_TILE_URL?.trim()
+const SENTINEL_ATTRIBUTION =
+  process.env.NEXT_PUBLIC_SENTINEL_TILE_ATTRIBUTION?.trim() ||
+  "Imagery \u00A9 Sentinel Hub"
+const ESRI_TILE_URL = "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+const ESRI_ATTRIBUTION = "Imagery \u00A9 Esri, Maxar, Earthstar Geographics"
+
+function withDefaultSentinelParams(url?: string) {
+  if (!url) return url
+  const hasTime = /([&?])TIME=/.test(url)
+  const hasMaxcc = /([&?])maxcc=/.test(url)
+  let result = url
+  if (!hasTime) {
+    const now = new Date()
+    const start = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000)
+    const iso = (d: Date) => d.toISOString().split('T')[0]
+    const sep = result.includes('?') ? '&' : '?'
+    result += `${sep}TIME=${iso(start)}/${iso(now)}`
+  }
+  if (!hasMaxcc) {
+    const sep = result.includes('?') ? '&' : '?'
+    result += `${sep}maxcc=80`
+  }
+  return result
+}
+
+function inferTileSize(url?: string): 256 | 512 {
+  if (!url) return 512
+  return /PopularWebMercator512/i.test(url) ? 512 : 256
+}
+
+function proxySentinelTileTemplate() {
+  const now = new Date()
+  const start = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000)
+  const iso = (d: Date) => d.toISOString().split("T")[0]
+  return `/api/sentinel/tiles/{z}/{x}/{y}?tileMatrixSet=PopularWebMercator512&layer=SENTINEL-2-L2A&time=${iso(start)}/${iso(now)}`
+}
+
+const ACTIVE_SENTINEL_TILE_URL = SENTINEL_TILE_URL
+  ? withDefaultSentinelParams(SENTINEL_TILE_URL)
+  : proxySentinelTileTemplate()
+
 const SATELLITE_STYLE: StyleSpecification = {
   version: 8,
   glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
@@ -12,10 +54,10 @@ const SATELLITE_STYLE: StyleSpecification = {
     worldImagery: {
       type: "raster",
       tiles: [
-        "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        ACTIVE_SENTINEL_TILE_URL || ESRI_TILE_URL,
       ],
-      tileSize: 256,
-      attribution: "Imagery © Esri, Maxar, Earthstar Geographics",
+      tileSize: inferTileSize(SENTINEL_TILE_URL) || 512,
+      attribution: ACTIVE_SENTINEL_TILE_URL ? SENTINEL_ATTRIBUTION : ESRI_ATTRIBUTION,
       maxzoom: 20,
     },
     transportation: {
