@@ -34,7 +34,7 @@ export default async function KnowledgeHubArticlePage({ params }: KnowledgeHubAr
         {content}
       </div>
       <Link href="/knowledge-hub" className="text-primary hover:underline">
-        ← العودة إلى مركز المعرفة
+        ← العودة إلى ثورة الزراعة الرقمية / Back to the Digital Agriculture Revolution
       </Link>
     </article>
   )

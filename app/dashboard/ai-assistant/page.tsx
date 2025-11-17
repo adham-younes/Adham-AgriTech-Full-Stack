@@ -1,12 +1,13 @@
 'use client'
 
-import { useState, useEffect, useRef, useMemo, type ChangeEvent, type FormEvent } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback, type ChangeEvent, type FormEvent } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { createBrowserClient } from '@supabase/ssr'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Loader2, Send, Sparkles, User, Bot, Upload, X, ChevronDown, ChevronUp, Clock } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Loader2, Send, Sparkles, User, Bot, Upload, X, ChevronDown, ChevronUp, Clock, Leaf } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/use-language'
 
 type Message = { id: string; role: 'user' | 'assistant'; content: string }
@@ -17,6 +18,31 @@ interface ImageAttachment {
   size: number
 }
 
+interface PlantInsightMatch {
+  id?: string | number
+  preferredName: string
+  scientificName?: string
+  commonNames?: string[]
+  probability?: number
+  description?: string
+  infoUrl?: string
+  warnings?: string[]
+}
+
+interface PlantInspectionReport {
+  provider: string
+  generatedAt: string
+  summary?: string
+  notes?: string[]
+  matches?: PlantInsightMatch[]
+}
+
+const PLANT_CONTEXT_STORAGE_KEY = 'adham-plant-report'
+const PLANT_CONTEXT_EVENT = 'adham-plant-context-updated'
+const SUPPORTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024
+const MAX_ATTACHMENTS = 4
+
 export default function AIAssistantPage() {
   const { t, language, direction, toggleLanguage } = useTranslation()
   const isArabic = language === 'ar'
@@ -26,12 +52,34 @@ export default function AIAssistantPage() {
   const [input, setInput] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [attachments, setAttachments] = useState<ImageAttachment[]>([])
+  const [attachmentError, setAttachmentError] = useState<string | null>(null)
   const [aiReady, setAiReady] = useState<boolean | null>(null)
   const [activeFieldId, setActiveFieldId] = useState(() => searchParams.get('field') ?? '')
   const [isMobileHistoryOpen, setIsMobileHistoryOpen] = useState(false)
+  const [plantReport, setPlantReport] = useState<PlantInspectionReport | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const historyPanelId = 'ai-assistant-mobile-history'
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    if (!plantReport) {
+      window.localStorage.removeItem(PLANT_CONTEXT_STORAGE_KEY)
+      window.dispatchEvent(new Event(PLANT_CONTEXT_EVENT))
+      return
+    }
+    const payload = {
+      summary: plantReport.summary,
+      provider: plantReport.provider,
+      generatedAt: plantReport.generatedAt,
+      matches: (plantReport.matches ?? []).slice(0, 3).map((match) => ({
+        label: match.commonNames?.[0] ?? match.preferredName,
+        probability: typeof match.probability === 'number' ? Math.round(match.probability) : undefined,
+      })),
+    }
+    window.localStorage.setItem(PLANT_CONTEXT_STORAGE_KEY, JSON.stringify(payload))
+    window.dispatchEvent(new Event(PLANT_CONTEXT_EVENT))
+  }, [plantReport])
 
   const supabase = useMemo(() => {
     try {
@@ -107,19 +155,58 @@ export default function AIAssistantPage() {
   }
 
   const helperText = isArabic
-    ? 'ارفع صور النباتات أو التربة أو الآفات (حتى 4 ملفات) لتحليلها بالذكاء الاصطناعي.'
-    : 'Upload up to four images of crops, soil, or pests for AI analysis.'
+    ? `ارفع حتى ${MAX_ATTACHMENTS} صور PNG أو JPG (بحد أقصى 8 ميجابايت لكل صورة) لتحليلها داخل منصة أدهم.`
+    : `Upload up to ${MAX_ATTACHMENTS} PNG or JPG images (max 8 MB each) for in-platform analysis.`
 
   const addImageLabel = isArabic ? 'إضافة صورة' : 'Add image'
+
+  const interpretAssistantError = useCallback(
+    (raw?: string) => {
+      const fallback = isArabic
+        ? 'تعذر تشغيل المساعد الآن. حاول مجددًا بعد لحظات.'
+        : 'The assistant is unavailable right now. Please try again shortly.'
+      if (!raw) return fallback
+      const normalized = raw.toLowerCase()
+      if (normalized.includes('unsupported content') || normalized.includes('content fields')) {
+        return isArabic
+          ? 'لا يمكن تحليل هذا النوع من الملفات حاليًا. استخدم صور PNG أو JPG لا تتجاوز 8 ميجابايت.'
+          : 'This file type is not supported yet. Please use PNG or JPG images under 8 MB.'
+      }
+      if (normalized.includes('unauthorized') || normalized.includes('api key')) {
+        return isArabic
+          ? 'حدثت مشكلة في إعداد المساعد. حاول مرة أخرى لاحقًا أو تواصل مع مسؤول المنصة.'
+          : 'There seems to be a configuration issue with the assistant. Please try again later or contact your platform admin.'
+      }
+      if (normalized.includes('rate limit')) {
+        return isArabic ? 'تم بلوغ الحد الأقصى للطلبات. انتظر قليلاً ثم أعد المحاولة.' : 'You hit the request limit. Wait a moment and retry.'
+      }
+      return fallback
+    },
+    [isArabic],
+  )
 
   const handleFileSelection = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? [])
     if (files.length === 0) return
 
-    const remainingSlots = Math.max(0, 4 - attachments.length)
+    const remainingSlots = Math.max(0, MAX_ATTACHMENTS - attachments.length)
+    if (remainingSlots === 0) {
+      setAttachmentError(
+        isArabic ? 'وصلت إلى الحد الأقصى للصور المسموح بها.' : 'You already attached the maximum number of images.',
+      )
+      event.target.value = ''
+      return
+    }
+
     const selectedFiles = files.slice(0, remainingSlots)
+    let rejected = 0
 
     selectedFiles.forEach((file) => {
+      const type = file.type?.toLowerCase() ?? ''
+      if (!SUPPORTED_IMAGE_TYPES.has(type) || file.size > MAX_IMAGE_BYTES) {
+        rejected += 1
+        return
+      }
       const reader = new FileReader()
       reader.onload = () => {
         if (typeof reader.result === 'string') {
@@ -129,11 +216,25 @@ export default function AIAssistantPage() {
       reader.readAsDataURL(file)
     })
 
+    setAttachmentError(
+      rejected > 0
+        ? isArabic
+          ? 'تم تجاهل بعض الملفات لأنها ليست بصيغة PNG أو JPG أو لأنها أكبر من 8 ميجابايت.'
+          : 'Some files were skipped because they are not PNG/JPG or exceed 8 MB.'
+        : null,
+    )
+
     event.target.value = ''
   }
 
   const handleRemoveAttachment = (index: number) => {
-    setAttachments((prev) => prev.filter((_, idx) => idx !== index))
+    setAttachments((prev) => {
+      const next = prev.filter((_, idx) => idx !== index)
+      if (next.length === 0) {
+        setAttachmentError(null)
+      }
+      return next
+    })
   }
 
   const appendMessage = (message: Message) => {
@@ -171,6 +272,7 @@ export default function AIAssistantPage() {
       role: 'user',
       content: userContent,
     }
+    const usedAttachments = attachments.length > 0
 
     appendMessage(userMessage)
     setInput('')
@@ -188,12 +290,26 @@ export default function AIAssistantPage() {
         }),
       })
 
-      const data = await response.json()
-      const replyContent = data?.reply
-        ? String(data.reply)
-        : isArabic
-          ? 'تعذر تشغيل المساعد حالياً. الرجاء التحقق من إعدادات مزود الذكاء الاصطناعي.'
-          : 'Assistant is currently unavailable. Please verify the AI provider settings.'
+      const data = (await response.json().catch(() => ({}))) as { reply?: unknown; error?: string; plantInsights?: PlantInspectionReport }
+      if (!response.ok || !data?.reply) {
+        const friendlyError = interpretAssistantError(data?.error ?? (data as any)?.message)
+        appendMessage({
+          id: `assistant-${Date.now()}`,
+          role: 'assistant',
+          content: friendlyError,
+        })
+        if (usedAttachments) {
+          setPlantReport(null)
+        }
+        return
+      }
+
+      if (data?.plantInsights) {
+        setPlantReport(data.plantInsights as PlantInspectionReport)
+      } else if (usedAttachments) {
+        setPlantReport(null)
+      }
+      const replyContent = String(data.reply)
 
       const assistantMessage: Message = {
         id: `assistant-${Date.now()}`,
@@ -210,6 +326,7 @@ export default function AIAssistantPage() {
       appendMessage({ id: `assistant-${Date.now()}`, role: 'assistant', content: fallback })
     } finally {
       setAttachments([])
+      setAttachmentError(null)
       setIsLoading(false)
     }
   }
@@ -237,8 +354,77 @@ export default function AIAssistantPage() {
     </Card>
   )
 
+  const renderPlantReportCard = () => {
+    if (!plantReport) return null
+    const title = isArabic ? 'تحليل صور الحقول' : 'Field imagery insights'
+    const generatedAt = new Date(plantReport.generatedAt).toLocaleString(isArabic ? 'ar-EG' : 'en-US', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    })
+    const matches = plantReport.matches ?? []
+    return (
+      <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="font-semibold text-sm">{title}</p>
+            <p className="text-xs text-muted-foreground">{generatedAt}</p>
+          </div>
+          <Badge variant="secondary" className="flex items-center gap-1 text-xs">
+            <Leaf className="h-3.5 w-3.5 text-emerald-500" />
+            {isArabic ? 'محرك AYMA' : 'AYMA Engine'}
+          </Badge>
+        </div>
+        {plantReport.summary && <p className="text-sm leading-relaxed">{plantReport.summary}</p>}
+        {plantReport.notes?.length ? (
+          <ul className="list-disc pl-4 text-xs text-muted-foreground space-y-1">
+            {plantReport.notes.map((note, idx) => (
+              <li key={`plant-note-${idx}`}>{note}</li>
+            ))}
+          </ul>
+        ) : null}
+        {matches.length ? (
+          <div className="space-y-3">
+            {matches.map((match, index) => (
+              <div key={`${match.id ?? match.preferredName}-${index}`} className="rounded-lg border border-white/10 bg-background/60 p-3 space-y-1">
+                <p className="text-sm font-semibold">
+                  {index + 1}. {match.commonNames?.[0] ?? match.preferredName}
+                </p>
+                {match.scientificName && <p className="text-xs italic text-muted-foreground">{match.scientificName}</p>}
+                {typeof match.probability === 'number' && (
+                  <p className="text-xs text-muted-foreground">
+                    {isArabic ? `الثقة التقريبية: ${match.probability}%` : `Approx. confidence: ${match.probability}%`}
+                  </p>
+                )}
+                {match.description && <p className="text-xs text-muted-foreground leading-relaxed">{match.description}</p>}
+                {match.infoUrl && (
+                  <a
+                    href={match.infoUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-xs text-primary hover:underline"
+                  >
+                    {isArabic ? 'المزيد من التفاصيل' : 'Learn more'}
+                  </a>
+                )}
+                {match.warnings?.length ? (
+                  <p className="text-xs text-amber-400">
+                    {isArabic ? 'تحذير:' : 'Warning:'} {match.warnings.join(isArabic ? '، ' : ', ')}
+                  </p>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            {isArabic ? 'لم يتم تسجيل تطابقات عالية الثقة من الصور الأخيرة.' : 'No high-confidence matches were returned for the latest upload.'}
+          </p>
+        )}
+      </div>
+    )
+  }
+
   return (
-    <div className="space-y-6 lg:space-y-8 w-full max-w-6xl mx-auto" dir={direction}>
+    <div className="space-y-6 lg:space-y-8 w-full max-w-7xl xl:max-w-[1400px] mx-auto px-3 sm:px-4" dir={direction}>
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-2">
@@ -256,11 +442,11 @@ export default function AIAssistantPage() {
         <div className="space-y-1 max-w-2xl">
           <p className="font-semibold">
             {isArabic
-              ? 'اربط المحادثة بحقل محدد للحصول على صور وإحصائيات الأقمار الصناعية الحية.'
-              : 'Link the chat to a specific field to inject live EOSDA imagery and stats.'}
+              ? 'اربط المحادثة بحقل محدد للحصول على صور وتحليلات المنصة الحية.'
+              : 'Link the chat to a specific field to bring in live Adham satellite analytics.'}
           </p>
           <span className="text-xs text-muted-foreground block">
-            {isArabic ? 'استخدم الروابط من لوحة الأقمار الصناعية أو أدخل المعرف يدوياً.' : 'Use the links from the satellite dashboard or paste an ID manually.'}
+            {isArabic ? 'انسخ معرف الحقل من لوحة الأقمار الصناعية أو أدخله يدويًا.' : 'Copy the field ID from the satellite dashboard or enter it manually.'}
           </span>
         </div>
         <div className="w-full sm:max-w-sm">
@@ -273,15 +459,15 @@ export default function AIAssistantPage() {
         </div>
       </div>
 
-      <div className="grid gap-6 lg:gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="grid gap-6 xl:gap-8 lg:grid-cols-1 xl:grid-cols-[minmax(0,3.5fr)_minmax(320px,1fr)]">
         <div className="space-y-4">
-          <Card className="flex flex-col min-h-[72dvh] sm:min-h-[420px] lg:min-h-0 lg:h-[640px]">
+          <Card className="flex flex-col min-h-[72dvh] sm:min-h-[480px] lg:min-h-[520px] xl:h-[820px]">
             <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
               {aiReady === false && (
                 <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
                   {isArabic
-                    ? 'المساعد غير مهيّأ. أضف مفتاح OpenAI أو Groq أو Google AI في متغيرات البيئة.'
-                    : 'Assistant is not configured. Add an OpenAI, Groq, or Google AI key to environment variables.'}
+                    ? 'المساعد غير متاح حاليًا على هذا الحساب. إذا استمر ظهور هذه الرسالة، يرجى التواصل مع مسؤول المنصة.'
+                    : 'The assistant is currently unavailable for this workspace. If this keeps appearing, please contact your platform administrator.'}
                 </div>
               )}
               {messages.length === 0 ? (
@@ -317,7 +503,9 @@ export default function AIAssistantPage() {
                           <Bot className="h-5 w-5 text-primary" />
                         </div>
                       )}
-                      <div className={`rounded-lg px-4 py-3 max-w-[92%] sm:max-w-[80%] ${message.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
+                      <div
+                        className={`rounded-lg px-4 py-3 max-w-[95%] sm:max-w-[85%] xl:max-w-[75%] ${message.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}
+                      >
                         <p className="whitespace-pre-wrap leading-relaxed">{message.content}</p>
                       </div>
                       {message.role === 'user' && (
@@ -353,7 +541,7 @@ export default function AIAssistantPage() {
                   size="sm"
                   className="gap-2 w-full sm:w-auto justify-center"
                   onClick={() => fileInputRef.current?.click()}
-                  disabled={attachments.length >= 4 || isLoading}
+                  disabled={attachments.length >= MAX_ATTACHMENTS || isLoading}
                 >
                   <Upload className="h-4 w-4" />
                   {addImageLabel}
@@ -387,6 +575,9 @@ export default function AIAssistantPage() {
                   ))}
                 </div>
               )}
+              {attachmentError && <p className="text-xs text-destructive">{attachmentError}</p>}
+
+              {renderPlantReportCard()}
 
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <Input

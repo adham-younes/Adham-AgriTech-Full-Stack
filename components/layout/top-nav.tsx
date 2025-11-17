@@ -19,11 +19,14 @@ export function TopNav() {
   const links: Array<{ href: string; label: string } | null> = [
     { href: "/", label: language === "ar" ? "الرئيسية" : "Home" },
     { href: "/dashboard", label: t("navigation.dashboard") },
-    { href: "/knowledge-hub", label: language === "ar" ? "مركز المعرفة" : "Knowledge Hub" },
+    {
+      href: "/knowledge-hub",
+      label: language === "ar" ? "ثورة الزراعة الرقمية" : "Digital Agriculture Revolution",
+    },
     { href: "/dashboard/services", label: t("navigation.services") },
     showPartners ? { href: "/partners", label: t("navigation.partners") } : null,
     { href: "/about", label: language === "ar" ? "الرؤية" : "Vision" },
-    { href: "/about#project-lead", label: language === "ar" ? "منفّذ المشروع" : "Project Lead" },
+    { href: "/about#vision-team", label: language === "ar" ? "منظور المؤسس" : "Founder Lens" },
   ]
 
   return (

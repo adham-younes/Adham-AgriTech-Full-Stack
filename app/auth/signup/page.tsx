@@ -21,14 +21,15 @@ export default function SignUpPage() {
   const [phone, setPhone] = useState("")
   const [role, setRole] = useState<string>("farmer")
   const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const router = useRouter()
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault()
-    const supabase = createClient()
     setIsLoading(true)
     setError(null)
+    setSuccess(null)
 
     if (password !== confirmPassword) {
       setError("كلمات المرور غير متطابقة")
@@ -43,22 +44,45 @@ export default function SignUpPage() {
     }
 
     try {
-      const { error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/dashboard`,
-          data: {
-            full_name: fullName,
-            phone: phone,
-            role: role,
-          },
-        },
+      const response = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          password,
+          fullName,
+          phone,
+          role,
+        }),
       })
 
-      if (error) throw error
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        throw new Error(payload?.error || payload?.message || "حدث خطأ أثناء التسجيل")
+      }
 
-      router.push("/auth/verify-email")
+      const supabase = createClient()
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      })
+
+      if (signInError) {
+        throw signInError
+      }
+
+      setSuccess("تم إنشاء الحساب بنجاح! سيتم تحويلك إلى لوحة التحكم خلال ثوانٍ.")
+      setEmail("")
+      setPassword("")
+      setConfirmPassword("")
+      setFullName("")
+      setPhone("")
+      setRole("farmer")
+
+      setTimeout(() => {
+        router.push("/dashboard")
+      }, 1200)
+      return
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "حدث خطأ أثناء التسجيل")
     } finally {
@@ -184,8 +208,13 @@ export default function SignUpPage() {
                     />
                   </div>
                   {error && (
-                    <div className="rounded-lg bg-destructive/20 border border-destructive/30 p-3 text-xs sm:text-sm text-destructive backdrop-blur-sm">
+                    <div className="rounded-lg bg-destructive/15 border border-destructive/40 p-3 text-xs sm:text-sm text-destructive backdrop-blur-sm">
                       {error}
+                    </div>
+                  )}
+                  {success && (
+                    <div className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-3 text-xs sm:text-sm text-emerald-100 backdrop-blur-sm">
+                      {success}
                     </div>
                   )}
                   <Button

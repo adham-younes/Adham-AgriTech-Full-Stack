@@ -3,6 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { aiProviderRegistry } from "@/lib/ai/provider-registry"
 import { isEOSDAConfigured, fetchEOSDANDVI } from "@/lib/services/eosda"
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server"
+import { createServiceSupabaseClient } from "@/lib/supabase/service-client"
+import { eosdaPublicConfig } from "@/lib/config/eosda"
+import { isSensorsFeatureEnabled } from "@/lib/config/sensors"
 
 export type ServiceHealthStatus = "operational" | "degraded" | "down"
 
@@ -19,6 +22,18 @@ export interface ServiceHealthSnapshot {
 
 interface HealthCheckOptions {
   supabase?: SupabaseClient
+  serviceSupabase?: SupabaseClient
+}
+
+const relationMissing = (error: any, relation: string) => {
+  const relationLower = relation.toLowerCase()
+  const code = typeof error?.code === "string" ? error.code : undefined
+  if (code === "42P01") return true
+  const message = (error?.message ?? error?.details ?? "").toString().toLowerCase()
+  return (
+    message.includes(relationLower) &&
+    (message.includes("does not exist") || message.includes("missing") || message.includes("not found"))
+  )
 }
 
 async function resolveSupabase(options: HealthCheckOptions): Promise<SupabaseClient | null> {
@@ -30,6 +45,19 @@ async function resolveSupabase(options: HealthCheckOptions): Promise<SupabaseCli
     return await createSupabaseServerClient()
   } catch (error) {
     console.error("[HealthCheck] Unable to create Supabase client", error)
+    return null
+  }
+}
+
+function resolveWritableSupabase(options: HealthCheckOptions): SupabaseClient | null {
+  if (options.serviceSupabase) {
+    return options.serviceSupabase
+  }
+
+  try {
+    return createServiceSupabaseClient()
+  } catch (error) {
+    console.error("[HealthCheck] Unable to create service-role Supabase client", error)
     return null
   }
 }
@@ -102,7 +130,7 @@ function checkAIProviders(): ServiceHealthSnapshot {
         id: "ai",
         label: "المساعد الذكي",
         status: "down",
-        details: "لم يتم ضبط أي مزود ذكاء اصطناعي. أضف مفاتيح Grok أو OpenAI أو Google.",
+        details: "لم يتم ضبط أي مزود ذكاء اصطناعي. أضف مفتاح المساعد داخل الإعدادات ثم أعد المحاولة.",
         responseTimeMs,
         statusCode: 503,
         checkedAt,
@@ -153,7 +181,7 @@ async function checkEOSDA(): Promise<ServiceHealthSnapshot> {
     const endDate = new Date()
     const startDate = new Date(endDate.getTime() - 3 * 24 * 60 * 60 * 1000)
 
-    await fetchEOSDANDVI({
+    const ndvi = await fetchEOSDANDVI({
       center: { latitude: 26.8206, longitude: 30.8025 },
       startDate,
       endDate,
@@ -165,11 +193,12 @@ async function checkEOSDA(): Promise<ServiceHealthSnapshot> {
 
     const responseTimeMs = Date.now() - startedAt
 
+    const usingSynthetic = (ndvi as any)?.source === 'synthetic'
     return {
       id: "eosda",
       label: "تكامل EOSDA",
-      status: "operational",
-      details: "NDVI endpoint responded successfully",
+      status: usingSynthetic ? "degraded" : "operational",
+      details: usingSynthetic ? "Synthetic NDVI fallback in use" : "NDVI endpoint responded successfully",
       responseTimeMs,
       statusCode,
       checkedAt,
@@ -205,8 +234,8 @@ async function checkWeatherAPI(): Promise<ServiceHealthSnapshot> {
   }
 
   const url = new URL("https://api.openweathermap.org/data/2.5/weather")
-  url.searchParams.set("lat", "30.0444")
-  url.searchParams.set("lon", "31.2357")
+  url.searchParams.set("lat", eosdaPublicConfig.center.lat.toString())
+  url.searchParams.set("lon", eosdaPublicConfig.center.lng.toString())
   url.searchParams.set("appid", process.env.OPENWEATHER_API_KEY)
   url.searchParams.set("units", "metric")
 
@@ -267,7 +296,7 @@ async function checkWeatherAPI(): Promise<ServiceHealthSnapshot> {
       statusCode: response.status,
       checkedAt,
       metadata: {
-        location: "30.0444,31.2357",
+        location: `${eosdaPublicConfig.center.lat},${eosdaPublicConfig.center.lng}`,
       },
     }
   } catch (error: any) {
@@ -285,69 +314,202 @@ async function checkWeatherAPI(): Promise<ServiceHealthSnapshot> {
   }
 }
 
+async function checkSensorsFeed(client?: SupabaseClient | null): Promise<ServiceHealthSnapshot> {
+  const checkedAt = new Date().toISOString()
+
+  if (!isSensorsFeatureEnabled()) {
+    return {
+      id: "sensors",
+      label: "شبكة الاستشعار",
+      status: "degraded",
+      details: "تم تعطيل شبكة الحساسات مؤقتاً",
+      checkedAt,
+    }
+  }
+
+  let serviceClient = client
+
+  if (!serviceClient) {
+    try {
+      serviceClient = createServiceSupabaseClient()
+    } catch (error) {
+      console.error("[HealthCheck] Unable to create service client for sensors feed", error)
+      return {
+        id: "sensors",
+        label: "شبكة الاستشعار",
+        status: "degraded",
+        details: "يتعذر فحص شبكة الحساسات حالياً",
+        checkedAt,
+      }
+    }
+  }
+
+  const startedAt = Date.now()
+  try {
+    const { count: sensorsCount, error: sensorsError } = await serviceClient
+      .from("sensors")
+      .select("id", { count: "exact", head: true })
+
+    if (sensorsError) {
+      if (relationMissing(sensorsError, "sensors")) {
+        const responseTimeMs = Date.now() - startedAt
+        return {
+          id: "sensors",
+          label: "شبكة الاستشعار",
+          status: "degraded",
+          details: "جدول sensors غير متوفر في قاعدة البيانات الحالية",
+          responseTimeMs,
+          checkedAt,
+        }
+      }
+      throw sensorsError
+    }
+
+    if (!sensorsCount || sensorsCount === 0) {
+      const responseTimeMs = Date.now() - startedAt
+      return {
+        id: "sensors",
+        label: "شبكة الاستشعار",
+        status: "degraded",
+        details: "لا توجد حساسات مسجلة بعد",
+        responseTimeMs,
+        checkedAt,
+        metadata: { sensorsCount: 0 },
+      }
+    }
+
+    const { data: latestReading, error: readingError } = await serviceClient
+      .from("sensor_readings")
+      .select("recorded_at")
+      .order("recorded_at", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    if (readingError) {
+      if (relationMissing(readingError, "sensor_readings")) {
+        const responseTimeMs = Date.now() - startedAt
+        return {
+          id: "sensors",
+          label: "شبكة الاستشعار",
+          status: "degraded",
+          details: "جدول sensor_readings غير متوفر في قاعدة البيانات الحالية",
+          responseTimeMs,
+          checkedAt,
+          metadata: { sensorsCount },
+        }
+      }
+      throw readingError
+    }
+
+    const responseTimeMs = Date.now() - startedAt
+
+    if (!latestReading?.recorded_at) {
+      return {
+        id: "sensors",
+        label: "شبكة الاستشعار",
+        status: "degraded",
+        details: "لم تصل أي قراءات من الحساسات حتى الآن",
+        responseTimeMs,
+        checkedAt,
+        metadata: { sensorsCount },
+      }
+    }
+
+    const lastTimestamp = new Date(latestReading.recorded_at).getTime()
+    const ageMinutes = (Date.now() - lastTimestamp) / 60000
+
+    if (ageMinutes > 120) {
+      return {
+        id: "sensors",
+        label: "شبكة الاستشعار",
+        status: "degraded",
+        details: `آخر قراءة منذ ${Math.round(ageMinutes)} دقيقة`,
+        responseTimeMs,
+        checkedAt,
+        metadata: { sensorsCount, lastReadingAt: latestReading.recorded_at },
+      }
+    }
+
+    return {
+      id: "sensors",
+      label: "شبكة الاستشعار",
+      status: "operational",
+      details: "تم استلام قراءات حديثة من الحساسات",
+      responseTimeMs,
+      checkedAt,
+      metadata: { sensorsCount, lastReadingAt: latestReading.recorded_at },
+    }
+  } catch (error: any) {
+    const responseTimeMs = Date.now() - startedAt
+    console.error("[HealthCheck] Sensors feed check failed", error)
+    return {
+      id: "sensors",
+      label: "شبكة الاستشعار",
+      status: "degraded",
+      details: error?.message ?? "تعذر التحقق من شبكة الحساسات",
+      responseTimeMs,
+      checkedAt,
+    }
+  }
+}
+
 export async function getPlatformHealth(
   options: HealthCheckOptions = {},
 ): Promise<{ services: ServiceHealthSnapshot[]; overall: ServiceHealthStatus }> {
   try {
-    // Small helper to normalise rejections into snapshots
-    function handleHealthCheckError(id: string, label: string) {
-      return (err: any): ServiceHealthSnapshot => ({
-        id,
-        label,
-        status: 'degraded',
-        details: typeof err?.message === 'string' ? err.message : 'Health check failed',
-        checkedAt: new Date().toISOString(),
-      })
-    }
+    const fallback = (id: string, label: string, err: any): ServiceHealthSnapshot => ({
+      id,
+      label,
+      status: "degraded",
+      details: typeof err?.message === "string" ? err.message : "Health check failed",
+      checkedAt: new Date().toISOString(),
+    })
 
-    // Run all health checks with individual error handling
-    const results = await Promise.allSettled<Promise<ServiceHealthSnapshot> | ServiceHealthSnapshot>([
-      checkSupabase(options).catch((e) => handleHealthCheckError('supabase', 'قاعدة البيانات (Supabase)')(e)),
-      Promise.resolve().then(() => checkAIProviders()).catch((e) => handleHealthCheckError('ai', 'مزودي الذكاء الاصطناعي')),
-      checkEOSDA().catch((e) => handleHealthCheckError('eosda', 'خدمة الأقمار الصناعية (EOSDA)')(e)),
-      checkWeatherAPI().catch((e) => handleHealthCheckError('weather', 'خدمة الطقس')(e)),
+    const writableClient = resolveWritableSupabase(options)
+
+    const services = await Promise.all([
+      checkSupabase(options).catch((err) => fallback("supabase", "قاعدة البيانات (Supabase)", err)),
+      Promise.resolve()
+        .then(() => checkAIProviders())
+        .catch((err) => fallback("ai", "مزودي الذكاء الاصطناعي", err)),
+      checkEOSDA().catch((err) => fallback("eosda", "خدمة الأقمار الصناعية (EOSDA)", err)),
+      checkWeatherAPI().catch((err) => fallback("weather", "خدمة الطقس", err)),
+      checkSensorsFeed(writableClient).catch((err) => fallback("sensors", "شبكة الاستشعار", err)),
     ])
 
-    // Extract results, handling both success and failure cases
-    const services = results.map(result => 
-      result.status === 'fulfilled' ? result.value : result.reason
-    );
-
     // Determine overall status
-    const operationalCount = services.filter(s => s.status === 'operational').length;
-    const degradedCount = services.filter(s => s.status === 'degraded').length;
+    const operationalCount = services.filter((s) => s.status === "operational").length
+    const degradedCount = services.filter((s) => s.status === "degraded").length
     
-    let overall: ServiceHealthStatus = 'operational';
-    if (degradedCount > 0) overall = 'degraded';
-    if (operationalCount < services.length / 2) overall = 'down';
+    let overall: ServiceHealthStatus = "operational"
+    if (degradedCount > 0) overall = "degraded"
+    if (operationalCount < services.length / 2) overall = "down"
 
     // Persist results if we have a Supabase client
-    try {
-      const client = await resolveSupabase(options);
-      if (client) {
-        await persistHealthSnapshots(client, services, overall).catch(error => {
-          console.error('[HealthCheck] Failed to persist health snapshots:', error);
-        });
-      }
-    } catch (error) {
-      console.error('[HealthCheck] Error in persistence layer:', error);
-      // Don't fail the entire health check if persistence fails
+    if (writableClient) {
+      await persistHealthSnapshots(writableClient, services, overall).catch((error) => {
+        console.error("[HealthCheck] Failed to persist health snapshots:", error)
+      })
+    } else {
+      console.warn("[HealthCheck] Skipping health snapshot persistence due to missing service client")
     }
 
-    return { services, overall };
+    return { services, overall }
   } catch (error) {
-    console.error('[HealthCheck] Critical error in getPlatformHealth:', error);
+    console.error("[HealthCheck] Critical error in getPlatformHealth:", error)
     // Return a minimal health check response if everything else fails
     return {
-      services: [{
-        id: 'system',
-        label: 'النظام',
-        status: 'degraded',
-        details: 'تعذر الحصول على حالة النظام بالكامل',
-        checkedAt: new Date().toISOString(),
-      }],
-      overall: 'degraded',
-    };
+      services: [
+        {
+          id: "system",
+          label: "النظام",
+          status: "degraded",
+          details: "تعذر الحصول على حالة النظام بالكامل",
+          checkedAt: new Date().toISOString(),
+        },
+      ],
+      overall: "degraded",
+    }
   }
 }
 

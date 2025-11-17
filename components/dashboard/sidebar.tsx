@@ -28,19 +28,26 @@ interface SidebarProps {
   profile: any
 }
 
+type NavStatus = "live" | "beta"
+
+const navStatusTokens: Record<NavStatus, { en: string; ar: string; className: string }> = {
+  live: { en: "Live", ar: "نشط", className: "border-emerald-400/60 text-emerald-200" },
+  beta: { en: "Beta", ar: "تجريبي", className: "border-amber-400/60 text-amber-200" },
+}
+
 const navigationItems = {
   dashboard: { translationKey: "navigation.dashboard", href: "/dashboard", icon: LayoutDashboard },
-  satellite: { translationKey: "navigation.satellite", href: "/dashboard/satellite", icon: Satellite },
-  ai: { translationKey: "navigation.ai_assistant", href: "/dashboard/ai-assistant", icon: MessageSquare },
+  satellite: { translationKey: "navigation.satellite", href: "/dashboard/satellite", icon: Satellite, status: "live" as NavStatus },
+  ai: { translationKey: "navigation.ai_assistant", href: "/dashboard/ai-assistant", icon: MessageSquare, status: "live" as NavStatus },
   farms: { translationKey: "navigation.farms", href: "/dashboard/farms", icon: Sprout },
   fields: { translationKey: "navigation.fields", href: "/dashboard/fields", icon: MapPin },
-  soil: { translationKey: "navigation.soil_analysis", href: "/dashboard/soil-analysis", icon: Droplets },
+  soil: { translationKey: "navigation.soil_analysis", href: "/dashboard/soil-analysis", icon: Droplets, status: "beta" as NavStatus },
   cropMonitoring: { translationKey: "navigation.crop_monitoring", href: "/dashboard/crop-monitoring", icon: Sprout },
   weather: { translationKey: "navigation.weather", href: "/dashboard/weather", icon: Cloud },
-  irrigation: { translationKey: "navigation.irrigation", href: "/dashboard/irrigation", icon: Droplets },
+  irrigation: { translationKey: "navigation.irrigation", href: "/dashboard/irrigation", icon: Droplets, status: "beta" as NavStatus },
   agronomy: { translationKey: "navigation.agronomy_insights", href: "/dashboard/agronomy-insights", icon: BrainCircuit },
   reports: { translationKey: "navigation.reports", href: "/dashboard/reports", icon: FileText },
-  notifications: { translationKey: "navigation.notifications", href: "/dashboard/notifications", icon: Bell },
+  notifications: { translationKey: "navigation.notifications", href: "/dashboard/notifications", icon: Bell, status: "beta" as NavStatus },
   marketplace: { translationKey: "navigation.marketplace", href: "/dashboard/marketplace", icon: ShoppingCart },
   forum: { translationKey: "navigation.forum", href: "/dashboard/forum", icon: Users },
   services: { translationKey: "navigation.services", href: "/dashboard/services", icon: Activity },
@@ -70,7 +77,7 @@ const navGroups = [
 
 export function DashboardSidebar({ user, profile }: SidebarProps) {
   const pathname = usePathname()
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
   const showPartners = process.env.NEXT_PUBLIC_SHOW_PARTNERS === "true"
   const showAdvanced = process.env.NEXT_PUBLIC_ENABLE_ADVANCED_NAV === "true"
   const advancedSet = new Set([
@@ -130,7 +137,19 @@ export function DashboardSidebar({ user, profile }: SidebarProps) {
                     >
                       <span className="flex items-center gap-3">
                         <Icon className="h-5 w-5 flex-shrink-0" />
-                        <span>{t(item.translationKey)}</span>
+                        <span className="flex items-center gap-2">
+                          {t(item.translationKey)}
+                          {item.status && (
+                            <span
+                              className={cn(
+                                "rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase",
+                                navStatusTokens[item.status].className,
+                              )}
+                            >
+                              {language === "ar" ? navStatusTokens[item.status].ar : navStatusTokens[item.status].en}
+                            </span>
+                          )}
+                        </span>
                       </span>
                     </Link>
                   )

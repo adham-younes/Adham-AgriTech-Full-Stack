@@ -7,6 +7,7 @@ import {
   toBoundsFromCenter,
   toBoundsFromPairs,
   type SentinelBounds,
+  isSentinelConfigured,
 } from "@/lib/services/sentinel-hub"
 
 type NdviRequest = {
@@ -30,6 +31,13 @@ function resolveBounds(payload: NdviRequest): SentinelBounds {
 
 export async function POST(request: Request) {
   try {
+    if (process.env.DISABLE_SENTINEL === "1" || !isSentinelConfigured()) {
+      return NextResponse.json(
+        { error: "SENTINEL_NOT_CONFIGURED" },
+        { status: 503, headers: { "X-Feature-Disabled": "sentinel" } },
+      )
+    }
+
     const payload = (await request.json()) as NdviRequest
     const bounds = resolveBounds(payload)
     const date = payload.date ?? new Date().toISOString()

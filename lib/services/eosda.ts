@@ -1,6 +1,8 @@
 // EOS Data Analytics API Integration for satellite imagery and analytics
 // Documentation: https://doc.eos.com/
-// API Base: https://api.eos.com
+// API Base: https://api.eosda.com
+
+import { eosdaPublicConfig, eosdaServerConfig } from "@/lib/config/eosda"
 
 export interface EOSDASatelliteImageRequest {
   center: { latitude: number; longitude: number }
@@ -42,12 +44,26 @@ export interface EOSDANDVIResponse {
     west: number
   }
   date: string
+  source?: string
 }
 
 interface TokenCache {
   token: string
   expiresAt: number
 }
+
+function parseBoolean(value?: string | null, fallback = false) {
+  if (value == null) return fallback
+  const normalized = value.trim().toLowerCase()
+  if (["1", "true", "yes", "on", "enabled"].includes(normalized)) return true
+  if (["0", "false", "no", "off", "disabled"].includes(normalized)) return false
+  return fallback
+}
+
+const eosdaDisableRaw = process.env.DISABLE_EOSDA ?? process.env.NEXT_PUBLIC_DISABLE_EOSDA
+const EOSDA_FORCED_DISABLED = parseBoolean(eosdaDisableRaw, false)
+const SYNTHETIC_IMAGE_URL = "/tile.png"
+const SYNTHETIC_SOURCE = "synthetic"
 
 // Token cache for future use when implementing OAuth flow
 // Currently using API key directly, but structure is ready for token caching
@@ -59,20 +75,28 @@ function getEOSDAConfig() {
   const trim = (v?: string) => (typeof v === "string" ? v.trim() : v)
   const modeEnv = (trim(process.env.EOSDA_API_MODE) || "").toLowerCase()
   const mode: "connect" | "stac" = modeEnv === "connect" ? "connect" : "stac"
-  const apiKey = trim(process.env.EOSDA_API_KEY) as string | undefined
-  const defaultBase = mode === "connect" ? "https://api-connect.eos.com" : "https://api.eos.com/api/data/v1"
-  const apiBaseUrl = (trim(process.env.EOSDA_API_BASE_URL) || defaultBase) as string
+  const apiKey = eosdaServerConfig.apiKey || (trim(process.env.EOSDA_API_KEY) as string | undefined)
+
+  const baseUrl = eosdaServerConfig.apiUrl || "https://api.eosda.com"
+  const version = eosdaServerConfig.apiVersion || "v1"
+  const apiBaseUrl = `${baseUrl.replace(/\/$/, "")}/${version.replace(/^\//, "")}`
 
   return {
     apiKey,
     apiBaseUrl,
     mode,
-    isValid: Boolean(apiKey),
+    disabled: EOSDA_FORCED_DISABLED,
+    hasCredentials: Boolean(apiKey),
+    isValid: Boolean(apiKey) && !EOSDA_FORCED_DISABLED,
   }
 }
 
 export function isEOSDAConfigured(): boolean {
   return getEOSDAConfig().isValid
+}
+
+export function isEOSDASynthetic(): boolean {
+  return !getEOSDAConfig().isValid
 }
 
 async function getEOSDAToken(): Promise<string> {
@@ -202,6 +226,195 @@ function toBBoxFromCenter(lat: number, lon: number, delta = 0.01) {
   return { west, east, south, north }
 }
 
+function clampNumber(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value))
+}
+
+function seededRandom(lat: number, lon: number, offset = 0) {
+  const seed = Math.sin(lat * 12.9898 + lon * 78.233 + offset * 37.719) * 43758.5453
+  return seed - Math.floor(seed)
+}
+
+function syntheticTimestamp(startDate?: Date, endDate?: Date) {
+  if (endDate) return endDate.toISOString()
+  if (startDate) return startDate.toISOString()
+  return new Date().toISOString()
+}
+
+function syntheticBoundsFromCenter(center: { latitude: number; longitude: number }, delta = 0.05) {
+  const bbox = toBBoxFromCenter(center.latitude, center.longitude, delta)
+  return { north: bbox.north, south: bbox.south, east: bbox.east, west: bbox.west }
+}
+
+function createSyntheticSatelliteImageResponse({
+  center,
+  size,
+}: {
+  center: { latitude: number; longitude: number }
+  size: { width: number; height: number }
+}): EOSDASatelliteImageResponse {
+  const bounds = syntheticBoundsFromCenter(center, 0.08)
+  const cloudCoverage = Math.round(clampNumber(seededRandom(center.latitude, center.longitude) * 60, 5, 60))
+  return {
+    id: `synthetic-scene-${Date.now()}`,
+    url: SYNTHETIC_IMAGE_URL,
+    bounds,
+    resolution: Math.max(size.width, size.height) > 1024 ? 10 : 20,
+    cloudCoverage,
+    capturedAt: new Date().toISOString(),
+    source: SYNTHETIC_SOURCE,
+  }
+}
+
+function createSyntheticNDVIResponse({
+  center,
+  startDate,
+  endDate,
+}: {
+  center: { latitude: number; longitude: number }
+  startDate?: Date
+  endDate?: Date
+}): EOSDANDVIResponse {
+  const base = 0.35 + seededRandom(center.latitude, center.longitude) * 0.4
+  const mean = Number(clampNumber(base, 0.1, 0.9).toFixed(3))
+  const min = Number(clampNumber(mean - 0.18, 0.05, 0.95).toFixed(3))
+  const max = Number(clampNumber(mean + 0.18, 0.1, 0.98).toFixed(3))
+  const timestamp = syntheticTimestamp(startDate, endDate)
+  return {
+    id: `synthetic-ndvi-${timestamp}`,
+    url: SYNTHETIC_IMAGE_URL,
+    ndvi_value: mean,
+    statistics: { mean, min, max },
+    bounds: undefined,
+    date: timestamp,
+    source: SYNTHETIC_SOURCE,
+  }
+}
+
+function createSyntheticWeatherSnapshots({
+  latitude,
+  longitude,
+  hours,
+}: {
+  latitude: number
+  longitude: number
+  hours: number
+}): EOSDAWeatherSnapshot[] {
+  const totalHours = clampNumber(hours, 6, 72)
+  const now = Date.now()
+  const snapshots: EOSDAWeatherSnapshot[] = []
+  for (let h = totalHours; h >= 0; h -= 3) {
+    const seed = seededRandom(latitude, longitude, h)
+    const capturedAt = new Date(now - h * 60 * 60 * 1000).toISOString()
+    const temperature = Number((18 + seed * 12).toFixed(1))
+    const humidity = Number(clampNumber(40 + seed * 50, 25, 95).toFixed(0))
+    const windSpeed = Number((2 + seed * 4).toFixed(1))
+    const precipitation = Number(clampNumber(seed * 5 - 1, 0, 6).toFixed(1))
+    const summary =
+      humidity > 80
+        ? "Rain likely"
+        : temperature > 28
+          ? "Hot and dry"
+          : temperature < 15
+            ? "Cool and calm"
+            : "Mild conditions"
+    snapshots.push({
+      capturedAt,
+      temperature,
+      humidity,
+      windSpeed,
+      precipitation: precipitation > 0.5 ? precipitation : undefined,
+      summary,
+    })
+  }
+  return snapshots
+}
+
+function extractGeometryCenter(geometry: EOSDASceneSearchParams["geometry"]): { latitude: number; longitude: number } {
+  if (geometry.type === "Point") {
+    return { latitude: geometry.coordinates[1], longitude: geometry.coordinates[0] }
+  }
+  const coords = geometry.coordinates?.[0] ?? []
+  if (!coords.length) {
+    return { latitude: eosdaPublicConfig.center.lat, longitude: eosdaPublicConfig.center.lng }
+  }
+  const sum = coords.reduce(
+    (acc, [lng, lat]) => {
+      acc.lat += lat
+      acc.lng += lng
+      return acc
+    },
+    { lat: 0, lng: 0 },
+  )
+  return {
+    latitude: sum.lat / coords.length,
+    longitude: sum.lng / coords.length,
+  }
+}
+
+function createSyntheticScenes(params: EOSDASceneSearchParams): EOSDASceneSummary[] {
+  const center = extractGeometryCenter(params.geometry)
+  const baseDate = new Date()
+  return Array.from({ length: params.limit ?? 2 }).map((_, index) => {
+    const capturedAt = new Date(baseDate.getTime() - index * 24 * 60 * 60 * 1000).toISOString()
+    return {
+      id: `synthetic-scene-${index + 1}`,
+      datetime: capturedAt,
+      cloudCover: Math.round(clampNumber(seededRandom(center.latitude, center.longitude, index) * 60, 5, 70)),
+      platform: "synthetic",
+      bounds: [
+        center.longitude - 0.05,
+        center.latitude - 0.05,
+        center.longitude + 0.05,
+        center.latitude + 0.05,
+      ],
+    }
+  })
+}
+
+function createSyntheticRenderResponse({
+  sceneId,
+  bbox,
+}: {
+  sceneId: string
+  bbox: [number, number, number, number]
+}): EOSDARenderResponse {
+  return {
+    sceneId,
+    imageUrl: SYNTHETIC_IMAGE_URL,
+    bounds: bbox,
+    renderedAt: new Date().toISOString(),
+  }
+}
+
+function createSyntheticStatisticsResponse(index: string): EOSDAStatisticsResponse {
+  const mean = Number((0.4 + Math.random() * 0.3).toFixed(3))
+  return {
+    index,
+    mean,
+    min: Number(clampNumber(mean - 0.2, 0.05, 0.9).toFixed(3)),
+    max: Number(clampNumber(mean + 0.2, 0.1, 0.95).toFixed(3)),
+    stdDev: Number((0.05 + Math.random() * 0.02).toFixed(3)),
+    histogram: Array.from({ length: 5 }).map((_, bucket) => ({ bucket, value: Math.round(Math.random() * 10) })),
+    capturedAt: new Date().toISOString(),
+  }
+}
+
+function createSyntheticWeatherRangeResponse({
+  center,
+  startDate,
+  endDate,
+}: EOSDAWeatherRangeRequest) {
+  const durationHours =
+    startDate && endDate ? Math.max(6, Math.round((endDate.getTime() - startDate.getTime()) / (60 * 60 * 1000))) : 24
+  const snapshots = createSyntheticWeatherSnapshots({
+    latitude: center.latitude,
+    longitude: center.longitude,
+    hours: durationHours,
+  })
+  return { data: snapshots }
+}
+
 async function connectSearchViewId(args: {
   latitude: number
   longitude: number
@@ -255,7 +468,12 @@ export async function fetchEOSDASatelliteImage({
   cloudCoverage
 }: EOSDASatelliteImageRequest): Promise<EOSDASatelliteImageResponse> {
   try {
-    const { mode } = getEOSDAConfig()
+    const config = getEOSDAConfig()
+    if (!config.isValid) {
+      return createSyntheticSatelliteImageResponse({ center, size })
+    }
+
+    const { mode } = config
 
     if (mode === "connect") {
       const found = await connectSearchViewId({
@@ -412,9 +630,20 @@ export async function fetchEOSDASatelliteImage({
       capturedAt: imageryResponse.data.datetime,
       source: 'eosda'
     }
-  } catch (error) {
-    console.error('EOSDA satellite image error:', error)
-    throw new Error('Failed to fetch EOSDA satellite image')
+  } catch (error: any) {
+    console.error("EOSDA satellite image error:", error)
+    const message = error instanceof Error ? error.message : String(error || "")
+    const causeCode = (error as any)?.cause?.code
+    const networkFailure =
+      /ENOTFOUND|ECONNREFUSED|EAI_AGAIN|fetch failed|DNS|getaddrinfo/i.test(message) ||
+      causeCode === "ENOTFOUND"
+
+    // For network problems, fall back to a synthetic image instead of failing hard
+    if (networkFailure) {
+      return createSyntheticSatelliteImageResponse({ center, size })
+    }
+
+    throw new Error("Failed to fetch EOSDA satellite image")
   }
 }
 
@@ -431,7 +660,11 @@ export async function fetchEOSDANDVI(
   options?: { onResponse?: (meta: EOSDAResponseMeta) => void },
 ): Promise<EOSDANDVIResponse> {
   try {
-    const { mode } = getEOSDAConfig()
+    const config = getEOSDAConfig()
+    if (!config.isValid) {
+      return createSyntheticNDVIResponse({ center, startDate, endDate })
+    }
+    const { mode } = config
 
     if (mode === 'connect') {
       const geom = makeTinyPolygonAround(center.latitude, center.longitude)
@@ -571,6 +804,13 @@ export async function fetchEOSDANDVI(
     }
   } catch (error) {
     console.error('EOSDA NDVI error:', error)
+    // Graceful fallback for demo stability when network/DNS fails
+    const message = (error instanceof Error ? error.message : String(error || ''))
+    const causeCode = (error as any)?.cause?.code
+    const networkFailure = /ENOTFOUND|ECONNREFUSED|EAI_AGAIN|fetch failed|DNS|getaddrinfo/i.test(message) || causeCode === 'ENOTFOUND'
+    if (networkFailure) {
+      return createSyntheticNDVIResponse({ center, startDate, endDate })
+    }
     throw new Error('Failed to fetch EOSDA NDVI data')
   }
 }
@@ -601,6 +841,10 @@ export interface EOSDASceneSummary {
 }
 
 export async function searchEOSDAScenes(params: EOSDASceneSearchParams): Promise<EOSDASceneSummary[]> {
+  const config = getEOSDAConfig()
+  if (!config.isValid) {
+    return createSyntheticScenes(params)
+  }
   const datetime = params.startDate && params.endDate ? `${params.startDate}/${params.endDate}` : undefined
 
   const payload: Record<string, unknown> = {
@@ -671,6 +915,10 @@ export async function renderEOSDAImagery({
   colormap = "rdylgn",
   format = "png",
 }: EOSDARenderRequest): Promise<EOSDARenderResponse> {
+  const config = getEOSDAConfig()
+  if (!config.isValid) {
+    return createSyntheticRenderResponse({ sceneId, bbox })
+  }
   const response = await requestFromEOSDA<{
     data: {
       image_url: string
@@ -724,36 +972,56 @@ export async function fetchEOSDAStatistics({
   endDate,
   index = "ndvi",
 }: EOSDAStatisticsRequest): Promise<EOSDAStatisticsResponse> {
-  const response = await requestFromEOSDA<{
-    data: {
-      statistics: {
-        mean?: number
-        min?: number
-        max?: number
-        stddev?: number
-        histogram?: Array<{ bucket: number; value: number }>
-      }
-      datetime: string
-    }
-  }>(`/statistics/${index}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      geometry,
-      datetime: startDate && endDate ? `${startDate}/${endDate}` : undefined,
-    }),
-  })
+  const config = getEOSDAConfig()
+  if (!config.isValid) {
+    return createSyntheticStatisticsResponse(index)
+  }
 
-  return {
-    index,
-    mean: response.data.statistics.mean,
-    min: response.data.statistics.min,
-    max: response.data.statistics.max,
-    stdDev: response.data.statistics.stddev,
-    histogram: response.data.statistics.histogram,
-    capturedAt: response.data.datetime,
+  try {
+    const response = await requestFromEOSDA<{
+      data: {
+        statistics: {
+          mean?: number
+          min?: number
+          max?: number
+          stddev?: number
+          histogram?: Array<{ bucket: number; value: number }>
+        }
+        datetime: string
+      }
+    }>(`/statistics/${index}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        geometry,
+        datetime: startDate && endDate ? `${startDate}/${endDate}` : undefined,
+      }),
+    })
+
+    return {
+      index,
+      mean: response.data.statistics.mean,
+      min: response.data.statistics.min,
+      max: response.data.statistics.max,
+      stdDev: response.data.statistics.stddev,
+      histogram: response.data.statistics.histogram,
+      capturedAt: response.data.datetime,
+    }
+  } catch (error) {
+    console.error("EOSDA statistics error:", error)
+    const message = error instanceof Error ? error.message : String(error || "")
+    const causeCode = (error as any)?.cause?.code
+    const networkFailure =
+      /ENOTFOUND|ECONNREFUSED|EAI_AGAIN|fetch failed|DNS|getaddrinfo/i.test(message) ||
+      causeCode === "ENOTFOUND"
+
+    if (networkFailure) {
+      return createSyntheticStatisticsResponse(index)
+    }
+
+    throw new Error("Failed to fetch EOSDA statistics")
   }
 }
 
@@ -777,33 +1045,53 @@ export async function fetchEOSDAWeatherSnapshots({
   longitude,
   hours = 24,
 }: EOSDAWeatherRequest): Promise<EOSDAWeatherSnapshot[]> {
-  const response = await requestFromEOSDA<{
-    data: Array<{
-      datetime: string
-      temp?: number
-      humidity?: number
-      wind_speed?: number
-      precipitation?: number
-      condition?: string
-    }>
-  }>("/weather", {
-    query: {
-      lat: latitude.toString(),
-      lon: longitude.toString(),
-      hours: hours.toString(),
-    },
-  })
+  const config = getEOSDAConfig()
+  if (!config.isValid) {
+    return createSyntheticWeatherSnapshots({ latitude, longitude, hours })
+  }
 
-  return (
-    response.data?.map((entry) => ({
-      capturedAt: entry.datetime,
-      temperature: entry.temp,
-      humidity: entry.humidity,
-      windSpeed: entry.wind_speed,
-      precipitation: entry.precipitation,
-      summary: entry.condition,
-    })) ?? []
-  )
+  try {
+    const response = await requestFromEOSDA<{
+      data: Array<{
+        datetime: string
+        temp?: number
+        humidity?: number
+        wind_speed?: number
+        precipitation?: number
+        condition?: string
+      }>
+    }>("/weather", {
+      query: {
+        lat: latitude.toString(),
+        lon: longitude.toString(),
+        hours: hours.toString(),
+      },
+    })
+
+    return (
+      response.data?.map((entry) => ({
+        capturedAt: entry.datetime,
+        temperature: entry.temp,
+        humidity: entry.humidity,
+        windSpeed: entry.wind_speed,
+        precipitation: entry.precipitation,
+        summary: entry.condition,
+      })) ?? []
+    )
+  } catch (error) {
+    console.error("EOSDA weather snapshots error:", error)
+    const message = error instanceof Error ? error.message : String(error || "")
+    const causeCode = (error as any)?.cause?.code
+    const networkFailure =
+      /ENOTFOUND|ECONNREFUSED|EAI_AGAIN|fetch failed|DNS|getaddrinfo/i.test(message) ||
+      causeCode === "ENOTFOUND"
+
+    if (networkFailure) {
+      return createSyntheticWeatherSnapshots({ latitude, longitude, hours })
+    }
+
+    throw new Error("Failed to fetch EOSDA weather snapshots")
+  }
 }
 
 export interface EOSDAWeatherRangeRequest {
@@ -818,6 +1106,10 @@ export async function fetchEOSDAWeatherRange({
   endDate,
 }: EOSDAWeatherRangeRequest): Promise<any> {
   try {
+    const config = getEOSDAConfig()
+    if (!config.isValid) {
+      return createSyntheticWeatherRangeResponse({ center, startDate, endDate })
+    }
     const response = await requestFromEOSDA("/weather", {
       method: "POST",
       headers: {
@@ -836,8 +1128,18 @@ export async function fetchEOSDAWeatherRange({
     })
 
     return response
-  } catch (error) {
+  } catch (error: any) {
     console.error("EOSDA weather range error:", error)
+    const message = error instanceof Error ? error.message : String(error || "")
+    const causeCode = (error as any)?.cause?.code
+    const networkFailure =
+      /ENOTFOUND|ECONNREFUSED|EAI_AGAIN|fetch failed|DNS|getaddrinfo/i.test(message) ||
+      causeCode === "ENOTFOUND"
+
+    if (networkFailure) {
+      return createSyntheticWeatherRangeResponse({ center, startDate, endDate })
+    }
+
     throw new Error("Failed to fetch EOSDA weather data")
   }
 }

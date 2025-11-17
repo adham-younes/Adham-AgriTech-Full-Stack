@@ -40,7 +40,7 @@ export default function LearnPage() {
               </p>
               <ul className="mt-3 list-disc pr-5 text-sm text-muted-foreground leading-relaxed">
                 <li>NDVI = (NIR - Red) / (NIR + Red).</li>
-                <li>تكامل المنصة مع EOSDA يوفر خرائط وصور حديثة للحقل.</li>
+                <li>تكامل المنصة مع خدمة صور الأقمار الصناعية يوفر خرائط حديثة للحقل.</li>
                 <li>دمج القراءات مع بيانات الطقس يرفع دقة التنبؤ بالمشكلات.</li>
               </ul>
             </article>
@@ -60,4 +60,3 @@ export default function LearnPage() {
     </main>
   )
 }
-

@@ -5,6 +5,8 @@ import { Suspense } from "react"
 import "./globals.css"
 import { LanguageProvider } from "@/lib/i18n/language-context"
 import { TopNav } from "@/components/layout/top-nav"
+import { GlobalCompanion } from "@/components/assistants/global-companion"
+import { PwaInstallBanner } from "@/components/pwa-install-banner"
 
 export const metadata: Metadata = {
   title: "Adham AgriTech - Smart Agriculture Platform",
@@ -24,8 +26,10 @@ export default function RootLayout({
       </head>
       <body className={`font-sans antialiased`}>
         <LanguageProvider>
+          <PwaInstallBanner />
           <TopNav />
           <Suspense fallback={null}>{children}</Suspense>
+          <GlobalCompanion />
         </LanguageProvider>
         <Analytics />
       </body>

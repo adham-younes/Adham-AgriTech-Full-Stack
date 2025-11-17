@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 
 import sentinelHubService from "@/services/sentinelHubService"
+import { eosdaPublicConfig } from "@/lib/config/eosda"
 
 type TabKey = "satellite" | "ndvi" | "analysis"
 
@@ -34,8 +35,8 @@ const DEFAULT_FARM = {
   crop: "Wheat",
   size: 100,
   coordinates: {
-    lat: 30.0444,
-    lng: 31.2357,
+    lat: eosdaPublicConfig.center.lat,
+    lng: eosdaPublicConfig.center.lng,
   },
 }
 

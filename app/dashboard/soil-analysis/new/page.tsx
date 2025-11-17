@@ -12,13 +12,36 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, Loader2, Sparkles } from "lucide-react"
 import Link from "next/link"
+import { isFeatureEnabled } from "@/lib/config/feature-flags"
+
+type Language = "ar" | "en"
+
+type SatelliteAnalysisResponse = {
+  analysis?: {
+    ph_level?: number | null
+    nitrogen_ppm?: number | null
+    phosphorus_ppm?: number | null
+    potassium_ppm?: number | null
+    organic_matter_percent?: number | null
+    moisture_percent?: number | null
+    summary?: string | null
+    advisory?: string | null
+    recommendations?: string[] | string | null
+    monitoring?: string[] | string | null
+    confidence?: number | null
+  }
+  satellite?: {
+    capturedAt?: string | null
+  }
+  error?: string
+}
 
 export default function NewSoilAnalysisPage() {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [generatingAI, setGeneratingAI] = useState(false)
   const [fields, setFields] = useState<any[]>([])
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const [lang, setLang] = useState<Language>("ar")
   const [formData, setFormData] = useState({
     field_id: "",
     analysis_date: new Date().toISOString().split("T")[0],
@@ -31,6 +54,10 @@ export default function NewSoilAnalysisPage() {
     ec_ds_m: "",
   })
   const [aiRecommendations, setAiRecommendations] = useState("")
+  const [satelliteLoading, setSatelliteLoading] = useState(false)
+  const [satelliteError, setSatelliteError] = useState<string | null>(null)
+  const [satelliteResultInfo, setSatelliteResultInfo] = useState<{ capturedAt: string | null; confidence: number | null } | null>(null)
+  const satelliteAutomationEnabled = isFeatureEnabled("soilAnalysisAutomation")
 
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -76,6 +103,115 @@ export default function NewSoilAnalysisPage() {
       alert(lang === "ar" ? "حدث خطأ في توليد التوصيات" : "Error generating recommendations")
     } finally {
       setGeneratingAI(false)
+    }
+  }
+
+  function toFormValue(value: unknown, fractionDigits = 1): string | null {
+    if (typeof value !== "number" || Number.isNaN(value)) {
+      return null
+    }
+    const fixed = value.toFixed(fractionDigits)
+    return fixed.replace(/\.?0+$/, "") || fixed
+  }
+
+  function formatCapturedDate(value: string | null, language: Language) {
+    if (!value) return null
+    const parsed = new Date(value)
+    if (Number.isNaN(parsed.getTime())) {
+      return null
+    }
+    return parsed.toLocaleDateString(language === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium" })
+  }
+
+  function formatRecommendations(analysis: SatelliteAnalysisResponse["analysis"]) {
+    if (!analysis) return ""
+    const sections: string[] = []
+    const summaryBlocks = [analysis.summary, analysis.advisory].filter(
+      (entry, index, arr) => typeof entry === "string" && entry.trim() && arr.indexOf(entry) === index,
+    ) as string[]
+    if (summaryBlocks.length) {
+      sections.push(summaryBlocks.map((entry) => entry.trim()).join("\n\n"))
+    }
+
+    const recommendations = Array.isArray(analysis.recommendations)
+      ? analysis.recommendations
+      : typeof analysis.recommendations === "string"
+        ? [analysis.recommendations]
+        : []
+    if (recommendations.length) {
+      const header = lang === "ar" ? t[lang].satelliteRecommendationsLabel : t[lang].satelliteRecommendationsLabel
+      const items = recommendations.map((rec) => `• ${rec}`)
+      sections.push([header, ...items].join("\n"))
+    }
+
+    const monitoring = Array.isArray(analysis.monitoring)
+      ? analysis.monitoring
+      : typeof analysis.monitoring === "string"
+        ? [analysis.monitoring]
+        : []
+    if (monitoring.length) {
+      const header = lang === "ar" ? t[lang].satelliteMonitoringLabel : t[lang].satelliteMonitoringLabel
+      const items = monitoring.map((item) => `• ${item}`)
+      sections.push([header, ...items].join("\n"))
+    }
+
+    return sections.join("\n\n").trim()
+  }
+
+  async function handleSatelliteAnalysis() {
+    if (!formData.field_id) {
+      setSatelliteError(t[lang].satelliteErrorNoField)
+      return
+    }
+    setSatelliteError(null)
+    setSatelliteResultInfo(null)
+    setSatelliteLoading(true)
+    try {
+      const response = await fetch("/api/soil-analysis/analyze-from-satellite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fieldId: formData.field_id, language: lang }),
+        cache: "no-store",
+      })
+
+      const payload: SatelliteAnalysisResponse = await response.json()
+      if (!response.ok) {
+        throw new Error(payload?.error || t[lang].satelliteErrorGeneric)
+      }
+
+      if (payload.analysis) {
+        const phValue = toFormValue(payload.analysis.ph_level, 2)
+        const nitrogenValue = toFormValue(payload.analysis.nitrogen_ppm, 1)
+        const phosphorusValue = toFormValue(payload.analysis.phosphorus_ppm, 1)
+        const potassiumValue = toFormValue(payload.analysis.potassium_ppm, 1)
+        const organicMatterValue = toFormValue(payload.analysis.organic_matter_percent, 1)
+        const moistureValue = toFormValue(payload.analysis.moisture_percent, 1)
+
+        setFormData((prev) => ({
+          ...prev,
+          ph_level: phValue ?? prev.ph_level,
+          nitrogen_ppm: nitrogenValue ?? prev.nitrogen_ppm,
+          phosphorus_ppm: phosphorusValue ?? prev.phosphorus_ppm,
+          potassium_ppm: potassiumValue ?? prev.potassium_ppm,
+          organic_matter_percent: organicMatterValue ?? prev.organic_matter_percent,
+          moisture_percent: moistureValue ?? prev.moisture_percent,
+        }))
+
+        const formattedRecommendations = formatRecommendations(payload.analysis)
+        if (formattedRecommendations) {
+          setAiRecommendations(formattedRecommendations)
+        }
+      }
+
+      setSatelliteResultInfo({
+        capturedAt: payload.satellite?.capturedAt ?? null,
+        confidence: typeof payload.analysis?.confidence === "number" ? payload.analysis.confidence : null,
+      })
+    } catch (error) {
+      console.error("[v0] Error running satellite automation:", error)
+      setSatelliteError(error instanceof Error ? error.message || t[lang].satelliteErrorGeneric : t[lang].satelliteErrorGeneric)
+    } finally {
+      setSatelliteLoading(false)
     }
   }
 
@@ -136,6 +272,17 @@ export default function NewSoilAnalysisPage() {
       cancel: "إلغاء",
       save: "حفظ التحليل",
       saving: "جاري الحفظ...",
+      satelliteTitle: "تحليل تلقائي بالاعتماد على الأقمار الصناعية",
+      satelliteDescription: "امسح الحقل المختار لاسترجاع مستويات العناصر والرطوبة المقترحة اعتماداً على بيانات NDVI والأرصاد.",
+      satelliteButton: "تعبئة تلقائية من القمر الصناعي",
+      satelliteLoading: "جاري التحليل...",
+      satelliteErrorNoField: "يرجى اختيار الحقل أولاً قبل استخدام التحليل التلقائي.",
+      satelliteErrorGeneric: "تعذر تشغيل التحليل عبر الأقمار الصناعية. حاول مجدداً لاحقاً.",
+      satelliteApplied: "تمت تعبئة القيم تلقائياً ويمكنك تعديلها قبل الحفظ.",
+      satelliteCaptured: "تاريخ الالتقاط",
+      satelliteConfidence: "مستوى الثقة",
+      satelliteRecommendationsLabel: "التدخلات المقترحة",
+      satelliteMonitoringLabel: "المتابعة خلال الأيام القادمة",
     },
     en: {
       title: "Add New Soil Analysis",
@@ -156,10 +303,35 @@ export default function NewSoilAnalysisPage() {
       cancel: "Cancel",
       save: "Save Analysis",
       saving: "Saving...",
+      satelliteTitle: "Auto-fill with satellite intelligence",
+      satelliteDescription: "Fetch NDVI, moisture, and nutrient estimates for the selected field to pre-fill the form.",
+      satelliteButton: "Auto-fill from satellite",
+      satelliteLoading: "Fetching satellite data...",
+      satelliteErrorNoField: "Please select a field first.",
+      satelliteErrorGeneric: "Unable to run the satellite pipeline. Please try again.",
+      satelliteApplied: "Fields updated with the latest satellite snapshot. You can tweak the numbers before saving.",
+      satelliteCaptured: "Captured on",
+      satelliteConfidence: "Confidence",
+      satelliteRecommendationsLabel: "Suggested interventions",
+      satelliteMonitoringLabel: "Monitoring checklist",
     },
   }
 
   const canGenerateAI = formData.ph_level && formData.nitrogen_ppm && formData.phosphorus_ppm && formData.potassium_ppm
+  const satelliteInfoText =
+    satelliteResultInfo && satelliteAutomationEnabled
+      ? [
+          t[lang].satelliteApplied,
+          satelliteResultInfo.capturedAt
+            ? `${t[lang].satelliteCaptured}: ${formatCapturedDate(satelliteResultInfo.capturedAt, lang)}`
+            : null,
+          typeof satelliteResultInfo.confidence === "number"
+            ? `${t[lang].satelliteConfidence}: ${Math.round(satelliteResultInfo.confidence * 100)}%`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(" • ")
+      : null
 
   return (
     <div className="space-y-6">
@@ -211,6 +383,40 @@ export default function NewSoilAnalysisPage() {
               />
             </div>
           </div>
+
+          {satelliteAutomationEnabled && (
+            <Card className="border-dashed border-primary/40 bg-primary/5 p-4">
+              <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                <div>
+                  <p className="font-semibold">{t[lang].satelliteTitle}</p>
+                  <p className="text-sm text-muted-foreground">{t[lang].satelliteDescription}</p>
+                </div>
+                <Button
+                  type="button"
+                  onClick={handleSatelliteAnalysis}
+                  disabled={satelliteLoading}
+                  className="gap-2"
+                  variant="secondary"
+                >
+                  {satelliteLoading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      {t[lang].satelliteLoading}
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-4 w-4" />
+                      {t[lang].satelliteButton}
+                    </>
+                  )}
+                </Button>
+              </div>
+              {satelliteError && <p className="mt-3 text-sm text-destructive">{satelliteError}</p>}
+              {!satelliteError && satelliteInfoText && (
+                <p className="mt-3 text-sm text-muted-foreground">{satelliteInfoText}</p>
+              )}
+            </Card>
+          )}
 
           <div className="grid gap-6 md:grid-cols-2">
             <div className="space-y-2">

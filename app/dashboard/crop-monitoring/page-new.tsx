@@ -94,10 +94,27 @@ export default function CropMonitoringLivePage() {
         return
       }
 
+      const { data: ownershipRows, error: ownershipError } = await supabase
+        .from("farm_owners")
+        .select("farm_id")
+        .eq("user_id", user.id)
+        .eq("role", "owner")
+
+      if (ownershipError) throw ownershipError
+
+      const farmIds =
+        ownershipRows?.map((row) => row.farm_id).filter((id): id is string => Boolean(id)) ?? []
+
+      if (farmIds.length === 0) {
+        setFields([])
+        setSelectedFieldId(null)
+        return
+      }
+
       const { data: fieldRows, error: fieldError } = await supabase
         .from("fields")
         .select("id, name, crop_type, area, centroid, boundary_coordinates, latitude, longitude")
-        .eq("user_id", user.id)
+        .in("farm_id", farmIds)
         .is("is_archived", false)
         .order("updated_at", { ascending: false })
 
@@ -204,7 +221,7 @@ export default function CropMonitoringLivePage() {
             المراقبة الحية للمحاصيل
           </h1>
           <p className="text-sm text-muted-foreground">
-            يتم تحميل بيانات حقيقية من قاعدة Supabase الخاصة بك وتتضمن أحدث قراءات NDVI والصحة النباتية.
+            يتم تحميل بيانات حقيقية من قاعدة بيانات مزرعتك الآمنة وتتضمن أحدث قراءات NDVI والصحة النباتية.
           </p>
         </div>
         <div className="flex items-center gap-2">

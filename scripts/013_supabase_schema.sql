@@ -40,6 +40,34 @@ begin
 end;
 $$;
 
+create or replace function public.ensure_current_user_id()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  jwt_uid uuid;
+begin
+  begin
+    jwt_uid := nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
+  exception
+    when others then
+      jwt_uid := null;
+  end;
+
+  if new.user_id is null then
+    new.user_id := coalesce(jwt_uid, auth.uid());
+  end if;
+
+  if new.user_id is null then
+    raise exception 'user_id is required for this operation';
+  end if;
+
+  return new;
+end;
+$$;
+
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
@@ -106,7 +134,114 @@ create table if not exists public.farms (
 );
 
 alter table public.farms
+  add column if not exists user_id uuid;
+
+alter table public.farms
+  drop constraint if exists farms_user_id_fkey;
+
+do $$
+declare
+  owner_column_exists boolean := false;
+  user_column_exists boolean := false;
+begin
+  select exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'farms'
+      and column_name = 'owner_id'
+  )
+  into owner_column_exists;
+
+  select exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'farms'
+      and column_name = 'user_id'
+  )
+  into user_column_exists;
+
+  if user_column_exists and owner_column_exists then
+    execute 'update public.farms set user_id = owner_id where user_id is null and owner_id is not null';
+  end if;
+
+  if user_column_exists then
+    begin
+      execute 'alter table public.farms alter column user_id set not null';
+    exception
+      when not_null_violation then
+        raise notice 'Skipped enforcing NOT NULL on public.farms.user_id because some rows still contain null values. Please backfill them manually.';
+    end;
+
+    begin
+      execute 'alter table public.farms add constraint farms_user_id_fkey foreign key (user_id) references public.profiles(id) on delete cascade';
+    exception
+      when duplicate_object then
+        null;
+    end;
+  end if;
+end;
+$$ language plpgsql;
+
+alter table public.farms
   add column if not exists owner_id uuid generated always as (user_id) stored;
+
+create or replace function public.sync_farm_owner_id()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.user_id is not null and (new.owner_id is null or new.owner_id is distinct from new.user_id) then
+    new.owner_id = new.user_id;
+  end if;
+  return new;
+end;
+$$;
+
+do $$
+declare
+  owner_column_exists boolean := false;
+  owner_is_generated boolean := false;
+begin
+  select exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'farms'
+      and column_name = 'owner_id'
+  )
+  into owner_column_exists;
+
+  if owner_column_exists then
+    select coalesce(attgenerated = 's', false)
+    into owner_is_generated
+    from pg_attribute a
+    join pg_class c on a.attrelid = c.oid
+    join pg_namespace n on c.relnamespace = n.oid
+    where n.nspname = 'public'
+      and c.relname = 'farms'
+      and a.attname = 'owner_id';
+
+    if not owner_is_generated then
+      begin
+        execute 'update public.farms set owner_id = user_id where owner_id is distinct from user_id or owner_id is null';
+      exception
+        when undefined_column then
+          null;
+      end;
+
+      execute 'drop trigger if exists sync_farm_owner_id on public.farms';
+      execute
+        'create trigger sync_farm_owner_id
+           before insert or update on public.farms
+           for each row execute function public.sync_farm_owner_id()';
+    else
+      execute 'drop trigger if exists sync_farm_owner_id on public.farms';
+    end if;
+  end if;
+end;
+$$ language plpgsql;
 
 create index if not exists farms_user_id_idx on public.farms(user_id);
 
@@ -135,6 +270,11 @@ drop trigger if exists handle_farms_updated_at on public.farms;
 create trigger handle_farms_updated_at
   before update on public.farms
   for each row execute function public.handle_updated_at();
+
+drop trigger if exists ensure_farm_owner_from_auth on public.farms;
+create trigger ensure_farm_owner_from_auth
+  before insert on public.farms
+  for each row execute function public.ensure_current_user_id();
 
 -- ------------------------------------------------------------------
 -- Fields
@@ -190,6 +330,11 @@ drop trigger if exists handle_fields_updated_at on public.fields;
 create trigger handle_fields_updated_at
   before update on public.fields
   for each row execute function public.handle_updated_at();
+
+drop trigger if exists ensure_field_owner_from_auth on public.fields;
+create trigger ensure_field_owner_from_auth
+  before insert on public.fields
+  for each row execute function public.ensure_current_user_id();
 
 -- ------------------------------------------------------------------
 -- Field satellite snapshots

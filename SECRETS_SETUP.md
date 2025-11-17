@@ -43,6 +43,10 @@ sk-svcacct-mUkw4QS8ZfSW23rlA3SvpvCCA5EMlpfvclgmWDSN6VF7ex1I7AKUveFlnXfTdLSlNeUaA
 # Name: GROQ_API_KEY
 # Value:
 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
+
+# Name: PLANT_ID_API_KEY
+# Value:
+zjvIcEd8LwdFxdpqV90p0eXMUshErjLPO3ae4z3DkJ6Qqsw65o
 ```
 
 ### 3. 🌤️ Weather Services
@@ -80,6 +84,40 @@ https://auth.esd.earth/oauth/token
 # Value:
 https://api.esd.earth/v1
 ```
+
+### 5-bis. 🛰️ EOS Data Analytics (EOSDA)
+
+```bash
+# Server-side secrets
+EOSDA_API_KEY=apk.cefa9921669b0857be282894813d1213ed88c5e8299e29a5e91db105464aa232
+EOSDA_API_URL=https://api.eosda.com
+EOSDA_API_VERSION=v1
+EOSDA_ACCOUNT_EMAIL=adham@adham-agritech.com
+EOSDA_WEBHOOK_SECRET=whsec_eosda_agritech_2024_secure_key_HxS1sq3AKWkeq4r_Yx73MA
+EOSDA_RATE_LIMIT_PER_MINUTE=300
+EOSDA_RATE_LIMIT_PER_HOUR=10000
+EOSDA_CACHE_TTL_SECONDS=3600
+EOSDA_TIMEOUT_MILLISECONDS=30000
+EOSDA_RETRY_ATTEMPTS=3
+EOSDA_RETRY_DELAY_MS=1000
+
+# Public defaults
+NEXT_PUBLIC_EOSDA_API_KEY=apk.cefa9921669b0857be282894813d1213ed88c5e8299e29a5e91db105464aa232
+NEXT_PUBLIC_EOSDA_API_URL=https://api.eosda.com
+NEXT_PUBLIC_EOSDA_API_VERSION=v1
+NEXT_PUBLIC_EOSDA_CENTER_LAT=20.0
+NEXT_PUBLIC_EOSDA_CENTER_LNG=0.0
+NEXT_PUBLIC_EOSDA_DEFAULT_ZOOM=2
+NEXT_PUBLIC_EOSDA_MIN_ZOOM=1
+NEXT_PUBLIC_EOSDA_MAX_ZOOM=18
+NEXT_PUBLIC_EOSDA_DEFAULT_CLOUD_COVERAGE=20
+```
+
+> **مهم:** استخدم ترويسة واحدة فقط `X-Api-Key`، وكل المسارات الصحيحة تبدأ بـ `https://api.eosda.com/v1/...`.
+
+> **ملاحظة:** تعتمد جميع خرائط ولوحات EOSDA الآن على القيم `NEXT_PUBLIC_EOSDA_CENTER_LAT/LNG` و
+> `NEXT_PUBLIC_EOSDA_DEFAULT_ZOOM` كموضع وزوم افتراضيين عالميين، بالإضافة إلى `NEXT_PUBLIC_EOSDA_DEFAULT_CLOUD_COVERAGE`
+> كحد الغيوم الافتراضي. عدِّل هذه المتغيرات فقط إذا كنت تريد تغيير نقطة البداية العالمية أو السياسة الافتراضية للغيوم.
 
 ### 6. 🔥 Firebase Services
 

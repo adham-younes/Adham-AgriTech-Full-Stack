@@ -2,7 +2,7 @@ export const runtime = "nodejs"
 
 import { NextResponse } from "next/server"
 
-import { fetchSentinelTile } from "@/lib/services/sentinel-hub"
+import { fetchSentinelTile, isSentinelConfigured } from "@/lib/services/sentinel-hub"
 
 type Params = {
   z: string
@@ -11,6 +11,12 @@ type Params = {
 }
 
 export async function GET(request: Request, context: { params: Params }) {
+  if (process.env.DISABLE_SENTINEL === "1" || !isSentinelConfigured()) {
+    return NextResponse.json(
+      { error: "SENTINEL_NOT_CONFIGURED" },
+      { status: 503, headers: { "X-Feature-Disabled": "sentinel" } },
+    )
+  }
   const { z, x, y } = context.params
   const url = new URL(request.url)
   const tileMatrixSet = url.searchParams.get("tileMatrixSet") ?? "PopularWebMercator512"

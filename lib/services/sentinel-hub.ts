@@ -6,8 +6,24 @@ const clientId = process.env.VITE_SENTINEL_HUB_CLIENT_ID || process.env.SENTINEL
 const clientSecret = process.env.VITE_SENTINEL_HUB_CLIENT_SECRET || process.env.SENTINEL_HUB_CLIENT_SECRET
 const configId = process.env.VITE_SENTINEL_HUB_CONFIG_ID || process.env.SENTINEL_HUB_CONFIG_ID
 
-if (!clientId || !clientSecret) {
-  console.warn("[SentinelHub] Client credentials missing. Set VITE_SENTINEL_HUB_CLIENT_ID/SECRET")
+const disableFlag = (process.env.DISABLE_SENTINEL ?? "").trim().toLowerCase()
+// Treat missing credentials or config as a hard disable so the app always falls back to Mapbox/EOSDA/Esri
+const sentinelDisabled =
+  disableFlag === "1" ||
+  disableFlag === "true" ||
+  !clientId ||
+  !clientSecret ||
+  !configId
+
+if (!clientId || !clientSecret || !configId) {
+  console.warn(
+    "[SentinelHub] Sentinel features disabled due to missing credentials/config. The platform will fall back to other imagery providers.",
+  )
+}
+
+export function isSentinelConfigured(): boolean {
+  if (sentinelDisabled) return false
+  return Boolean(clientId && clientSecret && configId)
 }
 
 interface TokenCache {

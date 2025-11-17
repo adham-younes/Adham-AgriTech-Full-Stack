@@ -59,6 +59,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       setLanguageState(lang)
       if (typeof window !== "undefined") {
         localStorage.setItem(STORAGE_KEY, lang)
+        // Persist to cookie so server components can render correct language
+        try {
+          document.cookie = `${STORAGE_KEY}=${lang}; path=/; max-age=31536000`
+        } catch {}
       }
       updateDocumentLanguage(lang)
     },
@@ -93,11 +97,21 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     if (stored === "ar" || stored === "en") {
       setLanguageState(stored)
       updateDocumentLanguage(stored)
+      try {
+        if (typeof document !== "undefined") {
+          document.cookie = `${STORAGE_KEY}=${stored}; path=/; max-age=31536000`
+        }
+      } catch {}
     } else {
       const browserLanguage = typeof window !== "undefined" ? navigator.language : "ar"
       const defaultLanguage = browserLanguage?.toLowerCase().startsWith("en") ? "en" : "ar"
       setLanguageState(defaultLanguage)
       updateDocumentLanguage(defaultLanguage)
+      try {
+        if (typeof document !== "undefined") {
+          document.cookie = `${STORAGE_KEY}=${defaultLanguage}; path=/; max-age=31536000`
+        }
+      } catch {}
     }
     setReady(true)
   }, [updateDocumentLanguage])

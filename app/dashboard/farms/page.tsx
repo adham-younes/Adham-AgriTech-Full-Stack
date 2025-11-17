@@ -23,12 +23,43 @@ export default function FarmsPage() {
 
   async function fetchFarms() {
     try {
-      const { data, error } = await supabase.from("farms").select("*").order("created_at", { ascending: false })
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser()
+      if (authError) throw authError
+      if (!user) {
+        setFarms([])
+        return
+      }
+
+      const { data: ownershipRows, error: ownershipError } = await supabase
+        .from("farm_owners")
+        .select("farm_id")
+        .eq("user_id", user.id)
+        .eq("role", "owner")
+
+      if (ownershipError) throw ownershipError
+
+      const farmIds =
+        ownershipRows?.map((row) => row.farm_id).filter((id): id is string => Boolean(id)) ?? []
+
+      if (farmIds.length === 0) {
+        setFarms([])
+        return
+      }
+
+      const { data, error } = await supabase
+        .from("farms")
+        .select("*")
+        .in("id", farmIds)
+        .order("created_at", { ascending: false })
 
       if (error) throw error
       setFarms(data || [])
     } catch (error) {
       console.error("[v0] Error fetching farms:", error)
+      setFarms([])
     } finally {
       setLoading(false)
     }

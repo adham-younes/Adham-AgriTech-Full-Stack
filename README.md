@@ -1,4 +1,4 @@
-# 🌱 Adham AgriTech - Smart Agriculture Platform
+# 🌱 Adham AgriTech - Smart Agriculture Platform 
 
 > *منصة الزراعة الذكية للمزارعين المصريين باستخدام الذكاء الاصطناعي والأقمار الصناعية والبلوكتشين*
 

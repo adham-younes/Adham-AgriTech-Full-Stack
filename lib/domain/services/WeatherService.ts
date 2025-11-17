@@ -3,6 +3,7 @@
 // ===========================================
 
 import { WeatherData, GeoCoordinate, WeatherCondition } from '../types';
+import { eosdaPublicConfig } from "@/lib/config/eosda"
 
 export class WeatherService {
   private static readonly API_KEY = process.env.OPENWEATHER_API_KEY;
@@ -200,8 +201,8 @@ export class WeatherService {
 
     try {
       const response = await fetch(
-        `${this.BASE_URL}/weather?lat=30.0444&lon=31.2357&appid=${this.API_KEY}`
-      );
+        `${this.BASE_URL}/weather?lat=${eosdaPublicConfig.center.lat}&lon=${eosdaPublicConfig.center.lng}&appid=${this.API_KEY}`
+      )
       return response.ok;
     } catch {
       return false;

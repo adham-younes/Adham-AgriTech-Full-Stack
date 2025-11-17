@@ -6,14 +6,17 @@ import { useState, useEffect, useMemo } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { createBrowserClient } from "@supabase/ssr"
 import { Button } from "@/components/ui/button"
+
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+
 import { ArrowLeft, Loader2 } from "lucide-react"
 import Link from "next/link"
 import dynamic from "next/dynamic"
+import Image from "next/image"
 
 const FieldBoundaryEditor = dynamic(
   () => import("@/components/maps/field-boundary-editor").then((mod) => mod.FieldBoundaryEditor),
@@ -22,24 +25,41 @@ const FieldBoundaryEditor = dynamic(
 
 type Polygon = GeoJSON.Polygon | null
 
+type FarmRecord = {
+  id: string
+  name: string
+}
+
+type FarmOwnerRow = {
+  farm_id?: string | null
+}
+
+type FormData = {
+  name: string
+  farm_id: string
+  crop_type: string
+  soil_type: string
+}
+
 const SQUARE_METERS_PER_FEDDAN = 4200
 const SQUARE_METERS_PER_HECTARE = 10_000
 
 export default function NewFieldPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const farmIdParam = searchParams.get("farm_id")
+  const farmIdParam = searchParams?.get("farm_id") ?? ""
 
   const [loading, setLoading] = useState(false)
-  const [farms, setFarms] = useState<any[]>([])
+  const [farms, setFarms] = useState<FarmRecord[]>([])
   const [lang, setLang] = useState<"ar" | "en">("ar")
   const [boundary, setBoundary] = useState<Polygon>(null)
   const [autoAreaMeters, setAutoAreaMeters] = useState<number | null>(null)
   const [useManualArea, setUseManualArea] = useState(false)
   const [manualArea, setManualArea] = useState("")
-  const [formData, setFormData] = useState({
+  const [formError, setFormError] = useState<string | null>(null)
+  const [formData, setFormData] = useState<FormData>({
     name: "",
-    farm_id: farmIdParam || "",
+    farm_id: farmIdParam,
     crop_type: "",
     soil_type: "",
   })
@@ -53,18 +73,68 @@ export default function NewFieldPage() {
     [],
   )
 
+  const updateFormField = (field: keyof FormData, value: string) => {
+    setFormData((prev) => ({ ...prev, [field]: value }))
+  }
+
+  const handleInputChange = (field: keyof FormData) => (
+    event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+  ) => {
+    updateFormField(field, event.target.value)
+  }
+
+  const handleManualAreaChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setManualArea(event.target.value)
+  }
+
   useEffect(() => {
     fetchFarms()
   }, [])
 
+  useEffect(() => {
+    if (!formData.farm_id && farms.length > 0) {
+      setFormData((prev) => ({ ...prev, farm_id: prev.farm_id || farms[0].id }))
+    }
+  }, [farms, formData.farm_id])
+
   async function fetchFarms() {
     try {
-      const { data, error } = await supabase.from("farms").select("id, name").order("name")
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser()
+      if (authError) throw authError
+      if (!user) {
+        setFarms([])
+        return
+      }
 
+      const { data: ownershipRows, error: ownershipError } = await supabase
+        .from<FarmOwnerRow>("farm_owners")
+        .select("farm_id")
+        .eq("user_id", user.id)
+        .eq("role", "owner")
+
+      if (ownershipError) throw ownershipError
+
+      const farmIds =
+        ownershipRows?.map((row) => row.farm_id).filter((id): id is string => Boolean(id)) ?? []
+
+      if (farmIds.length === 0) {
+        setFarms([])
+        return
+      }
+
+      const { data, error } = await supabase
+        .from<FarmRecord>("farms")
+        .select("id, name")
+        .in("id", farmIds)
+        .order("name")
       if (error) throw error
       setFarms(data || [])
     } catch (error) {
       console.error("[v0] Error fetching farms:", error)
+      setFarms([])
     }
   }
 
@@ -73,42 +143,45 @@ export default function NewFieldPage() {
       title: "إضافة حقل جديد",
       back: "رجوع",
       name: "اسم الحقل",
-      namePlaceholder: "أدخل اسم الحقل",
-      farm: "المزرعة",
-      selectFarm: "اختر المزرعة",
+      namePlaceholder: "اكتب اسم الحقل",
+      nameRequired: "يرجى إدخال اسم الحقل قبل الحفظ.",
+      farm: "اختر المزرعة",
+      selectFarm: "حدد المزرعة",
       areaCardTitle: "المساحة المحسوبة تلقائياً",
       areaCardSubtitle: "ارسم حدود الحقل وسيتم احتساب المساحة تلقائياً.",
-      areaReady: "تم الحساب",
+      areaReady: "جاهز",
       areaWaiting: "ارسم الحدود لحساب المساحة",
       areaFeddan: "المساحة بالفدان",
       areaHectare: "المساحة بالهكتار",
       areaAutoHint: "سنستخدم القيمة المحسوبة تلقائياً بعد إنهاء الرسم.",
       manualEnable: "تعديل المساحة يدوياً",
-      manualDisable: "اعتمد على القياس التلقائي",
-      manualLabel: "أدخل المساحة (فدان)",
+      manualDisable: "استخدم القيمة المحسوبة",
+      manualLabel: "القيمة بالفدان",
       manualPlaceholder: "مثال: 12.5",
-      manualUnit: "سيتم استخدام هذه القيمة أثناء الحفظ.",
-      manualHelp: "اكتب القيمة المؤكدة لديك بالفدان عند الحاجة.",
-      areaSaveLabel: "سيتم حفظ {value} فدان لهذا الحقل.",
-      cropType: "نوع المحصول",
+      manualUnit: "سيتم حفظ هذه القيمة بدلاً من المساحة المحسوبة.",
+      manualHelp: "استخدم الإدخال اليدوي فقط إذا كانت لديك قيمة مؤكدة.",
+      areaSaveLabel: "{value} فدان سيتم حفظها لهذا الحقل.",
+      cropType: "المحصول الرئيسي",
       cropPlaceholder: "قمح، ذرة، قطن، إلخ",
       soilType: "نوع التربة",
       soilPlaceholder: "طينية، رملية، إلخ",
-      boundary: "حدد حدود الحقل على الخريطة",
+      boundary: "ارسم حدود الحقل على الخريطة",
       areaAuto: "يتم احتساب المساحة تلقائياً من الخريطة ويمكن تعديلها من البطاقة أعلاه.",
       cancel: "إلغاء",
       save: "حفظ الحقل",
       saving: "جاري الحفظ...",
       boundaryRequired: "يرجى رسم حدود الحقل قبل الحفظ.",
       successRedirect: "/dashboard/fields",
-      areaMissing: "يرجى رسم الحدود لحساب المساحة أو إدخالها يدوياً.",
-      manualMissing: "يرجى إدخال قيمة المساحة بالفدان قبل الحفظ.",
+      areaMissing: "يرجى رسم الحدود أو إدخال المساحة يدوياً.",
+      manualMissing: "أدخل قيمة المساحة اليدوية قبل المتابعة.",
+      farmRequired: "يرجى اختيار المزرعة قبل حفظ الحقل.",
     },
     en: {
       title: "Add New Field",
       back: "Back",
       name: "Field Name",
       namePlaceholder: "Enter field name",
+      nameRequired: "Please enter a field name before saving.",
       farm: "Farm",
       selectFarm: "Select farm",
       areaCardTitle: "Auto-calculated area",
@@ -138,8 +211,36 @@ export default function NewFieldPage() {
       successRedirect: "/dashboard/fields",
       areaMissing: "Please draw the boundary or enter the area manually.",
       manualMissing: "Provide the manual area value before saving.",
+      farmRequired: "Please select a farm before saving the field.",
     },
   } as const
+  const heroCopy = {
+    ar: {
+      eyebrow: "Adham AgriTech",
+      heading: "خريطة ذكية لحساب المساحة",
+      description: "ارسم حدود الحقل وسنحسب المساحة تلقائياً بالفدان والهكتار، مع إمكانية التعديل اليدوي في أي لحظة.",
+      bullets: [
+        "اختر المزرعة وحدد اسم الحقل قبل البدء.",
+        "استخدم زر \"استخدم موقعي كنقطة\" لتسريع تحديد الإحداثيات.",
+        "ثبّت الحدود بعد وضع أربع نقاط واضحة ثم راجع المساحة المحسوبة.",
+      ],
+      imageAlt: "صور أقمار صناعية لحقول زراعية",
+      imageCaption: "صور Mapbox مدمجة مع مكتبة الصور المحلية للحصول على أوضح تفاصيل للحدود.",
+    },
+    en: {
+      eyebrow: "Adham AgriTech",
+      heading: "Guided satellite mapping",
+      description: "Draw your field boundary and we will keep the feddan/hectare values in sync, while still allowing manual overrides.",
+      bullets: [
+        "Select the farm and give the field a clear name.",
+        "Use the \"Use my location\" shortcut to drop accurate points.",
+        "Lock the boundary after all four points, then review the calculated area.",
+      ],
+      imageAlt: "Satellite imagery of farmlands",
+      imageCaption: "Mapbox tiles blended with local imagery to highlight field borders without artifacts.",
+    },
+  } as const
+
 
   const autoAreaFeddan = useMemo(() => {
     if (!autoAreaMeters) return null
@@ -165,12 +266,25 @@ export default function NewFieldPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
+    setFormError(null)
 
     try {
       const {
         data: { user },
       } = await supabase.auth.getUser()
       if (!user) throw new Error("Not authenticated")
+
+      if (!formData.name.trim()) {
+        setFormError(t[lang].nameRequired)
+        setLoading(false)
+        return
+      }
+
+      if (!formData.farm_id) {
+        setFormError(t[lang].farmRequired)
+        setLoading(false)
+        return
+      }
 
       if (!boundary) {
         alert(t[lang].boundaryRequired)
@@ -197,17 +311,16 @@ export default function NewFieldPage() {
         return
       }
 
-      // Build insert payload
+      // Build payload for API route
       const payload: Record<string, unknown> = {
-        user_id: user.id,
         farm_id: formData.farm_id,
-        name: formData.name,
+        name: formData.name.trim(),
         area: Number(resolvedAreaFeddan.toFixed(2)),
-        crop_type: formData.crop_type || null,
-        soil_type: formData.soil_type || null,
+        crop_type: formData.crop_type?.trim() || null,
+        soil_type: formData.soil_type?.trim() || null,
       }
 
-      // store GeoJSON if column exists (boundary_coordinates)
+      // store GeoJSON (boundary_coordinates)
       payload.boundary_coordinates = boundary
 
       // compute centroid + lat/lng if available in schema
@@ -225,13 +338,22 @@ export default function NewFieldPage() {
         // ignore centroid failure silently
       }
 
-      const { error } = await supabase.from("fields").insert(payload)
+      const response = await fetch("/api/fields", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(payload),
+      })
 
-      if (error) throw error
+      const result = (await response.json().catch(() => ({}))) as { error?: string; message?: string }
+      if (!response.ok) {
+        throw new Error(result?.message ?? result?.error ?? "Failed to create field")
+      }
 
       router.push(t[lang].successRedirect)
     } catch (error) {
       console.error("[v0] Error creating field:", error)
+      setFormError(lang === "ar" ? "حدث خطأ أثناء إنشاء الحقل" : "Error creating field")
       alert(lang === "ar" ? "حدث خطأ أثناء إنشاء الحقل" : "Error creating field")
     } finally {
       setLoading(false)
@@ -241,11 +363,10 @@ export default function NewFieldPage() {
   const boundaryInstructions = useMemo(
     () =>
       lang === "ar"
-        ? "وضع أربع نقاط يدوياً (زوايا الحقل) على الخريطة بالترتيب. سيتم إغلاق المضلع تلقائياً عند النقطة الرابعة."
+        ? "ضع أربع نقاط يدوياً (زوايا الحقل) على الخريطة بالترتيب. سيتم إغلاق المضلع تلقائياً عند النقطة الرابعة."
         : "Place four corner points manually on the map in order. The polygon closes automatically on the 4th point.",
     [lang],
   )
-
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -258,9 +379,73 @@ export default function NewFieldPage() {
           <h1 className="text-3xl font-bold">{t[lang].title}</h1>
         </div>
         <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
-          {lang === "ar" ? "EN" : "ع"}
+          {lang === "ar" ? "EN" : "ط¹"}
         </Button>
       </div>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(260px,1fr)]">
+
+        <Card className="overflow-hidden border border-emerald-900/40 bg-gradient-to-br from-emerald-900/40 via-slate-900/40 to-slate-950">
+
+          <div className="p-6 space-y-4 text-sm text-emerald-50/90">
+
+            <p className="text-xs uppercase tracking-[0.2em] text-emerald-200">{heroCopy[lang].eyebrow}</p>
+
+            <h2 className="text-2xl font-semibold text-white">{heroCopy[lang].heading}</h2>
+
+            <p>{heroCopy[lang].description}</p>
+
+            <ul className="space-y-2 text-emerald-100">
+
+              {heroCopy[lang].bullets.map((item) => (
+
+                <li key={item} className="flex items-start gap-2">
+
+                  <span className="mt-1 h-2 w-2 rounded-full bg-emerald-300" />
+
+                  <span>{item}</span>
+
+                </li>
+
+              ))}
+
+            </ul>
+
+          </div>
+
+        </Card>
+
+        <Card className="relative h-48 overflow-hidden border border-emerald-900/50 bg-black lg:h-full">
+
+          <Image
+
+            src="/images/agriculture-patterns-satellite-imager-nasa.jpg"
+
+            alt={heroCopy[lang].imageAlt}
+
+            fill
+
+            className="object-cover opacity-80"
+
+            sizes="(min-width: 1024px) 320px, 100vw"
+
+            priority
+
+          />
+
+          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+
+          <div className="relative mt-auto p-4 text-xs font-medium text-white/90">
+
+            {heroCopy[lang].imageCaption}
+
+          </div>
+
+        </Card>
+
+      </div>
+
+
 
       <Card className="p-6">
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -269,7 +454,7 @@ export default function NewFieldPage() {
             <Input
               id="name"
               value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              onChange={handleInputChange("name")}
               placeholder={t[lang].namePlaceholder}
               required
             />
@@ -280,7 +465,7 @@ export default function NewFieldPage() {
             <Select
               value={formData.farm_id}
               onValueChange={(value) => setFormData({ ...formData, farm_id: value })}
-              required
+              disabled={farms.length === 0}
             >
               <SelectTrigger>
                 <SelectValue placeholder={t[lang].selectFarm} />
@@ -293,6 +478,7 @@ export default function NewFieldPage() {
                 ))}
               </SelectContent>
             </Select>
+            {formError && <p className="text-sm text-destructive">{formError}</p>}
           </div>
 
           <div className="space-y-6">
@@ -313,11 +499,11 @@ export default function NewFieldPage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="rounded-xl bg-background/70 p-3 shadow-inner">
                   <p className="text-xs text-muted-foreground">{t[lang].areaFeddan}</p>
-                  <p className="text-2xl font-bold">{autoAreaFeddan ? autoAreaFeddan.toFixed(2) : "—"}</p>
+                  <p className="text-2xl font-bold">{autoAreaFeddan ? autoAreaFeddan.toFixed(2) : "\u2014"}</p>
                 </div>
                 <div className="rounded-xl bg-background/70 p-3 shadow-inner">
                   <p className="text-xs text-muted-foreground">{t[lang].areaHectare}</p>
-                  <p className="text-2xl font-bold">{autoAreaHectare ? autoAreaHectare.toFixed(2) : "—"}</p>
+                  <p className="text-2xl font-bold">{autoAreaHectare ? autoAreaHectare.toFixed(2) : "\u2014"}</p>
                 </div>
               </div>
               {finalAreaPreview && (
@@ -351,7 +537,7 @@ export default function NewFieldPage() {
                       step="0.01"
                       inputMode="decimal"
                       value={manualArea}
-                      onChange={(e) => setManualArea(e.target.value)}
+                      onChange={handleManualAreaChange}
                       placeholder={t[lang].manualPlaceholder}
                       className="sm:max-w-[200px]"
                     />
@@ -366,21 +552,21 @@ export default function NewFieldPage() {
               <Input
                 id="crop_type"
                 value={formData.crop_type}
-                onChange={(e) => setFormData({ ...formData, crop_type: e.target.value })}
+                onChange={handleInputChange("crop_type")}
                 placeholder={t[lang].cropPlaceholder}
               />
             </div>
-          </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="soil_type">{t[lang].soilType}</Label>
-            <Textarea
-              id="soil_type"
-              value={formData.soil_type}
-              onChange={(e) => setFormData({ ...formData, soil_type: e.target.value })}
-              placeholder={t[lang].soilPlaceholder}
-              rows={2}
-            />
+            <div className="space-y-2">
+              <Label htmlFor="soil_type">{t[lang].soilType}</Label>
+              <Textarea
+                id="soil_type"
+                value={formData.soil_type}
+                onChange={handleInputChange("soil_type")}
+                placeholder={t[lang].soilPlaceholder}
+                rows={2}
+              />
+            </div>
           </div>
 
           <div className="space-y-2">
@@ -420,3 +606,8 @@ export default function NewFieldPage() {
     </div>
   )
 }
+
+
+
+
+

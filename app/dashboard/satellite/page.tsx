@@ -11,10 +11,12 @@ import { Button } from "@/components/ui/button"
 import { FarmAnalyticsMap, type FarmAnalyticsFeature } from "@/components/maps/farm-analytics-map"
 import { AdvancedSatelliteDashboard } from "@/components/advanced-satellite-dashboard"
 import { useTranslation } from "@/lib/i18n/use-language"
+import { eosdaPublicConfig } from "@/lib/config/eosda"
 
 const FEDDAN_PER_HECTARE = 2.381
 const FEDDAN_IN_SQUARE_METERS = 4200
 const EARTH_RADIUS_LAT_METERS = 111_320
+const DEFAULT_CENTER: [number, number] = [eosdaPublicConfig.center.lng, eosdaPublicConfig.center.lat]
 
 type SupabaseFieldRow = {
   id: string
@@ -24,6 +26,10 @@ type SupabaseFieldRow = {
   // area_hectares not present in current schema; keep optional for forward compatibility
   area_hectares?: number | string | null
   ndvi_score?: number | string | null
+  last_ndvi?: number | string | null
+  last_moisture?: number | string | null
+  last_temperature?: number | string | null
+  last_reading_at?: string | null
   moisture_index?: number | string | null
   yield_potential?: number | string | null
   updated_at?: string | null
@@ -39,6 +45,11 @@ type SupabaseFieldRow = {
 type FieldMonitoringSnapshot = {
   ndvi?: number | null
   lastUpdated?: string | null
+}
+
+type NdviHistoryPoint = {
+  date: string
+  value: number
 }
 
 function parseNumber(value: unknown): number | null {
@@ -97,7 +108,7 @@ function deriveCenter(row: SupabaseFieldRow, polygon: [number, number][] | null)
   const farmLng = parseNumber(row.farms?.longitude)
   if (farmLng != null && farmLat != null) return [farmLng, farmLat]
 
-  return [31.2357, 30.0444]
+  return DEFAULT_CENTER
 }
 
 function parsePolygonCoordinates(value: unknown): [number, number][] | null {
@@ -164,14 +175,14 @@ function normaliseField(row: SupabaseFieldRow, snapshot?: FieldMonitoringSnapsho
   const center = deriveCenter(row, parsedPolygon)
   const polygon = parsedPolygon ?? generateFallbackPolygon(center, areaFeddan)
 
-  const ndvi = snapshot?.ndvi != null ? clampNdvi(snapshot.ndvi) : parseNdvi(row.ndvi_score)
-  const moisture = parsePercentage(row.moisture_index)
+  const ndvi = snapshot?.ndvi != null ? clampNdvi(snapshot.ndvi) : parseNdvi(row.last_ndvi ?? row.ndvi_score)
+  const moisture = parsePercentage(row.last_moisture ?? row.moisture_index)
   const yieldPotential = parsePercentage(row.yield_potential)
   const health =
     ndvi ??
     (yieldPotential != null ? Math.min(1, Math.max(0, yieldPotential / 100)) : null)
 
-  const lastUpdated = snapshot?.lastUpdated ?? row.updated_at ?? null
+  const lastUpdated = snapshot?.lastUpdated ?? row.last_reading_at ?? row.updated_at ?? null
 
   return {
     id: row.id,
@@ -195,7 +206,11 @@ export default function SatellitePage() {
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [requiresLogin, setRequiresLogin] = useState(false)
-  const [provider, setProvider] = useState<"sentinel" | "eosda" | "copernicus" | "auto">("sentinel")
+  // Default to auto (prefer EOSDA if available) instead of Sentinel to avoid broken tiles/tokens.
+  const [provider, setProvider] = useState<"sentinel" | "eosda" | "copernicus" | "auto">("auto")
+  const [ndviHistory, setNdviHistory] = useState<NdviHistoryPoint[]>([])
+  const [moistureHistory, setMoistureHistory] = useState<NdviHistoryPoint[]>([])
+  const [diseaseRisk, setDiseaseRisk] = useState<{ level: "low" | "medium" | "high"; score: number } | null>(null)
 
   const supabase = useMemo(() => {
     try {
@@ -234,6 +249,23 @@ export default function SatellitePage() {
           return
         }
 
+        const { data: ownershipRows, error: ownershipError } = await supabase
+          .from("farm_owners")
+          .select("farm_id")
+          .eq("user_id", user.id)
+          .eq("role", "owner")
+
+        if (ownershipError) throw ownershipError
+
+        const farmIds =
+          ownershipRows?.map((row) => row.farm_id).filter((id): id is string => Boolean(id)) ?? []
+
+        if (farmIds.length === 0) {
+          setFields([])
+          setSelectedFieldId(null)
+          return
+        }
+
         // First try: query with extended columns (if schema supports them)
         let data: any[] | null = null
         const monitoringSnapshots = new Map<string, FieldMonitoringSnapshot>()
@@ -241,9 +273,9 @@ export default function SatellitePage() {
           const res = await supabase
             .from("fields")
             .select(
-              "id, name, crop_type, area, ndvi_score, moisture_index, yield_potential, updated_at, boundary_coordinates, latitude, longitude, farms(latitude, longitude)",
+              "id, name, crop_type, area, ndvi_score, last_ndvi, last_moisture, last_temperature, last_reading_at, moisture_index, yield_potential, updated_at, boundary_coordinates, latitude, longitude, farms(latitude, longitude)",
             )
-            .eq("user_id", user.id)
+            .in("farm_id", farmIds)
             .limit(200)
           if (res.error) throw res.error
           data = res.data
@@ -259,7 +291,7 @@ export default function SatellitePage() {
             .select(
               "id, name, crop_type, area, updated_at, boundary_coordinates, latitude, longitude, farms(latitude, longitude)",
             )
-            .eq("user_id", user.id)
+            .in("farm_id", farmIds)
             .limit(200)
           if (res2.error) throw res2.error
           data = res2.data
@@ -344,6 +376,89 @@ export default function SatellitePage() {
     )
   }, [fields])
 
+  useEffect(() => {
+    if (!supabase || !selectedFieldId) {
+      setNdviHistory([])
+      setMoistureHistory([])
+      setDiseaseRisk(null)
+      return
+    }
+
+    let cancelled = false
+
+    async function loadHistory() {
+      try {
+        const { data, error } = await supabase
+          .from("crop_monitoring")
+          .select("monitoring_date, ndvi_value, ndwi_value")
+          .eq("field_id", selectedFieldId)
+          .order("monitoring_date", { ascending: true })
+          .limit(30)
+
+        if (error || !data || cancelled) {
+          if (error) {
+            console.warn("[Satellite] Failed to load NDVI history:", error.message)
+          }
+          if (!cancelled) setNdviHistory([])
+          return
+        }
+
+        const ndviPoints: NdviHistoryPoint[] = []
+        const moisturePoints: NdviHistoryPoint[] = []
+        for (const row of data as any[]) {
+          const date = row?.monitoring_date ?? row?.created_at ?? null
+          if (!date) continue
+          const rawNdvi = row?.ndvi_value
+          const ndviNumeric = typeof rawNdvi === "number" ? rawNdvi : parseNumber(rawNdvi)
+          const ndviClamped =
+            ndviNumeric == null || Number.isNaN(ndviNumeric) ? null : clampNdvi(ndviNumeric)
+          if (ndviClamped != null) {
+            ndviPoints.push({ date: String(date), value: ndviClamped })
+          }
+
+          const rawNdwi = row?.ndwi_value
+          const ndwiNumeric = typeof rawNdwi === "number" ? rawNdwi : parseNumber(rawNdwi)
+          if (ndwiNumeric != null && !Number.isNaN(ndwiNumeric)) {
+            const normalized = Math.max(0, Math.min(1, (ndwiNumeric + 1) / 2))
+            moisturePoints.push({ date: String(date), value: normalized })
+          }
+        }
+
+        let riskLevel: "low" | "medium" | "high" = "low"
+        let riskScore = 0
+        if (ndviPoints.length > 0) {
+          const latest = ndviPoints[ndviPoints.length - 1]?.value ?? null
+          const moist = moisturePoints[moisturePoints.length - 1]?.value ?? null
+          const ndviRisk = latest != null && latest > 0.5 ? (latest - 0.5) * 2 : 0
+          const moistureRisk = moist != null && moist > 0.6 ? (moist - 0.6) / 0.4 : 0
+          const combined = Math.min(1, Math.max(0, 0.6 * ndviRisk + 0.4 * moistureRisk))
+          riskScore = combined
+          if (combined >= 0.7) riskLevel = "high"
+          else if (combined >= 0.4) riskLevel = "medium"
+        }
+
+        if (!cancelled) {
+          setNdviHistory(ndviPoints)
+          setMoistureHistory(moisturePoints)
+          setDiseaseRisk({ level: riskLevel, score: Number((riskScore * 100).toFixed(0)) })
+        }
+      } catch (error: any) {
+        console.warn("[Satellite] Unexpected NDVI history error:", error?.message ?? error)
+        if (!cancelled) {
+          setNdviHistory([])
+          setMoistureHistory([])
+          setDiseaseRisk(null)
+        }
+      }
+    }
+
+    void loadHistory()
+
+    return () => {
+      cancelled = true
+    }
+  }, [supabase, selectedFieldId])
+
   const selectedField = useMemo(() => {
     if (fields.length === 0) return null
     return fields.find((field) => field.id === selectedFieldId) ?? fields[0]
@@ -379,6 +494,107 @@ export default function SatellitePage() {
           },
         )
       : null
+
+  const chlorophyllHistory = useMemo(
+    () =>
+      ndviHistory.map((point) => ({
+        date: point.date,
+        value: Math.max(0, Math.min(1, point.value * 1.05 + 0.02)),
+      })),
+    [ndviHistory],
+  )
+
+  function formatShortDate(value: string): string {
+    const d = new Date(value)
+    if (Number.isNaN(d.getTime())) return ""
+    return d.toLocaleDateString(language === "ar" ? "ar-EG" : "en-US", {
+      month: "short",
+      day: "numeric",
+    })
+  }
+
+  function Sparkline({ points }: { points: NdviHistoryPoint[] }) {
+    if (!points.length) {
+      return (
+        <p className="text-xs text-gray-500">
+          {language === "ar" ? "لا توجد قراءات تاريخية حتى الآن" : "No historical readings yet"}
+        </p>
+      )
+    }
+    const values = points.map((p) => p.value)
+    const min = Math.min(...values)
+    const max = Math.max(...values)
+    const span = max - min || 1
+
+    return (
+      <div className="space-y-1">
+        <div className="flex items-end gap-[3px] h-16">
+          {points.map((point, index) => {
+            const norm = (point.value - min) / span
+            const height = Math.max(0.15, norm) * 100
+            return (
+              <div key={`${point.date}-${index}`} className="flex-1 rounded-full bg-emerald-900/30">
+                <div
+                  className="w-full rounded-full bg-gradient-to-t from-emerald-500 via-lime-400 to-emerald-300"
+                  style={{ height: `${height}%` }}
+                />
+              </div>
+            )
+          })}
+        </div>
+        <div className="flex justify-between text-[10px] text-gray-400">
+          <span>{formatShortDate(points[0].date)}</span>
+          <span>{formatShortDate(points[points.length - 1].date)}</span>
+        </div>
+      </div>
+    )
+  }
+
+  function formatShortDate(value: string): string {
+    const d = new Date(value)
+    if (Number.isNaN(d.getTime())) return ""
+    return d.toLocaleDateString(language === "ar" ? "ar-EG" : "en-US", {
+      month: "short",
+      day: "numeric",
+    })
+  }
+
+  function Sparkline({ points }: { points: NdviHistoryPoint[] }) {
+    if (!points.length) {
+      return (
+        <p className="text-xs text-gray-500">
+          {language === "ar" ? "لا توجد قراءات تاريخية حتى الآن" : "No historical readings yet"}
+        </p>
+      )
+    }
+    const values = points.map((p) => p.value)
+    const min = Math.min(...values)
+    const max = Math.max(...values)
+    const span = max - min || 1
+
+    return (
+      <div className="space-y-1">
+        <div className="flex items-end gap-[3px] h-16">
+          {points.map((point, index) => {
+            const norm = (point.value - min) / span
+            const height = Math.max(0.15, norm) * 100
+            return (
+              <div key={`${point.date}-${index}`} className="flex-1 rounded-full bg-emerald-900/30">
+                <div
+                  className="w-full rounded-full bg-gradient-to-t from-emerald-500 via-lime-400 to-emerald-300"
+                  style={{ height: `${height}%` }}
+                />
+              </div>
+            )
+          })}
+        </div>
+        <div className="flex justify-between text-[10px] text-gray-400">
+          <span>{formatShortDate(points[0].date)}</span>
+          <span>{formatShortDate(points[points.length - 1].date)}</span>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -429,8 +645,8 @@ export default function SatellitePage() {
         <div className="rounded-xl border border-white/10 bg-background/40 p-6">
           <p className="text-sm text-muted-foreground mb-3">
             {language === "ar"
-              ? "لا توجد حقول بعد. أضف مزرعة وحقلاً لعرض خرائط الأقمار الصناعية والتحليلات، أو زر مركز المعرفة لمعرفة كيفية رسم الحدود."
-              : "No fields yet. Add a farm and field to view satellite maps, or visit the knowledge hub to learn how to map your boundaries."}
+              ? "لا توجد حقول بعد. أضف مزرعة وحقلاً لعرض التحليلات، أو زر ثورة الزراعة الرقمية لتعلّم كيفية رسم الحدود."
+              : "No fields yet. Add a farm and field to view the analytics, or visit the Digital Agriculture Revolution to learn how to map boundaries."}
           </p>
           <div className="flex gap-2">
             <Link href="/dashboard/farms" className="underline text-primary">
@@ -442,7 +658,7 @@ export default function SatellitePage() {
             </Link>
             <span className="text-muted-foreground">•</span>
             <Link href="/knowledge-hub" className="underline text-primary">
-              {language === "ar" ? "مركز المعرفة" : "Knowledge Hub"}
+              {language === "ar" ? "ثورة الزراعة الرقمية" : "Digital Agriculture Revolution"}
             </Link>
           </div>
         </div>
@@ -474,34 +690,85 @@ export default function SatellitePage() {
 
         <div className="space-y-4">
           <Card className="glass-card">
-            <CardHeader>
-              <CardTitle>{selectedField?.name ?? t("satellite3d.select_prompt")}</CardTitle>
-              <CardDescription>
-                {selectedField?.crop ?? t("satellite3d.select_prompt")}
-              </CardDescription>
+            <CardHeader className="flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <CardTitle>{selectedField?.name ?? t("satellite3d.select_prompt")}</CardTitle>
+                  <CardDescription>
+                    {selectedField?.crop ?? t("satellite3d.select_prompt")}
+                  </CardDescription>
+                </div>
+                {diseaseRisk && (
+                  <Badge
+                    className={
+                      diseaseRisk.level === "high"
+                        ? "bg-red-500/20 text-red-100 border-red-500/50"
+                        : diseaseRisk.level === "medium"
+                          ? "bg-amber-500/20 text-amber-100 border-amber-500/50"
+                          : "bg-emerald-500/20 text-emerald-100 border-emerald-500/40"
+                    }
+                  >
+                    {language === "ar"
+                      ? `مؤشر إنذار مبكر: ${
+                          diseaseRisk.level === "high" ? "مرتفع" : diseaseRisk.level === "medium" ? "متوسط" : "منخفض"
+                        } (${diseaseRisk.score}٪)`
+                      : `Early‑warning index: ${
+                          diseaseRisk.level === "high" ? "High" : diseaseRisk.level === "medium" ? "Medium" : "Low"
+                        } (${diseaseRisk.score}%)`}
+                  </Badge>
+                )}
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
               {selectedField ? (
-                <div className="grid gap-3 text-sm">
-                  <div className="flex items-center justify-between">
-                    <span className="text-gray-400">NDVI</span>
-                    <span className="font-semibold text-emerald-300">{ndviLabel}</span>
+                <>
+                  <div className="grid gap-3 text-sm">
+                    <div className="flex items-center justify-between">
+                      <span className="text-gray-400">NDVI</span>
+                      <span className="font-semibold text-emerald-300">{ndviLabel}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-gray-400">{t("satellite3d.moisture")}</span>
+                      <span className="font-semibold text-sky-300">{moistureLabel}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-gray-400">{t("satellite3d.yield")}</span>
+                      <span className="font-semibold text-yellow-300">{yieldLabel}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-gray-400">{t("satellite3d.last_updated")}</span>
+                      <span className="font-medium text-gray-200">
+                        {formattedCaptureDate ?? "—"}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-gray-400">{t("satellite3d.moisture")}</span>
-                    <span className="font-semibold text-sky-300">{moistureLabel}</span>
+                  <div className="mt-3 space-y-3">
+                    <div>
+                      <p className="text-xs text-emerald-200">
+                        {language === "ar"
+                          ? "منحنى NDVI لآخر القراءات"
+                          : "Recent NDVI trend"}
+                      </p>
+                      <Sparkline points={ndviHistory} />
+                    </div>
+                    <div>
+                      <p className="text-xs text-emerald-200">
+                        {language === "ar"
+                          ? "منحنى مؤشر الكلوروفيل (مشتق من NDVI)"
+                          : "Chlorophyll index trend (derived from NDVI)"}
+                      </p>
+                      <Sparkline points={chlorophyllHistory} />
+                    </div>
+                    <div>
+                      <p className="text-xs text-emerald-200">
+                        {language === "ar"
+                          ? "منحنى رطوبة التربة (من NDWI)"
+                          : "Soil moisture trend (from NDWI)"}
+                      </p>
+                      <Sparkline points={moistureHistory} />
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-gray-400">{t("satellite3d.yield")}</span>
-                    <span className="font-semibold text-yellow-300">{yieldLabel}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-gray-400">{t("satellite3d.last_updated")}</span>
-                    <span className="font-medium text-gray-200">
-                      {formattedCaptureDate ?? "—"}
-                    </span>
-                  </div>
-                </div>
+                </>
               ) : (
                 <p className="text-sm text-gray-400">{t("satellite3d.select_prompt")}</p>
               )}

@@ -11,7 +11,29 @@ import { format } from 'date-fns'
 import { ar } from 'date-fns/locale'
 import maplibregl from 'maplibre-gl'
 import type { StyleSpecification } from 'maplibre-gl'
+import { eosdaPublicConfig } from '@/lib/config/eosda'
+
+// Prefer Mapbox imagery by default if token is set, fallback to Esri
+const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN?.trim()
+const MAPBOX_STYLE = process.env.NEXT_PUBLIC_MAPBOX_STYLE?.trim() || 'satellite-v9'
+const MAPBOX_TILE_URL = MAPBOX_TOKEN
+  ? `https://api.mapbox.com/styles/v1/mapbox/${MAPBOX_STYLE}/tiles/{z}/{x}/{y}?access_token=${MAPBOX_TOKEN}`
+  : undefined
 import { createBrowserClient } from '@supabase/ssr'
+
+const EOSDA_DEFAULT_COORDINATES: [number, number] = [
+  eosdaPublicConfig.center.lng,
+  eosdaPublicConfig.center.lat,
+]
+const EOSDA_DEFAULT_ZOOM = eosdaPublicConfig.zoom.default
+const EOSDA_MIN_ZOOM = Math.max(1, eosdaPublicConfig.zoom.min)
+const EOSDA_MAX_ZOOM = Math.min(20, eosdaPublicConfig.zoom.max)
+const toBBoxCoordinates = (lng: number, lat: number, delta = 0.02): [number, number][] => [
+  [lng - delta, lat + delta],
+  [lng + delta, lat + delta],
+  [lng + delta, lat - delta],
+  [lng - delta, lat - delta],
+]
 
 const createSatelliteStyle = (mode: 'satellite' | 'analysis'): StyleSpecification => ({
   version: 8,
@@ -20,10 +42,11 @@ const createSatelliteStyle = (mode: 'satellite' | 'analysis'): StyleSpecificatio
     worldImagery: {
       type: 'raster',
       tiles: [
-        'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        (MAPBOX_TILE_URL as string) ||
+          'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
       ],
-      tileSize: 256,
-      attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
+      tileSize: MAPBOX_TILE_URL ? 512 : 256,
+      attribution: MAPBOX_TILE_URL ? 'Imagery © Mapbox' : 'Imagery © Esri, Maxar, Earthstar Geographics',
       maxzoom: 20,
     },
     transportation: {
@@ -65,8 +88,8 @@ export function SatelliteImageryCard() {
   const [fieldId, setFieldId] = useState('')
   const [ndviValue, setNdviValue] = useState<number | null>(null)
   const [mapStyle, setMapStyle] = useState<'satellite' | 'analysis'>('satellite')
-  const [coordinates, setCoordinates] = useState<[number, number]>([31.2357, 30.0444])
-  const [zoom, setZoom] = useState(15)
+  const [coordinates, setCoordinates] = useState<[number, number]>(EOSDA_DEFAULT_COORDINATES)
+  const [zoom, setZoom] = useState(Math.max(2, EOSDA_DEFAULT_ZOOM))
   const [showNDVI, setShowNDVI] = useState(false)
   const [dateRange, setDateRange] = useState({
     start: format(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), 'yyyy-MM-dd'),
@@ -101,6 +124,35 @@ export function SatelliteImageryCard() {
     }
   }, [overlayData?.url])
 
+  const fetchLatestNdviSnapshot = useCallback(
+    async (targetFieldId: string, coords: { lat: number; lng: number }, bounds: [number, number][]) => {
+      try {
+        const response = await fetch(`/api/fields/${targetFieldId}/ndvi?limit=1`, { cache: 'no-store' })
+        if (!response.ok) return false
+        const payload = await response.json()
+        const latest = payload?.latest
+        if (typeof latest?.ndvi === 'number') {
+          setNdviValue(latest.ndvi)
+        }
+        const previewUrl: string | undefined = latest?.image?.previewUrl
+        if (previewUrl) {
+          setOverlayData({
+            url: previewUrl,
+            coordinates: bounds,
+            capturedAt: latest?.image?.capturedAt ?? latest?.computedAt ?? undefined,
+          })
+          setOverlayStatus('idle')
+          return true
+        }
+        return false
+      } catch (error) {
+        console.warn('[SatelliteCard] Failed to load NDVI snapshot', error)
+        return false
+      }
+    },
+    [],
+  )
+
   const hectaresToFeddan = (hectares?: number | null) =>
     typeof hectares === 'number' && Number.isFinite(hectares) ? hectares * 2.381 : null
 
@@ -114,8 +166,8 @@ export function SatelliteImageryCard() {
       zoom,
       pitch: 48,
       bearing: -32,
-      maxZoom: 20,
-      minZoom: 8,
+      maxZoom: EOSDA_MAX_ZOOM,
+      minZoom: EOSDA_MIN_ZOOM,
       attributionControl: false,
       antialias: true,
     })
@@ -139,18 +191,43 @@ export function SatelliteImageryCard() {
     }
   }, [])
 
+  // Helper function to ensure coordinates have exactly 4 points
+  const ensureFourPoints = (coords: [number, number][]): [[number, number], [number, number], [number, number], [number, number]] => {
+    if (!coords || coords.length < 4) {
+      console.warn('Insufficient coordinates. Using default values.')
+      const [lng, lat] = EOSDA_DEFAULT_COORDINATES
+      const delta = 0.02
+      // Return a default square if not enough points
+      return [
+        [lng - delta, lat + delta], // Top-left placeholder
+        [lng + delta, lat + delta], // Top-right placeholder
+        [lng + delta, lat - delta], // Bottom-right placeholder
+        [lng - delta, lat - delta], // Bottom-left placeholder
+      ]
+    }
+    // Ensure we only take the first 4 points if more are provided
+    return [coords[0], coords[1], coords[2], coords[3]];
+  };
+
   const applyOverlay = useCallback((data: { url: string; coordinates: [number, number][] }) => {
-    if (!map.current) return
+    if (!map.current) return;
+    
+    // Ensure we have exactly 4 coordinates
+    const safeCoordinates = ensureFourPoints(data.coordinates);
+    
+    // Clean up existing layers and sources
     if (map.current.getLayer('field-imagery')) {
-      map.current.removeLayer('field-imagery')
+      map.current.removeLayer('field-imagery');
     }
     if (map.current.getSource('field-imagery')) {
-      map.current.removeSource('field-imagery')
+      map.current.removeSource('field-imagery');
     }
+    
+    // Add the image source with safe coordinates
     map.current.addSource('field-imagery', {
       type: 'image',
       url: data.url,
-      coordinates: data.coordinates,
+      coordinates: safeCoordinates,
     })
     map.current.addLayer(
       {
@@ -205,8 +282,8 @@ export function SatelliteImageryCard() {
       let fieldName = 'حقل افتراضي'
       let cropType: string | null = null
       let areaHectares: number | null = null
-      let lat = 30.0444
-      let lng = 31.2357
+      let lat = eosdaPublicConfig.center.lat
+      let lng = eosdaPublicConfig.center.lng
 
       if (supabase) {
         const { data, error } = await supabase
@@ -230,49 +307,60 @@ export function SatelliteImageryCard() {
       }
 
       setCoordinates([lng, lat])
-      setZoom(16)
+      setZoom(Math.min(16, EOSDA_MAX_ZOOM))
 
       const bboxDelta = 0.015
-      const bounds: [number, number][] = [
+      const rawBounds: [number, number][] = [
         [lng - bboxDelta, lat - bboxDelta],
         [lng + bboxDelta, lat + bboxDelta],
       ]
+      const overlayBounds = toBBoxCoordinates(lng, lat, bboxDelta)
 
-      try {
-        const imageryRes = await fetch('/api/sentinel/imagery', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            bounds,
-            date: new Date().toISOString().split('T')[0],
-            width: 768,
-            height: 768,
-          }),
-        })
+      const ndviApplied = await fetchLatestNdviSnapshot(fieldId, { lat, lng }, overlayBounds)
 
-        if (imageryRes.ok) {
-          const blob = await imageryRes.blob()
-          const objectUrl = URL.createObjectURL(blob)
-          const west = bounds[0][0]
-          const south = bounds[0][1]
-          const east = bounds[1][0]
-          const north = bounds[1][1]
-          const coordinates: [number, number][] = [
-            [west, north],
-            [east, north],
-            [east, south],
-            [west, south],
-          ]
-          setOverlayData({ url: objectUrl, coordinates, capturedAt: new Date().toISOString() })
-          setOverlayStatus('idle')
-        } else {
+      if (!ndviApplied) {
+        try {
+          const params = new URLSearchParams({
+            type: 'satellite',
+            lat: String(lat),
+            lng: String(lng),
+            startDate: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
+            endDate: new Date().toISOString(),
+            width: '768',
+            height: '768',
+          })
+          const imageryRes = await fetch(`/api/eosda?${params.toString()}`, {
+            method: 'GET',
+            headers: { 'content-type': 'application/json' },
+          })
+
+          if (imageryRes.ok) {
+            const payload = (await imageryRes.json()) as {
+              url: string
+              bounds?: { north: number; south: number; east: number; west: number }
+              capturedAt?: string
+            }
+            const capturedAt = payload.capturedAt ?? new Date().toISOString()
+            const eosdaBounds = payload.bounds
+              ? ([
+                  [payload.bounds.west, payload.bounds.north],
+                  [payload.bounds.east, payload.bounds.north],
+                  [payload.bounds.east, payload.bounds.south],
+                  [payload.bounds.west, payload.bounds.south],
+                ] as [number, number][])
+              : overlayBounds
+
+            setOverlayData({ url: payload.url, coordinates: eosdaBounds, capturedAt })
+            setOverlayStatus('idle')
+          } else {
+            setOverlayData(null)
+            setOverlayStatus('error')
+          }
+        } catch (error) {
+          console.error('[SatelliteCard] EOSDA overlay failed:', error)
           setOverlayData(null)
           setOverlayStatus('error')
         }
-      } catch (error) {
-        console.error('[SatelliteCard] Sentinel overlay failed:', error)
-        setOverlayData(null)
-        setOverlayStatus('error')
       }
 
       const simulatedNdvi = areaHectares ? Math.min(0.9, 0.55 + areaHectares * 0.01) : 0.72
@@ -286,11 +374,11 @@ export function SatelliteImageryCard() {
   }
 
   const handleZoomIn = () => {
-    setZoom((prev) => Math.min(prev + 1, 20))
+    setZoom((prev) => Math.min(prev + 1, EOSDA_MAX_ZOOM))
   }
 
   const handleZoomOut = () => {
-    setZoom((prev) => Math.max(prev - 1, 8))
+    setZoom((prev) => Math.max(prev - 1, EOSDA_MIN_ZOOM))
   }
 
   const toggleNDVI = () => {

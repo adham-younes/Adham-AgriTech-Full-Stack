@@ -3,14 +3,27 @@
 import { useCallback, useEffect, useMemo, useRef } from "react"
 import maplibregl, { type StyleSpecification } from "maplibre-gl"
 import type { FeatureCollection, Polygon } from "geojson"
+import { eosdaPublicConfig } from "@/lib/config/eosda"
 
-const DEFAULT_CENTER: [number, number] = [31.2357, 30.0444]
+const DEFAULT_CENTER: [number, number] = [eosdaPublicConfig.center.lng, eosdaPublicConfig.center.lat]
+const DEFAULT_ZOOM_LEVEL = Math.max(2, Math.min(eosdaPublicConfig.zoom.default, eosdaPublicConfig.zoom.max))
 const SENTINEL_TILE_URL = process.env.NEXT_PUBLIC_SENTINEL_TILE_URL?.trim()
+const SENTINEL_DISABLED =
+  (process.env.NEXT_PUBLIC_DISABLE_SENTINEL ?? "").trim().toLowerCase() === "1" ||
+  (process.env.NEXT_PUBLIC_DISABLE_SENTINEL ?? "").trim().toLowerCase() === "true"
 const SENTINEL_ATTRIBUTION =
   process.env.NEXT_PUBLIC_SENTINEL_TILE_ATTRIBUTION?.trim() ||
   "Imagery \u00A9 Sentinel Hub"
 const ESRI_TILE_URL = "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
 const ESRI_ATTRIBUTION = "Imagery \u00A9 Esri, Maxar, Earthstar Geographics"
+
+// Mapbox raster tiles (fallback to Sentinel/Esri if token not provided)
+const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN?.trim()
+const MAPBOX_STYLE = process.env.NEXT_PUBLIC_MAPBOX_STYLE?.trim() || "satellite-v9"
+const MAPBOX_TILE_URL = MAPBOX_TOKEN
+  ? `https://api.mapbox.com/styles/v1/mapbox/${MAPBOX_STYLE}/tiles/{z}/{x}/{y}?access_token=${MAPBOX_TOKEN}`
+  : undefined
+const MAPBOX_ATTRIBUTION = "Imagery \u00A9 Mapbox"
 
 function withDefaultSentinelParams(url?: string) {
   if (!url) return url
@@ -43,9 +56,11 @@ function proxySentinelTileTemplate() {
   return `/api/sentinel/tiles/{z}/{x}/{y}?tileMatrixSet=PopularWebMercator512&layer=SENTINEL-2-L2A&time=${iso(start)}/${iso(now)}`
 }
 
-const ACTIVE_SENTINEL_TILE_URL = SENTINEL_TILE_URL
-  ? withDefaultSentinelParams(SENTINEL_TILE_URL)
-  : proxySentinelTileTemplate()
+const ACTIVE_SENTINEL_TILE_URL = SENTINEL_DISABLED
+  ? undefined
+  : SENTINEL_TILE_URL
+    ? withDefaultSentinelParams(SENTINEL_TILE_URL)
+    : proxySentinelTileTemplate()
 
 const SATELLITE_STYLE: StyleSpecification = {
   version: 8,
@@ -54,10 +69,14 @@ const SATELLITE_STYLE: StyleSpecification = {
     worldImagery: {
       type: "raster",
       tiles: [
-        ACTIVE_SENTINEL_TILE_URL || ESRI_TILE_URL,
+        (MAPBOX_TILE_URL as string) || ACTIVE_SENTINEL_TILE_URL || ESRI_TILE_URL,
       ],
-      tileSize: inferTileSize(SENTINEL_TILE_URL) || 512,
-      attribution: ACTIVE_SENTINEL_TILE_URL ? SENTINEL_ATTRIBUTION : ESRI_ATTRIBUTION,
+      tileSize: MAPBOX_TILE_URL ? 512 : inferTileSize(SENTINEL_TILE_URL),
+      attribution: MAPBOX_TILE_URL
+        ? MAPBOX_ATTRIBUTION
+        : ACTIVE_SENTINEL_TILE_URL
+          ? SENTINEL_ATTRIBUTION
+          : ESRI_ATTRIBUTION,
       maxzoom: 20,
     },
     transportation: {
@@ -283,7 +302,7 @@ export function FarmAnalyticsMap({
       container: mapContainerRef.current,
       style: SATELLITE_STYLE,
       center: DEFAULT_CENTER,
-      zoom: 11,
+      zoom: DEFAULT_ZOOM_LEVEL,
       pitch: 55,
       bearing: -20,
       antialias: true,

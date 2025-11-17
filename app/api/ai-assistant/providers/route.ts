@@ -1,12 +1,21 @@
+export const runtime = "nodejs"
+
 import { aiProviderRegistry } from "@/lib/ai/provider-registry"
 
 export async function GET() {
-  aiProviderRegistry.refreshProviders()
-  const providers = aiProviderRegistry.getProviderStatus()
-  const available = providers.filter((p) => p.available)
-  return Response.json({
-    providers,
-    availableCount: available.length,
-  })
+  try {
+    aiProviderRegistry.refreshProviders()
+    const status = aiProviderRegistry.getProviderStatus()
+    const available = status.filter((s) => s.available)
+    return new Response(
+      JSON.stringify({ availableCount: available.length, providers: status }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    )
+  } catch (error: any) {
+    return new Response(
+      JSON.stringify({ availableCount: 0, providers: [], error: error?.message ?? "Unknown error" }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    )
+  }
 }
 

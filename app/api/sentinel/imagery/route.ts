@@ -7,6 +7,7 @@ import {
   toBoundsFromCenter,
   toBoundsFromPairs,
   type SentinelBounds,
+  isSentinelConfigured,
 } from "@/lib/services/sentinel-hub"
 
 type ImageryRequest = {
@@ -32,6 +33,14 @@ function resolveBounds(payload: ImageryRequest): SentinelBounds {
 
 export async function POST(request: Request) {
   try {
+    // Fast-fail if Sentinel is intentionally disabled/unconfigured
+    if (process.env.DISABLE_SENTINEL === "1" || !isSentinelConfigured()) {
+      return NextResponse.json(
+        { error: "SENTINEL_NOT_CONFIGURED" },
+        { status: 503, headers: { "X-Feature-Disabled": "sentinel" } },
+      )
+    }
+
     const payload = (await request.json()) as ImageryRequest
     const bounds = resolveBounds(payload)
     const date = payload.date ?? new Date().toISOString()

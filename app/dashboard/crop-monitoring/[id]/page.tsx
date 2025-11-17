@@ -12,6 +12,7 @@ import { Progress } from "@/components/ui/progress"
 import { ArrowLeft, Loader2, MapPin } from "lucide-react"
 import Link from "next/link"
 import Image from "next/image"
+import { eosdaPublicConfig } from "@/lib/config/eosda"
 
 const SatelliteMap = dynamic(() => import("@/components/satellite-map").then((mod) => mod.SatelliteMap), {
   ssr: false,
@@ -324,12 +325,12 @@ export default function CropMonitoringDetailsPage() {
           latitude={
             monitoring.fields.latitude ??
             monitoring.fields.farms.latitude ??
-            30.0444
+            eosdaPublicConfig.center.lat
           }
           longitude={
             monitoring.fields.longitude ??
             monitoring.fields.farms.longitude ??
-            31.2357
+            eosdaPublicConfig.center.lng
           }
           boundary={(monitoring.fields.boundary_coordinates as GeoJSON.Polygon) ?? null}
           fieldName={monitoring.fields.name}

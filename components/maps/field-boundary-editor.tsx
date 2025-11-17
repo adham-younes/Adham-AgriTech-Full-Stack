@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import maplibregl, { type StyleSpecification } from "maplibre-gl"
 import area from "@turf/area"
 import type { FeatureCollection } from "geojson"
+import { eosdaPublicConfig } from "@/lib/config/eosda"
 
 type Geometry = GeoJSON.Polygon | null
 
@@ -18,8 +19,13 @@ interface FieldBoundaryEditorProps {
   enforceFourPoints?: boolean
 }
 
-const DEFAULT_CENTER: [number, number] = [30.0444, 31.2357]
+const DEFAULT_CENTER: [number, number] = [eosdaPublicConfig.center.lng, eosdaPublicConfig.center.lat]
 
+const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN?.trim()
+const MAPBOX_STYLE = process.env.NEXT_PUBLIC_MAPBOX_STYLE?.trim() || "satellite-v9"
+const MAPBOX_TILE_URL = MAPBOX_TOKEN
+  ? `https://api.mapbox.com/styles/v1/mapbox/${MAPBOX_STYLE}/tiles/{z}/{x}/{y}?access_token=${MAPBOX_TOKEN}`
+  : null
 const ESRI_TILE_URL =
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
 const TRANSPORT_TILE_URL =
@@ -56,16 +62,26 @@ const SENTINEL_TILE_TEMPLATE = (() => {
   )}/${iso(now)}&maxcc=20`
 })()
 
-const SENTINEL_TILE_URL =
-  process.env.NEXT_PUBLIC_DISABLE_SENTINEL === "1"
-    ? null
-    : withDefaultSentinelParams(process.env.NEXT_PUBLIC_SENTINEL_TILE_URL || SENTINEL_TILE_TEMPLATE)
+// Disable Sentinel tiles by default to avoid broken imagery when credentials are absent.
+const SENTINEL_TILE_URL = null
+
+const MAPBOX_ATTRIBUTION = "Imagery © Mapbox"
 
 const buildStyle = (options?: { sentinelTile?: string | null }): StyleSpecification => {
   const sentinelTile = options?.sentinelTile ?? undefined
   return {
     version: 8,
     sources: {
+      ...(MAPBOX_TILE_URL
+        ? {
+            mapbox: {
+              type: "raster",
+              tiles: [MAPBOX_TILE_URL],
+              tileSize: 512,
+              attribution: MAPBOX_ATTRIBUTION,
+            },
+          }
+        : {}),
       ...(sentinelTile
         ? {
             sentinel: {
@@ -90,6 +106,20 @@ const buildStyle = (options?: { sentinelTile?: string | null }): StyleSpecificat
       },
     },
     layers: [
+      ...(MAPBOX_TILE_URL
+        ? [
+            {
+              id: "mapbox-layer",
+              type: "raster",
+              source: "mapbox",
+              minzoom: 0,
+              maxzoom: 22,
+              paint: {
+                "raster-opacity": 1,
+              },
+            } as const,
+          ]
+        : []),
       ...(sentinelTile
         ? [
             {
@@ -99,7 +129,7 @@ const buildStyle = (options?: { sentinelTile?: string | null }): StyleSpecificat
               minzoom: 0,
               maxzoom: 22,
               paint: {
-                "raster-opacity": 1,
+                "raster-opacity": MAPBOX_TILE_URL ? 0 : 1,
               },
             } as const,
           ]
@@ -111,7 +141,7 @@ const buildStyle = (options?: { sentinelTile?: string | null }): StyleSpecificat
         minzoom: 0,
         maxzoom: 22,
         paint: {
-          "raster-opacity": sentinelTile ? 0 : 1,
+          "raster-opacity": MAPBOX_TILE_URL || sentinelTile ? 0 : 1,
         },
       },
       {
@@ -266,8 +296,8 @@ export function FieldBoundaryEditor({
   const [drawReady, setDrawReady] = useState(false)
   const [hasGeometry, setHasGeometry] = useState(Boolean(value))
   const [locked, setLocked] = useState(false)
-  const [imageryProvider, setImageryProvider] = useState<"sentinel" | "esri">(
-    SENTINEL_TILE_URL ? "sentinel" : "esri",
+  const [imageryProvider, setImageryProvider] = useState<"mapbox" | "sentinel" | "esri">(
+    MAPBOX_TILE_URL ? "mapbox" : "esri",
   )
   const [providerFallback, setProviderFallback] = useState(false)
   const quadPointsRef = useRef<[number, number][]>([])
@@ -299,18 +329,34 @@ export function FieldBoundaryEditor({
     if (fallbackTriggeredRef.current) return
     fallbackTriggeredRef.current = true
     setProviderFallback(true)
-    setImageryProvider("esri")
-    requestAnimationFrame(() => {
-      const mapInstance = mapRef.current
-      if (!mapInstance) return
-      if (mapInstance.getLayer("sentinel-layer")) {
-        mapInstance.setPaintProperty("sentinel-layer", "raster-opacity", 0)
-      }
-      if (mapInstance.getLayer("esri-layer")) {
-        mapInstance.setPaintProperty("esri-layer", "raster-opacity", 1)
-      }
-    })
-  }, [])
+    const mapInstance = mapRef.current
+    if (imageryProvider === "mapbox" && SENTINEL_TILE_URL) {
+      setImageryProvider("sentinel")
+      requestAnimationFrame(() => {
+        if (!mapInstance) return
+        if (mapInstance.getLayer("mapbox-layer")) {
+          mapInstance.setPaintProperty("mapbox-layer", "raster-opacity", 0)
+        }
+        if (mapInstance.getLayer("sentinel-layer")) {
+          mapInstance.setPaintProperty("sentinel-layer", "raster-opacity", 1)
+        }
+      })
+    } else {
+      setImageryProvider("esri")
+      requestAnimationFrame(() => {
+        if (!mapInstance) return
+        if (mapInstance.getLayer("mapbox-layer")) {
+          mapInstance.setPaintProperty("mapbox-layer", "raster-opacity", 0)
+        }
+        if (mapInstance.getLayer("sentinel-layer")) {
+          mapInstance.setPaintProperty("sentinel-layer", "raster-opacity", 0)
+        }
+        if (mapInstance.getLayer("esri-layer")) {
+          mapInstance.setPaintProperty("esri-layer", "raster-opacity", 1)
+        }
+      })
+    }
+  }, [imageryProvider])
 
   const initialCenterRef = useRef<[number, number]>(
     (initialValueRef.current?.coordinates?.[0]?.[0] as [number, number]) ??
@@ -642,18 +688,34 @@ export function FieldBoundaryEditor({
     return `Area: ${hectares.toFixed(2)} ha / ${acres.toFixed(2)} acres / ${feddan.toFixed(2)} feddan`
   })()
 
+  function updateQuadLayers() {
+    throw new Error("Function not implemented.")
+  }
+
+  function finalizeQuad() {
+    throw new Error("Function not implemented.")
+  }
+
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between text-xs text-muted-foreground">
-        <span>{lang === "ar" ? "مزود صور الأقمار الصناعية" : "Satellite imagery provider"}</span>
-        <span
-          className={`font-semibold ${
-            imageryProvider === "sentinel" ? "text-emerald-500" : "text-amber-500"
-          }`}
-        >
-          {imageryProvider === "sentinel" ? "Sentinel Hub" : "Esri World Imagery"}
-        </span>
-      </div>
+        <div className="flex flex-wrap items-center justify-between text-xs text-muted-foreground">
+          <span>{lang === "ar" ? "مزود صور الأقمار الصناعية" : "Satellite imagery provider"}</span>
+          <span
+            className={`font-semibold ${
+              imageryProvider === "mapbox"
+                ? "text-emerald-400"
+                : imageryProvider === "sentinel"
+                  ? "text-emerald-500"
+                  : "text-amber-500"
+            }`}
+          >
+            {imageryProvider === "mapbox"
+              ? "Mapbox"
+              : imageryProvider === "sentinel"
+                ? "Sentinel Hub"
+                : "Esri World Imagery"}
+          </span>
+        </div>
       {providerFallback && (
         <div className="text-[11px] text-amber-500">
           {lang === "ar"

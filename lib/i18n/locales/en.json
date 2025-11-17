@@ -43,8 +43,8 @@
     "all": "All"
   },
   "education": {
-    "title": "Educational Center",
-    "subtitle": "Learn precision agriculture, greenhouses, grow-lights, and satellite imagery.",
+    "title": "Digital Agriculture Revolution",
+    "subtitle": "Articles, playbooks, and videos that translate AI, satellite data, and sensors into daily actions.",
     "cards": {
       "satellite": {
         "title": "Satellite Imagery 101",
@@ -59,7 +59,7 @@
         "body": "Use soil sensors, drones, and NDVI maps to drive precise irrigation and fertilization at zone-level."
       }
     },
-    "more_link": "Browse full learning center"
+    "more_link": "Explore the Digital Agriculture Revolution"
   },
   "navigation": {
     "dashboard": "Dashboard",
@@ -317,7 +317,7 @@
   },
   "ai_assistant": {
     "title": "AI Assistant",
-    "subtitle": "Ask any question about farming and crops",
+    "subtitle": "Ask anything about your Adham AgriTech operations and insights",
     "placeholder": "Type your question here...",
     "examples_title": "Example questions:",
     "example1": "What is the best time to plant wheat in Egypt?",
@@ -346,6 +346,23 @@
       "switch_to_en": "Switch to English",
       "switch_to_ar": "Switch to Arabic"
     }
+  },
+  "smart_companion": {
+    "title": "Adham AgriTech Eng",
+    "launcher_label": "Open Adham AgriTech Eng",
+    "welcome": "Hello! I'm Adham AgriTech Eng, your operational agronomy companion. Ask me anything about your farms, fields, automations, or satellite analytics.",
+    "placeholder": "Ask about fields, NDVI, irrigation, or explain a metric...",
+    "agent_name": "Adham AgriTech Eng",
+    "examples": {
+      "operations": "What tasks are due across my farms?",
+      "alerts": "Explain the latest irrigation alert.",
+      "explain": "Summarise the NDVI chart in simple terms."
+    },
+    "status": {
+      "ready": "Assistant online",
+      "error": "Assistant unavailable"
+    },
+    "typing": "Assistant is typing..."
   },
   "satellite": {
     "title": "Satellite",
@@ -470,5 +487,102 @@
     "positive": "Value must be positive",
     "date_invalid": "Invalid date",
     "url_invalid": "Invalid URL"
+  },
+  "landing_home": {
+    "hero": {
+      "image_alt": "Drone inspecting farmland",
+      "stats": {
+        "active": { "label": "Active fields", "value": "2,430", "delta": "+18% this month" },
+        "latest_capture": { "label": "Latest satellite capture", "value": "3h ago", "delta": "EOSDA" },
+        "weather_alerts": { "label": "Weather alerts", "value": "4", "delta": "Wadi El-Natrun • Minya" }
+      }
+    },
+    "live": {
+      "title": "Live Farm Intelligence",
+      "subtitle": "Tie satellites, sensors, and the AI assistant into one glance.",
+      "button": "Open dashboard"
+    },
+    "metrics": {
+      "ndvi": {
+        "title": "Live NDVI",
+        "trend": "+0.05 weekly",
+        "description": "We stack Sentinel + EOSDA tiles over 35 fields to flag any pocket that drops below 0.4 before stress is visible."
+      },
+      "water": {
+        "title": "Water efficiency",
+        "trend": "Savings this season",
+        "description": "Center pivots and drip blocks follow soil probes plus daily ET so pumps never overshoot actual crop demand."
+      },
+      "pest": {
+        "title": "Pest scouting",
+        "value": "9 visits",
+        "trend": "Resolved",
+        "description": "Scout notes, thermal layers, and humidity probes fuse together so alerts and containment tasks stay hyper local."
+      }
+    },
+    "stories": {
+      "irrigation": {
+        "title": "Smart irrigation scenario",
+        "impact": "+27% productivity",
+        "summary": "Adham AgriTech scheduled pumps against soil temperature and wind speed to keep open fields growing evenly.",
+        "quote": "The heat map surfaced stress zones before the leaves ever curled.",
+        "author": "- Operations crew"
+      },
+      "sensors": {
+        "title": "Sensors + AI integration",
+        "impact": "-32% water use",
+        "summary": "Local weather stations, soil probes, and handheld cameras merge into ready-to-run work orders.",
+        "quote": "We now get one daily scouting plan on the phone instead of juggling sheets.",
+        "author": "- Sustainability lead"
+      }
+    },
+    "impact": {
+      "eyebrow": "Field-proven",
+      "title": "Impact across every hectare",
+      "description": "Powered by satellite imagery, weather intelligence, and AI guidance."
+    },
+    "ndvi": {
+      "tip": "Quick Tip",
+      "heading": "How we read NDVI maps",
+      "description": "The index compares red and near-infrared energy to gauge crop vigor, then blends soil moisture so irrigation and scouting focus on the true stress pockets.",
+      "cta": "Learn more",
+      "image_alt": "Spectral layers explaining vegetation health"
+    },
+    "footer": {
+      "rights": "All rights reserved.",
+      "education_link": "Educational Center"
+    }
+  },
+  "farm_form": {
+    "title": "Add New Farm",
+    "back": "Back",
+    "fields": {
+      "name": { "label": "Farm Name", "placeholder": "Enter farm name" },
+      "location": { "label": "Location", "placeholder": "City / Governorate" },
+      "crop": { "label": "Primary Crop", "placeholder": "Corn, Wheat, Palm..." },
+      "area": { "label": "Area (hectares)", "placeholder": "e.g. 12.5" }
+    },
+    "geo": {
+      "heading": "Current coordinates",
+      "latitude": "Latitude",
+      "longitude": "Longitude",
+      "use_location": "Use my location",
+      "locating": "Locating...",
+      "message": "We rely on your current position when allowed; tap the map or edit coordinates any time.",
+      "unsupported": "Geolocation is not supported.",
+      "denied": "Unable to access location. Adjust manually."
+    },
+    "map": {
+      "label": "Pin the farm location on the map",
+      "hint": "Tap or drag anywhere on the map to refine the pin; you can adjust it anytime before saving."
+    },
+    "actions": {
+      "cancel": "Cancel",
+      "save": "Save Farm",
+      "saving": "Saving..."
+    },
+    "alerts": {
+      "create_failed": "Error creating farm"
+    }
   }
 }
