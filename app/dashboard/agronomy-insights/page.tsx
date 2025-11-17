@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -23,66 +23,62 @@ import {
 } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
+import { useTranslation } from "@/lib/i18n/use-language"
 
-const sensorNetworks = [
-  {
-    id: "field-alpha",
-    name: "Field Alpha",
-    soilMoisture: 38,
-    canopyTemp: 29.4,
-    nitrogen: "Adequate",
-    anomalies: ["Localized water stress"],
-  },
-  {
-    id: "field-beta",
-    name: "Field Beta",
-    soilMoisture: 56,
-    canopyTemp: 27.1,
-    nitrogen: "Low",
-    anomalies: ["Nitrogen deficiency"],
-  },
-  {
-    id: "orchard-east",
-    name: "Orchard East",
-    soilMoisture: 44,
-    canopyTemp: 28.7,
-    nitrogen: "Optimal",
-    anomalies: [],
-  },
-]
+type HealthLevel = "excellent" | "good" | "fair" | "poor" | "critical"
 
-const agronomyInsights = {
-  irrigation: {
-    recommendation: "Schedule a 12mm drip cycle for Field Alpha this evening to relieve water stress.",
-    confidence: 92,
-  },
-  nutrition: {
-    recommendation: "Apply 18kg/ha nitrogen top-dressing for Field Beta within 48 hours.",
-    confidence: 88,
-  },
-  disease: {
-    recommendation: "Monitor orchard canopy for fungal bloom; humidity and leaf wetness exceed 90th percentile.",
-    confidence: 74,
-  },
+type FieldSummary = {
+  id: string
+  name: string | null
+  crop_type?: string | null
 }
 
-const ndviTrends = [
-  { label: "Jan", value: 0.52 },
-  { label: "Feb", value: 0.58 },
-  { label: "Mar", value: 0.64 },
-  { label: "Apr", value: 0.69 },
-  { label: "May", value: 0.71 },
-  { label: "Jun", value: 0.67 },
-]
+type FieldInsights = {
+  remoteSensing: {
+    ndvi: number | null
+    evi: number | null
+    ndwi: number | null
+    capturedAt: string | null
+    health: HealthLevel
+  }
+  soil: {
+    ph_level: number | null
+    nitrogen_ppm: number | null
+    phosphorus_ppm: number | null
+    potassium_ppm: number | null
+    organic_matter_percent: number | null
+    moisture_percent: number | null
+    summary: string | null
+  }
+  irrigation: {
+    liters_per_hectare: number
+    total_recommended_liters: number
+    schedule: {
+      frequency: string
+      slot: string
+    }
+    notes: string
+  }
+  monitoring: {
+    health_status: HealthLevel
+    temperature_celsius: number
+  }
+}
 
-const sensorReadings = {
+const DEMO_SENSOR_READINGS = {
   moisture: [34, 36, 38, 37, 35, 39, 40],
   temperature: [28.2, 28.8, 29.1, 29.4, 29.8, 30.1, 29.5],
   conductivity: [1.2, 1.25, 1.28, 1.3, 1.35, 1.33, 1.31],
 }
 
 export default function AgronomyInsightsPage() {
-  const [activeField, setActiveField] = useState(sensorNetworks[0])
+  const { language } = useTranslation()
+  const [fields, setFields] = useState<FieldSummary[]>([])
+  const [activeFieldId, setActiveFieldId] = useState<string | null>(null)
+  const [insights, setInsights] = useState<FieldInsights | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [insightsLoading, setInsightsLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [lang, setLang] = useState<"ar" | "en">("ar")
 
   const t = {
@@ -148,7 +144,144 @@ export default function AgronomyInsightsPage() {
     },
   }
 
-  const canopyScore = useMemo(() => Math.round((activeField.soilMoisture / 60) * 100), [activeField.soilMoisture])
+  useEffect(() => {
+    if (language === "ar" || language === "en") {
+      setLang(language)
+    }
+  }, [language])
+
+  useEffect(() => {
+    const loadFields = async () => {
+      try {
+        setLoading(true)
+        setError(null)
+        const response = await fetch("/api/fields")
+        if (!response.ok) {
+          throw new Error(`Failed to load fields: ${response.status}`)
+        }
+        const payload = (await response.json()) as { fields?: Array<{ id: string; name: string | null; crop_type?: string | null }> }
+        const list = payload.fields ?? []
+        setFields(list)
+        if (list.length > 0) {
+          const firstId = list[0].id
+          setActiveFieldId(firstId)
+          await loadInsights(firstId)
+        }
+      } catch (err) {
+        console.error("[AgronomyInsights] Failed to load fields", err)
+        setError(lang === "ar" ? "تعذر تحميل الحقول" : "Failed to load fields")
+      } finally {
+        setLoading(false)
+      }
+    }
+    loadFields()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  async function loadInsights(fieldId: string) {
+    try {
+      setInsightsLoading(true)
+      setError(null)
+      const response = await fetch(`/api/fields/insights?field_id=${encodeURIComponent(fieldId)}`)
+      if (!response.ok) {
+        throw new Error(`Failed to load insights: ${response.status}`)
+      }
+      const payload = (await response.json()) as { insights?: FieldInsights }
+      if (payload.insights) {
+        setInsights(payload.insights)
+      }
+    } catch (err) {
+      console.error("[AgronomyInsights] Failed to load insights", err)
+      setError(lang === "ar" ? "تعذر تحميل تحليلات الحقل" : "Failed to load field insights")
+    } finally {
+      setInsightsLoading(false)
+    }
+  }
+
+  const activeField = useMemo(
+    () => fields.find((field) => field.id === activeFieldId) ?? null,
+    [fields, activeFieldId],
+  )
+
+  const soilMoisture = insights?.soil.moisture_percent ?? 40
+  const canopyTemp = insights?.monitoring.temperature_celsius ?? 28
+  const canopyScore = useMemo(() => Math.round((soilMoisture / 60) * 100), [soilMoisture])
+
+  const sensorReadings = DEMO_SENSOR_READINGS
+
+  const irrigationRecommendation = useMemo(() => {
+    if (!insights) {
+      return {
+        text:
+          lang === "ar"
+            ? "قم بجدولة رية بالتنقيط لتخفيف إجهاد الماء في الحقل النشط."
+            : "Schedule a drip irrigation cycle for the active field to relieve water stress.",
+        confidence: 90,
+      }
+    }
+    const name = activeField?.name ?? (lang === "ar" ? "الحقل النشط" : "active field")
+    const liters = insights.irrigation.total_recommended_liters
+    const freq = insights.irrigation.schedule.frequency
+    const slot = insights.irrigation.schedule.slot
+    const base =
+      lang === "ar"
+        ? `يوصى بضخ حوالي ${liters.toLocaleString("ar-EG")} لتر للري في ${name} (${freq} - ${slot}).`
+        : `Recommended to apply about ${liters.toLocaleString("en-GB")} liters of irrigation for ${name} (${freq}, ${slot}).`
+    return {
+      text: `${base} ${lang === "ar" ? insights.irrigation.notes : insights.irrigation.notes}`,
+      confidence: 90,
+    }
+  }, [insights, activeField, lang])
+
+  const nutritionRecommendation = useMemo(() => {
+    if (!insights) {
+      return {
+        text:
+          lang === "ar"
+            ? "تأكد من متابعة برنامج التسميد الحالي وضبط معدلات النيتروجين والفوسفور حسب نمو المحصول."
+            : "Continue your current fertilization program and adjust nitrogen and phosphorus rates according to crop growth.",
+        confidence: 85,
+      }
+    }
+    const n = insights.soil.nitrogen_ppm
+    const p = insights.soil.phosphorus_ppm
+    const k = insights.soil.potassium_ppm
+    if (lang === "ar") {
+      return {
+        text: `مستوى النيتروجين التقديري حوالي ${n} جزء في المليون، والفوسفور ${p}، والبوتاسيوم ${k}. راجع برنامج التسميد لتغطية هذه الاحتياجات خلال الأسبوع القادم.`,
+        confidence: 82,
+      }
+    }
+    return {
+      text: `Estimated nitrogen level is around ${n} ppm, with phosphorus at ${p} ppm and potassium at ${k} ppm. Review your fertilization plan to cover these needs over the coming week.`,
+      confidence: 82,
+    }
+  }, [insights, lang])
+
+  const diseaseRecommendation = useMemo(() => {
+    if (!insights) {
+      return {
+        text:
+          lang === "ar"
+            ? "راقب مظاهر الإجهاد أو البقع على الأوراق خاصة بعد فترات الرطوبة العالية."
+            : "Monitor for signs of stress or leaf spots, especially after periods of high humidity.",
+        confidence: 75,
+      }
+    }
+    const health = insights.remoteSensing.health
+    const msgAr =
+      health === "excellent" || health === "good"
+        ? "لا توجد مؤشرات قوية على أمراض حالية، لكن يُنصح بالمتابعة الدورية للورق والعفن خاصة بعد الري أو الأمطار."
+        : "مؤشرات الغطاء النباتي تظهر بعض الإجهاد؛ راقب ظهور بقع أو اصفرار وانتبه لفترات البلل الطويلة على الأوراق."
+    const msgEn =
+      health === "excellent" || health === "good"
+        ? "No strong disease signals detected, but keep scouting canopy and foliage after irrigation or rainfall."
+        : "Vegetation indices show some stress; inspect for leaf spots or yellowing and watch periods of prolonged leaf wetness."
+    return {
+      text: lang === "ar" ? msgAr : msgEn,
+      confidence: health === "excellent" || health === "good" ? 78 : 70,
+    }
+  }, [insights, lang])
 
   return (
     <div className="space-y-8 p-6 sm:p-8">
@@ -185,23 +318,23 @@ export default function AgronomyInsightsPage() {
           <CardContent className="grid gap-4 sm:grid-cols-3">
             <InsightCard
               title={lang === "ar" ? "الري" : "Irrigation"}
-              description={agronomyInsights.irrigation.recommendation}
-              confidence={agronomyInsights.irrigation.confidence}
-              confidenceLabel={t[lang].confidence(agronomyInsights.irrigation.confidence)}
+              description={irrigationRecommendation.text}
+              confidence={irrigationRecommendation.confidence}
+              confidenceLabel={t[lang].confidence(irrigationRecommendation.confidence)}
               icon={<Droplets className="h-5 w-5" />}
             />
             <InsightCard
               title={lang === "ar" ? "التغذية" : "Nutrition"}
-              description={agronomyInsights.nutrition.recommendation}
-              confidence={agronomyInsights.nutrition.confidence}
-              confidenceLabel={t[lang].confidence(agronomyInsights.nutrition.confidence)}
+              description={nutritionRecommendation.text}
+              confidence={nutritionRecommendation.confidence}
+              confidenceLabel={t[lang].confidence(nutritionRecommendation.confidence)}
               icon={<Leaf className="h-5 w-5" />}
             />
             <InsightCard
               title={lang === "ar" ? "مخاطر الأمراض" : "Disease Risk"}
-              description={agronomyInsights.disease.recommendation}
-              confidence={agronomyInsights.disease.confidence}
-              confidenceLabel={t[lang].confidence(agronomyInsights.disease.confidence)}
+              description={diseaseRecommendation.text}
+              confidence={diseaseRecommendation.confidence}
+              confidenceLabel={t[lang].confidence(diseaseRecommendation.confidence)}
               icon={<Activity className="h-5 w-5" />}
             />
           </CardContent>
@@ -217,25 +350,36 @@ export default function AgronomyInsightsPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              {sensorNetworks.map((field) => (
+              {fields.length === 0 && !loading && (
+                <p className="text-sm text-muted-foreground">
+                  {lang === "ar"
+                    ? "لا توجد حقول مرتبطة حتى الآن. ابدأ بإضافة حقل جديد من لوحة الحقول."
+                    : "No fields available yet. Start by adding a new field from the Fields dashboard."}
+                </p>
+              )}
+              {fields.map((field) => (
                 <button
                   key={field.id}
-                  onClick={() => setActiveField(field)}
+                  onClick={() => {
+                    setActiveFieldId(field.id)
+                    loadInsights(field.id)
+                  }}
                   className={cn(
                     "w-full rounded-xl border px-4 py-3 text-left transition-all",
-                    activeField.id === field.id
+                    activeFieldId === field.id
                       ? "border-primary/60 bg-primary/10 text-primary"
                       : "border-border hover:border-primary/40 hover:bg-primary/5",
                   )}
+                  disabled={insightsLoading && activeFieldId === field.id}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold">{field.name}</span>
+                    <span className="font-semibold">{field.name || (lang === "ar" ? "حقل بدون اسم" : "Unnamed field")}</span>
                     <Badge variant="outline" className="border-transparent bg-emerald-500/10 text-emerald-400">
-                      {field.anomalies.length ? t[lang].alerts(field.anomalies.length) : t[lang].stable}
+                      {t[lang].stable}
                     </Badge>
                   </div>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {t[lang].soilCanopy(field.soilMoisture, field.canopyTemp)}
+                    {t[lang].soilCanopy(soilMoisture, canopyTemp)}
                   </p>
                 </button>
               ))}

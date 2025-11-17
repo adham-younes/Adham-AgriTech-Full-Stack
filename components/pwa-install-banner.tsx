@@ -48,7 +48,10 @@ export function PwaInstallBanner() {
   }
 
   return (
-    <div className="fixed inset-x-0 top-0 z-40 flex justify-center px-3 pt-3">
+    <div
+      className="fixed inset-x-0 z-40 flex justify-center px-3"
+      style={{ top: "calc(env(safe-area-inset-top, 0px) + 0.5rem)" }}
+    >
       <div className="flex max-w-xl flex-1 items-center gap-3 rounded-2xl border border-emerald-500/40 bg-emerald-950/90 px-3 py-2 text-xs text-emerald-50 shadow-lg backdrop-blur">
         <div className="flex-1">
           <p className="font-semibold">تثبيت تطبيق Adham AgriTech</p>
@@ -80,4 +83,3 @@ export function PwaInstallBanner() {
     </div>
   )
 }
-

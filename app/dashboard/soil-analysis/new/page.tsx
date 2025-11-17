@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ArrowLeft, Loader2, Sparkles } from "lucide-react"
 import Link from "next/link"
 import { isFeatureEnabled } from "@/lib/config/feature-flags"
+import { useTranslation } from "@/lib/i18n/use-language"
 
 type Language = "ar" | "en"
 
@@ -38,6 +39,7 @@ type SatelliteAnalysisResponse = {
 
 export default function NewSoilAnalysisPage() {
   const router = useRouter()
+  const { language } = useTranslation()
   const [loading, setLoading] = useState(false)
   const [generatingAI, setGeneratingAI] = useState(false)
   const [fields, setFields] = useState<any[]>([])
@@ -67,6 +69,12 @@ export default function NewSoilAnalysisPage() {
   useEffect(() => {
     fetchFields()
   }, [])
+
+  useEffect(() => {
+    if (language === "ar" || language === "en") {
+      setLang(language)
+    }
+  }, [language])
 
   async function fetchFields() {
     try {

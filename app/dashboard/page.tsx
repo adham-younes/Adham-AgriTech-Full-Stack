@@ -61,6 +61,11 @@ const FEDDAN_IN_SQUARE_METERS = 4200
 // Feature flag to avoid rendering two heavy maps on dashboard
 const SHOW_SATELLITE_CARD = process.env.NEXT_PUBLIC_DASHBOARD_SATELLITE_CARD === "true"
 
+function isValidUuid(value: string | null | undefined): value is string {
+  if (!value) return false
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+}
+
 type Lang = "ar" | "en"
 
 function detectLanguage(): Lang {
@@ -281,7 +286,7 @@ export default async function DashboardPage() {
   const t = STRINGS[lang]
   const supabase = await createClient()
   const { user } = await resolveActiveProfile(supabase)
-  const activeUserId = user?.id ?? null
+  const activeUserId = isValidUuid(user?.id ?? null) ? (user!.id as string) : null
 
   // Determine farms the user owns
   let ownedFarmIds: string[] = []

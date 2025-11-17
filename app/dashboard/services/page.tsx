@@ -48,7 +48,7 @@ export default function ServicesPage() {
   const [health, setHealth] = useState<HealthResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [mode, setMode] = useState<"sync" | "async">("async")
-  const [autoRefresh, setAutoRefresh] = useState(false)
+  const [autoRefresh, setAutoRefresh] = useState(true)
 
   useEffect(() => {
     checkHealth(mode)
