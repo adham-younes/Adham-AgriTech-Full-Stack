@@ -297,7 +297,7 @@ export async function POST(request: Request) {
       }
     }
 
-    let insertPayload: Record<string, unknown> = {
+    const insertPayload: Record<string, unknown> = {
       farm_id: farmId,
       user_id: user.id,
       name,
