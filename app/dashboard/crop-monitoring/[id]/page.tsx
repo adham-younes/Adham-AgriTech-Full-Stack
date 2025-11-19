@@ -13,6 +13,7 @@ import { ArrowLeft, Loader2, MapPin } from "lucide-react"
 import Link from "next/link"
 import Image from "next/image"
 import { eosdaPublicConfig } from "@/lib/config/eosda"
+import AgricultureSearch from '@/components/AgricultureSearch'
 import { useTranslation } from "@/lib/i18n/use-language"
 import { formatDateSafe } from "@/lib/utils/date-safe"
 
@@ -88,11 +89,11 @@ export default function CropMonitoringDetailsPage() {
           [lng + delta, lat + delta],
         ]
 
-          const res = await fetch('/api/sentinel/imagery', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ bounds, date: new Date().toISOString().split('T')[0], width: 960, height: 540 }),
-          })
+        const res = await fetch('/api/sentinel/imagery', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ bounds, date: new Date().toISOString().split('T')[0], width: 960, height: 540 }),
+        })
         if (!res.ok) return
         const blob = await res.blob()
         const objectUrl = URL.createObjectURL(blob)
@@ -211,6 +212,7 @@ export default function CropMonitoringDetailsPage() {
           <div>
             <h1 className="text-3xl font-bold">{monitoring.fields?.name}</h1>
             <p className="text-muted-foreground">{t[lang].details}</p>
+            <AgricultureSearch />
           </div>
         </div>
         <Button

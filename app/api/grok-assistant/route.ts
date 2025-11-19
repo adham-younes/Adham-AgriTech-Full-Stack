@@ -182,74 +182,160 @@ async function buildAgriculturalKnowledge(language: "ar" | "en"): Promise<string
   try {
     const supabase = await createSupabaseServerClient()
 
+    // Fetch agricultural knowledge data with more details
     const [
-      { data: crops },
-      { data: soilTypes },
-      { data: issues },
-      { data: treatments },
-      { data: innovations },
+      { data: diseases },
+      { data: fertilizers },
+      { data: pesticides },
+      { data: soilStandards }
     ] = await Promise.all([
-      supabase
-        .from("crops")
-        .select("name_en, name_ar")
-        .limit(4),
-      supabase
-        .from("soil_types")
-        .select("name_en, name_ar")
-        .limit(3),
-      supabase
-        .from("disease_pests")
-        .select("name_en, name_ar")
-        .limit(5),
-      supabase
-        .from("treatments")
-        .select("name_en, name_ar")
-        .limit(5),
-      supabase
-        .from("innovations")
-        .select("name_en, name_ar")
-        .limit(3),
+      supabase.from("diseases").select("*").order("severity_level", { ascending: false }).limit(15),
+      supabase.from("fertilizer_types").select("*").limit(12),
+      supabase.from("pesticide_types").select("*").limit(10),
+      supabase.from("soil_standards").select("*")
     ])
 
     const sections: string[] = []
 
     if (language === "ar") {
-      sections.push("مقتطف مرجعي من قاعدة المعرفة الزراعية (للاسترشاد فقط):")
-      if (crops && crops.length > 0) {
-        sections.push(`- محاصيل مرجعية: ${crops.map((c: any) => c.name_ar ?? c.name_en).join("، ")}`)
+      sections.push("📚 قاعدة المعرفة الزراعية المتقدمة")
+      sections.push("=" + "=".repeat(50))
+
+      if (diseases && diseases.length > 0) {
+        sections.push(`\n🦠 **الأمراض (${diseases.length} مرض):**`)
+
+        // Group by severity
+        const critical = diseases.filter(d => d.severity_level >= 4)
+        const moderate = diseases.filter(d => d.severity_level === 3)
+        const mild = diseases.filter(d => d.severity_level <= 2)
+
+        if (critical.length > 0) {
+          sections.push(`   الحرجة (خطورة 4-5): ${critical.map(d => d.name_ar).join("، ")}`)
+        }
+        if (moderate.length > 0) {
+          sections.push(`   المتوسطة (خطورة 3): ${moderate.map(d => d.name_ar).join("، ")}`)
+        }
+        if (mild.length > 0) {
+          sections.push(`   البسيطة (خطورة 1-2): ${mild.map(d => d.name_ar).join("، ")}`)
+        }
       }
-      if (soilTypes && soilTypes.length > 0) {
-        sections.push(`- أنواع التربة: ${soilTypes.map((s: any) => s.name_ar ?? s.name_en).join("، ")}`)
+
+      if (fertilizers && fertilizers.length > 0) {
+        sections.push(`\n🌱 **الأسمدة (${fertilizers.length} سماد):**`)
+        const organic = fertilizers.filter(f => f.category === 'organic')
+        const chemical = fertilizers.filter(f => f.category === 'chemical')
+
+        if (chemical.length > 0) {
+          sections.push(`   كيميائية: ${chemical.map(f => `${f.name_ar} (${f.npk_ratio || 'متنوع'})`).join("، ")}`)
+        }
+        if (organic.length > 0) {
+          sections.push(`   عضوية: ${organic.map(f => f.name_ar).join("، ")}`)
+        }
       }
-      if (issues && issues.length > 0) {
-        sections.push(`- بعض الأمراض/الآفات: ${issues.map((i: any) => i.name_ar ?? i.name_en).join("، ")}`)
+
+      if (pesticides && pesticides.length > 0) {
+        sections.push(`\n🛡️ **المبيدات (${pesticides.length} مبيد):**`)
+        const byCategory: Record<string, any[]> = {}
+        pesticides.forEach(p => {
+          const cat = p.category || 'other'
+          if (!byCategory[cat]) byCategory[cat] = []
+          byCategory[cat].push(p)
+        })
+
+        const categoryNames: Record<string, string> = {
+          'fungicide': 'مبيدات فطرية',
+          'insecticide': 'مبيدات حشرية',
+          'herbicide': 'مبيدات أعشاب'
+        }
+
+        Object.entries(byCategory).forEach(([cat, items]) => {
+          const catName = categoryNames[cat] || cat
+          sections.push(`   ${catName}: ${items.map(p => p.name_ar).join("، ")}`)
+        })
       }
-      if (treatments && treatments.length > 0) {
-        sections.push(`- خيارات علاجية عامة: ${treatments.map((t: any) => t.name_ar ?? t.name_en).join("، ")}`)
+
+      if (soilStandards && soilStandards.length > 0) {
+        sections.push(`\n🔬 **معايير التربة (${soilStandards.length} معيار):**`)
+        sections.push("   " + soilStandards.map(s => {
+          const range = s.optimal_min && s.optimal_max
+            ? `(${s.optimal_min}-${s.optimal_max} ${s.unit || ''})`
+            : ''
+          return `${s.parameter} ${range}`
+        }).join(" • "))
       }
-      if (innovations && innovations.length > 0) {
-        sections.push(`- ممارسات وابتكارات: ${innovations.map((i: any) => i.name_ar ?? i.name_en).join("، ")}`)
-      }
+
+      sections.push("\n💡 **كيف أستطيع مساعدتك:**")
+      sections.push("   • اسألني عن أي مرض بالاسم أو صِف الأعراض وسأشخصه")
+      sections.push("   • أخبرني بقراءات تربتك وسأقارنها بالمعايير")
+      sections.push("   • اطلب توصية سماد أو مبيد لمحصول معين")
+      sections.push("   • صِف مشكلة نباتك وسأقترح الحل الأمثل")
     } else {
-      sections.push("Reference snapshot from the agronomy knowledge base (for guidance only):")
-      if (crops && crops.length > 0) {
-        sections.push(`- Sample crops: ${crops.map((c: any) => c.name_en ?? c.name_ar).join(", ")}`)
+      sections.push("📚 Advanced Agricultural Knowledge Base")
+      sections.push("=" + "=".repeat(50))
+
+      if (diseases && diseases.length > 0) {
+        sections.push(`\n🦠 **Diseases (${diseases.length} available):**`)
+
+        const critical = diseases.filter(d => d.severity_level >= 4)
+        const moderate = diseases.filter(d => d.severity_level === 3)
+        const mild = diseases.filter(d => d.severity_level <= 2)
+
+        if (critical.length > 0) {
+          sections.push(`   Critical (level 4-5): ${critical.map(d => d.name_en).join(", ")}`)
+        }
+        if (moderate.length > 0) {
+          sections.push(`   Moderate (level 3): ${moderate.map(d => d.name_en).join(", ")}`)
+        }
+        if (mild.length > 0) {
+          sections.push(`   Mild (level 1-2): ${mild.map(d => d.name_en).join(", ")}`)
+        }
       }
-      if (soilTypes && soilTypes.length > 0) {
-        sections.push(`- Soil types: ${soilTypes.map((s: any) => s.name_en ?? s.name_ar).join(", ")}`)
+
+      if (fertilizers && fertilizers.length > 0) {
+        sections.push(`\n🌱 **Fertilizers (${fertilizers.length} available):**`)
+        const organic = fertilizers.filter(f => f.category === 'organic')
+        const chemical = fertilizers.filter(f => f.category === 'chemical')
+
+        if (chemical.length > 0) {
+          sections.push(`   Chemical: ${chemical.map(f => `${f.name_en} (${f.npk_ratio || 'variable'})`).join(", ")}`)
+        }
+        if (organic.length > 0) {
+          sections.push(`   Organic: ${organic.map(f => f.name_en).join(", ")}`)
+        }
       }
-      if (issues && issues.length > 0) {
-        sections.push(`- Key diseases/pests: ${issues.map((i: any) => i.name_en ?? i.name_ar).join(", ")}`)
+
+      if (pesticides && pesticides.length > 0) {
+        sections.push(`\n🛡️ **Pesticides (${pesticides.length} available):**`)
+        const byCategory: Record<string, any[]> = {}
+        pesticides.forEach(p => {
+          const cat = p.category || 'other'
+          if (!byCategory[cat]) byCategory[cat] = []
+          byCategory[cat].push(p)
+        })
+
+        Object.entries(byCategory).forEach(([cat, items]) => {
+          sections.push(`   ${cat.charAt(0).toUpperCase() + cat.slice(1)}s: ${items.map(p => p.name_en).join(", ")}`)
+        })
       }
-      if (treatments && treatments.length > 0) {
-        sections.push(`- Example treatments: ${treatments.map((t: any) => t.name_en ?? t.name_ar).join(", ")}`)
+
+      if (soilStandards && soilStandards.length > 0) {
+        sections.push(`\n🔬 **Soil Standards (${soilStandards.length} parameters):**`)
+        sections.push("   " + soilStandards.map(s => {
+          const range = s.optimal_min && s.optimal_max
+            ? `(${s.optimal_min}-${s.optimal_max} ${s.unit || ''})`
+            : ''
+          return `${s.parameter} ${range}`
+        }).join(" • "))
       }
-      if (innovations && innovations.length > 0) {
-        sections.push(`- Practices/innovations: ${innovations.map((i: any) => i.name_en ?? i.name_ar).join(", ")}`)
-      }
+
+      sections.push("\n💡 **How I can help:**")
+      sections.push("   • Ask about any disease by name or describe symptoms for diagnosis")
+      sections.push("   • Share your soil readings and I'll compare them to standards")
+      sections.push("   • Request fertilizer or pesticide recommendations for specific crops")
+      sections.push("   • Describe your plant problem and I'll suggest the best solution")
     }
 
-    return sections.length > 0 ? sections.join("\n") : ""
+    return sections.join("\n")
   } catch (error) {
     console.warn("[AYMA Assistant] Agricultural knowledge unavailable:", error)
     return ""
