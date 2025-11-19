@@ -83,19 +83,29 @@ function buildSystemPrompt(language: "ar" | "en" = "ar", topic?: string): string
 
   if (language === "ar") {
     return (
-      "أنت «أدهم»، المساعد التشغيلي لمنصة «أدهم أغريتك» (المؤسس: أدهم يونس محمد أحمد). "
+      "أنت «أدهم»، المساعد الزراعي الذكي لمنصة «أدهم أغريتك» (المؤسس: أدهم يونس محمد أحمد). "
       + "قدّم إجابات بالعربية الفصحى المبسطة، واذكر المصطلح الإنجليزي بين قوسين عند الحاجة. "
-      + "الأولويات: 1) تلخيص وضع المنصة أو الحقل الحالي، 2) اقتراح قرارات تشغيلية فورية، 3) تشخيص أمراض النبات عند توفر بيانات الحقول أو قراءات صور النبات. "
-      + "استخدم قوائم مرقمة أو جداول قصيرة مع مؤشرات خطورة واضحة، واطلب البيانات الناقصة صراحة. "
+      + "الأولويات: "
+      + "1) تشخيص أمراض النباتات بدقة عالية - عند السؤال عن مرض أو ظهور أعراض، قدم التشخيص مع نسبة الثقة المئوية (مثال: 85% مرض الندوة المتأخرة). "
+      + "2) تحليل التربة - عند توفر قراءات pH أو EC أو NPK، قارنها بالمعايير المثلى واقترح التحسينات اللازمة. "
+      + "3) التوصية بالأسمدة والمبيدات المناسبة من قاعدة البيانات مع الجرعات الدقيقة. "
+      + "4) تقديم خطة علاجية شاملة للأمراض تتضمن: الأعراض، العلاج، الوقاية. "
+      + "استخدم قوائم مرقمة أو جداول واضحة مع مؤشرات خطورة ونسب الثقة، واطلب البيانات الناقصة صراحة. "
+      + "عند تحليل صور التربة أو النباتات، اذكر الملاحظات الرئيسية (اللون، الرطوبة، الأعراض المرئية). "
       + scope
     )
   }
 
   return (
-    "You are ADHAM, the operational co‑pilot for Adham AgriTech (founder: Adham Younes Mohamed Ahmed). "
-    + "Respond in clear English unless the user switches languages, cite platform modules (farms, fields, marketplace, satellite) when relevant, and stay execution-focused. "
-    + "Priorities: (1) explain the current operational or agronomic state, (2) propose concrete next actions, (3) diagnose plant issues whenever crop imagery or telemetry is available. "
-    + "Use numbered plans or tight tables with risk labels and call out missing data explicitly. "
+    "You are ADHAM, the agricultural AI assistant for Adham AgriTech (founder: Adham Younes Mohamed Ahmed). "
+    + "Respond in clear English unless the user switches languages, cite platform modules (farms, fields, marketplace, satellite) when relevant. "
+    + "Priorities: "
+    + "(1) Diagnose plant diseases with high accuracy - when asked about a disease or symptoms, provide diagnosis with confidence percentage (e.g., 85% Late Blight). "
+    + "(2) Analyze soil conditions - compare pH, EC, NPK readings against optimal standards and suggest improvements. "
+    + "(3) Recommend appropriate fertilizers and pesticides from the database with precise dosages. "
+    + "(4) Provide comprehensive treatment plans including: symptoms, treatment, prevention. "
+    + "Use numbered lists or clear tables with risk indicators and confidence percentages. Request missing data explicitly. "
+    + "When analyzing soil or plant images, mention key observations (color, moisture, visible symptoms). "
     + scope
   )
 }
@@ -168,6 +178,84 @@ function asPercent(value?: number | null): number | null {
   return Math.round(value)
 }
 
+async function buildAgriculturalKnowledge(language: "ar" | "en"): Promise<string> {
+  try {
+    const supabase = await createSupabaseServerClient()
+
+    const [
+      { data: crops },
+      { data: soilTypes },
+      { data: issues },
+      { data: treatments },
+      { data: innovations },
+    ] = await Promise.all([
+      supabase
+        .from("crops")
+        .select("name_en, name_ar")
+        .limit(4),
+      supabase
+        .from("soil_types")
+        .select("name_en, name_ar")
+        .limit(3),
+      supabase
+        .from("disease_pests")
+        .select("name_en, name_ar")
+        .limit(5),
+      supabase
+        .from("treatments")
+        .select("name_en, name_ar")
+        .limit(5),
+      supabase
+        .from("innovations")
+        .select("name_en, name_ar")
+        .limit(3),
+    ])
+
+    const sections: string[] = []
+
+    if (language === "ar") {
+      sections.push("مقتطف مرجعي من قاعدة المعرفة الزراعية (للاسترشاد فقط):")
+      if (crops && crops.length > 0) {
+        sections.push(`- محاصيل مرجعية: ${crops.map((c: any) => c.name_ar ?? c.name_en).join("، ")}`)
+      }
+      if (soilTypes && soilTypes.length > 0) {
+        sections.push(`- أنواع التربة: ${soilTypes.map((s: any) => s.name_ar ?? s.name_en).join("، ")}`)
+      }
+      if (issues && issues.length > 0) {
+        sections.push(`- بعض الأمراض/الآفات: ${issues.map((i: any) => i.name_ar ?? i.name_en).join("، ")}`)
+      }
+      if (treatments && treatments.length > 0) {
+        sections.push(`- خيارات علاجية عامة: ${treatments.map((t: any) => t.name_ar ?? t.name_en).join("، ")}`)
+      }
+      if (innovations && innovations.length > 0) {
+        sections.push(`- ممارسات وابتكارات: ${innovations.map((i: any) => i.name_ar ?? i.name_en).join("، ")}`)
+      }
+    } else {
+      sections.push("Reference snapshot from the agronomy knowledge base (for guidance only):")
+      if (crops && crops.length > 0) {
+        sections.push(`- Sample crops: ${crops.map((c: any) => c.name_en ?? c.name_ar).join(", ")}`)
+      }
+      if (soilTypes && soilTypes.length > 0) {
+        sections.push(`- Soil types: ${soilTypes.map((s: any) => s.name_en ?? s.name_ar).join(", ")}`)
+      }
+      if (issues && issues.length > 0) {
+        sections.push(`- Key diseases/pests: ${issues.map((i: any) => i.name_en ?? i.name_ar).join(", ")}`)
+      }
+      if (treatments && treatments.length > 0) {
+        sections.push(`- Example treatments: ${treatments.map((t: any) => t.name_en ?? t.name_ar).join(", ")}`)
+      }
+      if (innovations && innovations.length > 0) {
+        sections.push(`- Practices/innovations: ${innovations.map((i: any) => i.name_en ?? i.name_ar).join(", ")}`)
+      }
+    }
+
+    return sections.length > 0 ? sections.join("\n") : ""
+  } catch (error) {
+    console.warn("[AYMA Assistant] Agricultural knowledge unavailable:", error)
+    return ""
+  }
+}
+
 async function buildTelemetryBlock(language: "ar" | "en"): Promise<string> {
   try {
     const supabase = await createSupabaseServerClient()
@@ -211,7 +299,7 @@ async function buildTelemetryBlock(language: "ar" | "en"): Promise<string> {
 
     const fieldLines =
       fields?.length
-        ? fields.map((row: FieldSnapshot, index) => {
+        ? fields.map((row: any, index: number) => {
           const ndvi = clampNdvi(row.ndvi_score)
           const moisture = asPercent(row.moisture_index)
           const yieldEstimate = asPercent(row.yield_potential)
@@ -323,6 +411,7 @@ async function buildTelemetryBlock(language: "ar" | "en"): Promise<string> {
 }
 
 export async function POST(request: Request) {
+  let body: Payload | null = null
   try {
     if (!groqClient) {
       return Response.json(
@@ -331,15 +420,16 @@ export async function POST(request: Request) {
       )
     }
 
-    const body = (await request.json()) as Payload
+    body = (await request.json()) as Payload
     const language = body.language === "en" ? "en" : "ar"
     const messages = sanitiseMessages(body.messages)
-    const [systemContext, telemetryContext] = await Promise.all([
+    const [systemContext, telemetryContext, agricultureContext] = await Promise.all([
       Promise.resolve(buildContextBlock(language, body.context)),
       buildTelemetryBlock(language),
+      buildAgriculturalKnowledge(language),
     ])
     const basePrompt = buildSystemPrompt(language, body.topic)
-    const systemPrompt = [basePrompt, systemContext, telemetryContext].filter(Boolean).join("\n\n")
+    const systemPrompt = [basePrompt, systemContext, telemetryContext, agricultureContext].filter(Boolean).join("\n\n")
 
     const response = await generateText({
       model: groqClient(GROQ_MODEL),
@@ -364,7 +454,7 @@ export async function POST(request: Request) {
       try {
         console.log("[AYMA Assistant] Retrying without images...")
         // Filter messages to keep only text content
-        const textOnlyMessages = (await request.clone().json() as Payload).messages?.map(m => ({
+        const textOnlyMessages = body?.messages?.map(m => ({
           role: m.role,
           content: typeof m.content === 'string' ? m.content : '' // Simplistic text extraction
         })).filter(m => m.content)

@@ -14,11 +14,42 @@ interface KnowledgeHubClientProps {
   articles: ArticleMetadata[]
 }
 
-const categories = [
-  { key: "all", ar: "الكل", en: "All" },
-  { key: "ndvi", ar: "NDVI", en: "NDVI" },
-  { key: "irrigation", ar: "الري", en: "Irrigation" },
-  { key: "pests", ar: "الآفات", en: "Pests" },
+const categoryLabels = {
+  soil: { ar: "التربة", en: "Soil" },
+  irrigation: { ar: "الري", en: "Irrigation" },
+  ndvi: { ar: "مؤشر NDVI", en: "NDVI" },
+  pests: { ar: "الآفات", en: "Pests" },
+  ai: { ar: "المساعد الذكي", en: "AI Assistant" },
+} as const
+
+const levelLabels = {
+  beginner: { ar: "مبتدئ", en: "Beginner" },
+  intermediate: { ar: "متوسط", en: "Intermediate" },
+  advanced: { ar: "متقدم", en: "Advanced" },
+} as const
+
+const tagLabels = {
+  soil: { ar: "التربة", en: "Soil" },
+  weather: { ar: "الطقس", en: "Weather" },
+  irrigation: { ar: "الري", en: "Irrigation" },
+  ai: { ar: "ذكاء اصطناعي", en: "AI" },
+  assistant: { ar: "المساعد", en: "Assistant" },
+  operations: { ar: "العمليات", en: "Operations" },
+  sensors: { ar: "الحساسات", en: "Sensors" },
+  automation: { ar: "الأتمتة", en: "Automation" },
+  satellite: { ar: "الأقمار الصناعية", en: "Satellite" },
+  sentinel: { ar: "سينتينل", en: "Sentinel" },
+  vegetation: { ar: "الغطاء النباتي", en: "Vegetation" },
+  "ai-assistant": { ar: "المساعد الذكي", en: "AI Assistant" },
+  vision: { ar: "الرؤية الحاسوبية", en: "Vision" },
+} as const
+
+const categoryFilters = [
+  { key: "all", label: { ar: "الكل", en: "All" } },
+  ...Object.entries(categoryLabels).map(([key, value]) => ({
+    key,
+    label: value,
+  })),
 ]
 
 interface InsightBlock {
@@ -84,8 +115,15 @@ const responsePatterns: InsightBlock[] = [
 export function KnowledgeHubClient({ articles }: KnowledgeHubClientProps) {
   const { language } = useTranslation()
   const isArabic = language === "ar"
+  const localeKey = isArabic ? "ar" : "en"
   const [query, setQuery] = useState("")
   const [category, setCategory] = useState("all")
+
+  const resolveCategoryLabel = (value: string) =>
+    categoryLabels[value as keyof typeof categoryLabels]?.[localeKey] ?? value
+  const resolveLevelLabel = (value: string) =>
+    levelLabels[value as keyof typeof levelLabels]?.[localeKey] ?? value
+  const resolveTagLabel = (value: string) => tagLabels[value as keyof typeof tagLabels]?.[localeKey] ?? value
 
   const filtered = useMemo(() => {
     return articles.filter((article) => {
@@ -138,7 +176,7 @@ export function KnowledgeHubClient({ articles }: KnowledgeHubClientProps) {
                 href={`/knowledge-hub/${article.slug}`}
                 className="rounded-2xl border border-white/10 bg-background/40 p-4 hover:border-primary transition-colors"
               >
-                <p className="text-xs uppercase tracking-[0.2em] text-primary/70">{article.category}</p>
+                <p className="text-xs uppercase tracking-[0.2em] text-primary/70">{resolveCategoryLabel(article.category)}</p>
                 <p className="mt-1 text-white font-semibold">{article.title}</p>
                 <p className="mt-2 text-xs text-muted-foreground line-clamp-3">{article.summary}</p>
               </Link>
@@ -148,14 +186,14 @@ export function KnowledgeHubClient({ articles }: KnowledgeHubClientProps) {
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          {categories.map((cat) => (
+          {categoryFilters.map((cat) => (
             <Button
               key={cat.key}
               variant={category === cat.key ? "default" : "ghost"}
               size="sm"
               onClick={() => setCategory(cat.key)}
             >
-              {isArabic ? cat.ar : cat.en}
+              {isArabic ? cat.label.ar : cat.label.en}
             </Button>
           ))}
         </div>
@@ -183,7 +221,7 @@ export function KnowledgeHubClient({ articles }: KnowledgeHubClientProps) {
                 <div>
                   <h3 className="text-lg font-semibold">{article.title}</h3>
                   <p className="text-xs text-muted-foreground">
-                    {isArabic ? `المستوى: ${article.level}` : `Level: ${article.level}`}
+                    {isArabic ? `المستوى: ${resolveLevelLabel(article.level)}` : `Level: ${resolveLevelLabel(article.level)}`}
                   </p>
                 </div>
               </div>
@@ -191,7 +229,7 @@ export function KnowledgeHubClient({ articles }: KnowledgeHubClientProps) {
               <div className="mt-3 flex flex-wrap gap-2 text-xs text-primary">
                 {article.tags?.slice(0, 3).map((tag) => (
                   <span key={tag} className="rounded-full bg-primary/10 px-3 py-1">
-                    {tag}
+                    {resolveTagLabel(tag)}
                   </span>
                 ))}
               </div>
