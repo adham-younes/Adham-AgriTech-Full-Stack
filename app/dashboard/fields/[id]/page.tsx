@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { useTranslation } from "@/lib/i18n/use-language"
 import { formatDateTimeLocale } from "@/lib/utils/date"
+import { getCropByNameOrId, getSoilTypeByNameOrId } from "@/lib/domain/crops"
 
 type Lang = "ar" | "en"
 
@@ -19,6 +20,8 @@ export default function FieldDetailsPage() {
   const [field, setField] = useState<any | null>(null)
   const [loading, setLoading] = useState(true)
   const [lang, setLang] = useState<Lang>(language === "en" ? "en" : "ar")
+  const [cropLabel, setCropLabel] = useState<{ ar?: string | null; en?: string | null } | null>(null)
+  const [soilLabel, setSoilLabel] = useState<{ ar?: string | null; en?: string | null } | null>(null)
   const [metrics, setMetrics] = useState<{
     ndvi?: { latest: number | null; history: number[] }
     moisture?: { latest: number | null }
@@ -30,6 +33,31 @@ export default function FieldDetailsPage() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   )
+
+  async function resolveDomainLabels(fieldData: any) {
+    try {
+      const cropName = typeof fieldData.crop_type === "string" ? fieldData.crop_type.trim() : ""
+      const soilName = typeof fieldData.soil_type === "string" ? fieldData.soil_type.trim() : ""
+
+      if (!cropName && !soilName) {
+        setCropLabel(null)
+        setSoilLabel(null)
+        return
+      }
+
+      const [crop, soil] = await Promise.all([
+        cropName ? getCropByNameOrId(supabase, { name: cropName }) : Promise.resolve(null),
+        soilName ? getSoilTypeByNameOrId(supabase, { name: soilName }) : Promise.resolve(null),
+      ])
+
+      setCropLabel(crop ? { ar: crop.name_ar, en: crop.name_en } : null)
+      setSoilLabel(soil ? { ar: soil.name_ar, en: soil.name_en } : null)
+    } catch (error) {
+      console.warn("[FieldDetails] Failed to resolve crop/soil labels:", error)
+      setCropLabel(null)
+      setSoilLabel(null)
+    }
+  }
 
   useEffect(() => {
     fetchField()
@@ -66,6 +94,12 @@ export default function FieldDetailsPage() {
 
       if (error) throw error
       setField(data ?? null)
+      if (data) {
+        void resolveDomainLabels(data)
+      } else {
+        setCropLabel(null)
+        setSoilLabel(null)
+      }
     } catch (error) {
       console.error("[v0] Error fetching field details:", error)
       setField(null)
@@ -186,6 +220,20 @@ export default function FieldDetailsPage() {
 
   const latestWeather = metrics?.weather?.latest
 
+  const displayCropType = (() => {
+    if (cropLabel) {
+      return lang === "ar" ? cropLabel.ar ?? cropLabel.en ?? field.crop_type ?? "--" : cropLabel.en ?? cropLabel.ar ?? field.crop_type ?? "--"
+    }
+    return field.crop_type ?? "--"
+  })()
+
+  const displaySoilType = (() => {
+    if (soilLabel) {
+      return lang === "ar" ? soilLabel.ar ?? soilLabel.en ?? field.soil_type ?? "--" : soilLabel.en ?? soilLabel.ar ?? field.soil_type ?? "--"
+    }
+    return field.soil_type ?? "--"
+  })()
+
   const recommendedAction = (() => {
     const ndvi = metrics?.ndvi?.latest ?? parseMaybeNumber(field.last_ndvi ?? field.ndvi_score)
     const moisture = metrics?.moisture?.latest ?? parseMaybeNumber(field.last_moisture ?? field.moisture_index)
@@ -263,7 +311,7 @@ export default function FieldDetailsPage() {
           <p className="text-xl font-semibold text-blue-100">
             {areaFeddan} {lang === "ar" ? "فدان" : "feddans"}
           </p>
-          <p className="text-xs text-blue-200/70 mt-1">{field.crop_type ?? "--"}</p>
+          <p className="text-xs text-blue-200/70 mt-1">{displayCropType}</p>
         </Card>
 
         <Card className="p-4 bg-amber-950/60 border-amber-800/60">
@@ -278,7 +326,7 @@ export default function FieldDetailsPage() {
 
         <Card className="p-4 bg-slate-900/70 border-slate-800/70">
           <p className="text-xs text-slate-200/80">{lang === "ar" ? "التربة" : "Soil"}</p>
-          <p className="text-lg font-semibold text-slate-50">{field.soil_type ?? "--"}</p>
+          <p className="text-lg font-semibold text-slate-50">{displaySoilType}</p>
           <p className="text-xs text-slate-300/70 mt-1">
             {lang === "ar" ? "آخر قراءة" : "Last"}: {lastReadingDisplay}
           </p>

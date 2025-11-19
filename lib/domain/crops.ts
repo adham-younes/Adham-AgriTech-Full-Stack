@@ -65,6 +65,12 @@ export type DiseasePestRecord = {
   severity_ar: string | null
 }
 
+export type SoilTypeRecord = {
+  id: number
+  name_en: string
+  name_ar: string
+}
+
 export type TreatmentRecord = {
   id: number
   name_en: string
@@ -144,6 +150,41 @@ export async function getCropByNameOrId(
     console.warn("[CropKnowledge] getCropByNameOrId (name_ar) failed:", exactAr.error)
   } else if (exactAr.data && exactAr.data.length > 0) {
     return exactAr.data[0] as CropRecord
+  }
+
+  return null
+}
+
+export async function getSoilTypeByNameOrId(
+  client: DbClient,
+  params: { id?: number | null; name?: string | null },
+): Promise<SoilTypeRecord | null> {
+  const { id, name } = params
+
+  if (id != null) {
+    const { data, error } = await client.from("soil_types").select("id, name_en, name_ar").eq("id", id).maybeSingle()
+    if (error) {
+      console.warn("[CropKnowledge] getSoilTypeByNameOrId (id) failed:", error)
+      return null
+    }
+    return (data as SoilTypeRecord) ?? null
+  }
+
+  const trimmed = (name ?? "").trim()
+  if (!trimmed) return null
+
+  const exactEn = await client.from("soil_types").select("id, name_en, name_ar").eq("name_en", trimmed).limit(1)
+  if (exactEn.error) {
+    console.warn("[CropKnowledge] getSoilTypeByNameOrId (name_en) failed:", exactEn.error)
+  } else if (exactEn.data && exactEn.data.length > 0) {
+    return exactEn.data[0] as SoilTypeRecord
+  }
+
+  const exactAr = await client.from("soil_types").select("id, name_en, name_ar").eq("name_ar", trimmed).limit(1)
+  if (exactAr.error) {
+    console.warn("[CropKnowledge] getSoilTypeByNameOrId (name_ar) failed:", exactAr.error)
+  } else if (exactAr.data && exactAr.data.length > 0) {
+    return exactAr.data[0] as SoilTypeRecord
   }
 
   return null

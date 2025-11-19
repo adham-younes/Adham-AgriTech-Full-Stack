@@ -166,7 +166,7 @@ const drawStyles = [
     paint: {
       "fill-color": "#22c55e",
       "fill-outline-color": "#15803d",
-      "fill-opacity": 0.1,
+      "fill-opacity": 0.4,
     },
   },
   {
