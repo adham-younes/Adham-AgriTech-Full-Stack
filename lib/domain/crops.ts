@@ -175,7 +175,7 @@ export async function getPestsForCrop(client: DbClient, cropId: number): Promise
     return []
   }
 
-  const rows = (data as { disease_pests: DiseasePestRecord | null }[]) ?? []
+  const rows = (data as unknown as { disease_pests: DiseasePestRecord | null }[]) ?? []
   return rows.map((row) => row.disease_pests).filter((issue): issue is DiseasePestRecord => issue != null)
 }
 
@@ -227,7 +227,7 @@ export async function getTreatmentsForDiseasePests(
     return {}
   }
 
-  const rows = (data as { issue_id: number; treatments: TreatmentRecord | null }[]) ?? []
+  const rows = (data as unknown as { issue_id: number; treatments: TreatmentRecord | null }[]) ?? []
   const map: Record<number, TreatmentRecord[]> = {}
 
   for (const row of rows) {

@@ -534,9 +534,12 @@ export async function POST(request: Request) {
     console.error("[AYMA Assistant] Request failed:", error)
     const message = error instanceof Error ? error.message : "Unknown error"
     const normalized = message.toLowerCase()
+    
+    // Log the actual error for debugging
+    console.log("[AYMA Assistant] Error details:", { message, normalized, body: body?.messages?.slice(-2) })
 
     // Retry logic for unsupported content (likely image issues)
-    if (normalized.includes("unsupported content") || normalized.includes("content fields")) {
+    if (normalized.includes("unsupported content") || normalized.includes("content fields") || normalized.includes("image")) {
       try {
         console.log("[AYMA Assistant] Retrying without images...")
         // Filter messages to keep only text content
@@ -562,6 +565,25 @@ export async function POST(request: Request) {
       const friendly =
         "تعذر على المساعد فهم هذا الطلب بالصيغة الحالية (قد تكون الصورة غير مدعومة). أعد صياغة سؤالك كنص واضح، ثم حاول مرة أخرى."
       return Response.json({ reply: friendly, provider: "grok", model: GROQ_MODEL }, { status: 200 })
+    }
+
+    // For other errors (API limits, network issues, etc.), provide a more helpful message
+    if (normalized.includes("rate limit") || normalized.includes("quota") || normalized.includes("limit")) {
+      const rateLimitMessage = body?.language === "en" 
+        ? "The assistant is temporarily unavailable due to high demand. Please try again in a few moments."
+        : "المساعد غير متاح مؤقتاً بسبب الطلب المرتفع. يرجى المحاولة مرة أخرى بعد لحظات."
+      return Response.json({ reply: rateLimitMessage, provider: "grok", model: GROQ_MODEL }, { status: 200 })
+    }
+
+    // For network or other errors, try a simple fallback
+    try {
+      console.log("[AYMA Assistant] Attempting simple fallback...")
+      const simpleResponse = body?.language === "en"
+        ? "I'm having trouble connecting right now. Please try again or rephrase your question about farming, crops, or field management."
+        : "أواجه صعوبة في الاتصال الآن. يرجى المحاولة مرة أخرى أو إعادة صياغة سؤالك حول الزراعة أو المحاصيل أو إدارة الحقول."
+      return Response.json({ reply: simpleResponse, provider: "grok", model: GROQ_MODEL }, { status: 200 })
+    } catch (fallbackError) {
+      console.error("[AYMA Assistant] Even fallback failed:", fallbackError)
     }
 
     return Response.json({ error: message }, { status: 500 })
