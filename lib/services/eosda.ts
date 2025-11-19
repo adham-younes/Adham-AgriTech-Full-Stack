@@ -1,6 +1,6 @@
 // EOS Data Analytics API Integration for satellite imagery and analytics
 // Documentation: https://doc.eos.com/
-// API Base: https://api.eosda.com
+// API Base: https://api-connect.eos.com
 
 import { eosdaPublicConfig, eosdaServerConfig } from "../config/eosda"
 
@@ -89,7 +89,7 @@ function getEOSDAConfig() {
   const mode: "connect" | "stac" = modeEnv === "connect" ? "connect" : "stac"
   const apiKey = eosdaServerConfig.apiKey || (trim(process.env.EOSDA_API_KEY) as string | undefined)
 
-  const baseUrl = eosdaServerConfig.apiUrl || "https://api.eosda.com"
+  const baseUrl = eosdaServerConfig.apiUrl || "https://api-connect.eos.com"
   const version = eosdaServerConfig.apiVersion || "v1"
   const apiBaseUrl = `${baseUrl.replace(/\/$/, "")}/${version.replace(/^\//, "")}`
 

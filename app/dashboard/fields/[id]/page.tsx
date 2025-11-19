@@ -269,6 +269,35 @@ export default function FieldDetailsPage() {
       : "No critical actions now. Keep monitoring; update the boundary if the field shape changes."
   })()
 
+  const ndviTimelineLabels = (() => {
+    const locale = lang === "ar" ? "ar-EG" : "en-US"
+    const historyDates: string[] = []
+    if (metrics?.weather?.history?.length) {
+      metrics.weather.history.slice(0, ndviTrend.length).forEach((wx: any) => {
+        if (wx?.date) {
+          const label =
+            formatDateTimeLocale(wx.date, locale, { dateStyle: "short" }, "") ||
+            ""
+          if (label) historyDates.push(label)
+        }
+      })
+    } else if (field.last_reading_at) {
+      const baseLabel =
+        formatDateTimeLocale(field.last_reading_at, locale, { dateStyle: "short" }, "") ||
+        ""
+      if (baseLabel) {
+        // Repeat the same date across the bars to keep layout stable when we only have a single reading
+        return Array.from({ length: ndviTrend.length }, () => baseLabel)
+      }
+    }
+    if (!historyDates.length) return []
+    // If we have fewer labels than bars, pad with empty strings
+    while (historyDates.length < ndviTrend.length) {
+      historyDates.push("")
+    }
+    return historyDates.slice(0, ndviTrend.length)
+  })()
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -389,6 +418,16 @@ export default function FieldDetailsPage() {
               />
             ))}
           </div>
+          {ndviTimelineLabels.length > 0 && (
+            <div className="mt-2 grid grid-cols-5 gap-1 text-[10px] text-emerald-100/70">
+              {ndviTimelineLabels.map((label, idx) => (
+                // eslint-disable-next-line react/no-array-index-key
+                <span key={idx} className="truncate text-center">
+                  {label}
+                </span>
+              ))}
+            </div>
+          )}
           {metrics?.ndvi?.latest == null && (
             <p className="mt-3 text-xs text-amber-200">
               {lang === "ar" ? "لا توجد قراءات تاريخية بعد." : "No historical readings yet."}

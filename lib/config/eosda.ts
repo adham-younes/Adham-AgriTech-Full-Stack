@@ -29,7 +29,7 @@ const getPublicEnv = (key: string) => {
 
 export const eosdaPublicConfig = {
   apiKey: getEnv("NEXT_PUBLIC_EOSDA_API_KEY") || "",
-  apiUrl: (getEnv("NEXT_PUBLIC_EOSDA_API_URL", "NEXT_PUBLIC_EOSDA_API_BASE_URL") || "https://api.eosda.com").replace(/\/$/, ""),
+  apiUrl: (getEnv("NEXT_PUBLIC_EOSDA_API_URL", "NEXT_PUBLIC_EOSDA_API_BASE_URL") || "https://api-connect.eos.com").replace(/\/$/, ""),
   apiVersion: getEnv("NEXT_PUBLIC_EOSDA_API_VERSION") || "v1",
   center: {
     lat: toNumber(getPublicEnv("NEXT_PUBLIC_EOSDA_CENTER_LAT"), 26.8206), // Egypt center
@@ -47,7 +47,7 @@ export const eosdaServerConfig = {
   apiKey: getEnv("EOSDA_API_KEY") || "",
   apiUrl: (
     getEnv("EOSDA_API_URL", "EOSDA_API_BASE_URL", "NEXT_PUBLIC_EOSDA_API_URL", "NEXT_PUBLIC_EOSDA_API_BASE_URL") ||
-    "https://api.eosda.com"
+    "https://api-connect.eos.com"
   ).replace(/\/$/, ""),
   apiVersion: getEnv("EOSDA_API_VERSION", "NEXT_PUBLIC_EOSDA_API_VERSION") || "v1",
   accountEmail: getEnv("EOSDA_ACCOUNT_EMAIL") || "",
