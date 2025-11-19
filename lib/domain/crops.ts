@@ -65,6 +65,18 @@ export type DiseasePestRecord = {
   severity_ar: string | null
 }
 
+export type TreatmentRecord = {
+  id: number
+  name_en: string
+  name_ar: string
+  type_en: string | null
+  type_ar: string | null
+  description_en: string | null
+  description_ar: string | null
+  notes_en: string | null
+  notes_ar: string | null
+}
+
 export type FertilizerRecord = {
   id: number
   name_en: string
@@ -197,4 +209,33 @@ export async function getPesticidesReference(
   }
 
   return (data as PesticideRecord[]) ?? []
+}
+
+export async function getTreatmentsForDiseasePests(
+  client: DbClient,
+  issueIds: number[],
+): Promise<Record<number, TreatmentRecord[]>> {
+  if (!issueIds.length) return {}
+
+  const { data, error } = await client
+    .from("issue_treatments")
+    .select("issue_id, treatments(*)")
+    .in("issue_id", issueIds)
+
+  if (error) {
+    console.warn("[CropKnowledge] getTreatmentsForDiseasePests failed:", error, { issueIds })
+    return {}
+  }
+
+  const rows = (data as { issue_id: number; treatments: TreatmentRecord | null }[]) ?? []
+  const map: Record<number, TreatmentRecord[]> = {}
+
+  for (const row of rows) {
+    if (!row.treatments) continue
+    const bucket = map[row.issue_id] ?? []
+    bucket.push(row.treatments)
+    map[row.issue_id] = bucket
+  }
+
+  return map
 }

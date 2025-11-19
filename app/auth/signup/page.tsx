@@ -91,7 +91,7 @@ export default function SignUpPage() {
   }
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center p-3 sm:p-6 bg-black relative overflow-hidden">
+    <div className="flex min-h-[100dvh] w-full items-center justify-center p-3 sm:p-6 bg-black relative overflow-hidden">
       <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-primary/10 animate-pulse" />
 
       <div className="w-full max-w-md relative z-10">

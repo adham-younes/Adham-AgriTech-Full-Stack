@@ -260,13 +260,24 @@ export function GlobalCompanion() {
 
   const plantContextLabel = useMemo(() => {
     if (!plantContext) return ''
-    const timestamp =
-      plantContext.generatedAt && Number.isFinite(Date.parse(plantContext.generatedAt))
-        ? new Intl.DateTimeFormat(language === 'ar' ? 'ar-EG' : 'en-US', {
+    let timestamp: string | null = null
+    if (plantContext.generatedAt && Number.isFinite(Date.parse(plantContext.generatedAt))) {
+      try {
+        timestamp = new Intl.DateTimeFormat(language === 'ar' ? 'ar-EG' : 'en-US', {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        }).format(new Date(plantContext.generatedAt))
+      } catch {
+        try {
+          timestamp = new Intl.DateTimeFormat('en-US', {
             dateStyle: 'medium',
             timeStyle: 'short',
           }).format(new Date(plantContext.generatedAt))
-        : null
+        } catch {
+          timestamp = plantContext.generatedAt
+        }
+      }
+    }
     return language === 'ar'
       ? timestamp
         ? `آخر فحص · ${timestamp}`
@@ -363,7 +374,7 @@ export function GlobalCompanion() {
   return (
     <div
       className={cn(
-        'pointer-events-none fixed bottom-4 z-50 flex flex-col gap-3',
+        'pointer-events-none fixed bottom-4 z-50 hidden md:flex flex-col gap-3',
         sideClass,
       )}
     >

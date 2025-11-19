@@ -11,7 +11,7 @@ export default async function ErrorPage({
   const params = await searchParams
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center p-6 bg-gradient-to-br from-background via-background to-destructive/5">
+    <div className="flex min-h-[100dvh] w-full items-center justify-center p-6 bg-gradient-to-br from-background via-background to-destructive/5">
       <div className="w-full max-w-md">
         <div className="flex flex-col gap-6">
           <Card className="border-destructive/50">

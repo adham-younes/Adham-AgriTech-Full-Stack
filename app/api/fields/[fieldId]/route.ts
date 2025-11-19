@@ -96,7 +96,6 @@ export async function GET(_request: Request, { params }: { params: { fieldId: st
         area,
         crop_type,
         soil_type,
-        irrigation_type,
         status,
         boundaries,
         latitude,
@@ -151,7 +150,6 @@ export async function PUT(request: Request, { params }: { params: { fieldId: str
     if (area && area > 0) updates.area = area
     if (typeof raw.crop_type === "string") updates.crop_type = raw.crop_type.trim()
     if (typeof raw.soil_type === "string") updates.soil_type = raw.soil_type.trim()
-    if (typeof raw.irrigation_type === "string") updates.irrigation_type = raw.irrigation_type.trim()
 
     const status = normalizeStatus(typeof raw.status === "string" ? raw.status : undefined)
     if (status) updates.status = status

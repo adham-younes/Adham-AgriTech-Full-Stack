@@ -6,9 +6,12 @@ import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Bell, Check, CheckCheck, Info, Droplets, Sprout, Cloud } from "lucide-react"
+import { useTranslation } from "@/lib/i18n/use-language"
+import { formatDateTimeLocale } from "@/lib/utils/date"
 
 export default function NotificationsPage() {
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const { language, setLanguage } = useTranslation()
+  const [lang, setLang] = useState<"ar" | "en">(language === "en" ? "en" : "ar")
   const [notifications, setNotifications] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -16,6 +19,12 @@ export default function NotificationsPage() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   )
+
+  useEffect(() => {
+    if (language === "ar" || language === "en") {
+      setLang(language)
+    }
+  }, [language])
 
   useEffect(() => {
     loadNotifications()
@@ -143,7 +152,15 @@ export default function NotificationsPage() {
             <CheckCheck className="h-4 w-4 mr-2" />
             {t[lang].markAllRead}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              const next = lang === "ar" ? "en" : "ar"
+              setLang(next)
+              setLanguage(next)
+            }}
+          >
             {lang === "ar" ? "EN" : "ع"}
           </Button>
         </div>
@@ -185,7 +202,7 @@ export default function NotificationsPage() {
                   </div>
                   <p className="text-sm text-muted-foreground mb-2">{notification.message}</p>
                   <p className="text-xs text-muted-foreground">
-                    {new Date(notification.created_at).toLocaleString(lang === "ar" ? "ar-EG" : "en-US")}
+                    {formatNotificationTimestamp(notification.created_at, lang)}
                   </p>
                 </div>
               </div>
@@ -195,4 +212,9 @@ export default function NotificationsPage() {
       )}
     </div>
   )
+}
+
+function formatNotificationTimestamp(value: string, language: "ar" | "en") {
+  const locale = language === "ar" ? "ar-EG" : "en-US"
+  return formatDateTimeLocale(value, locale, { dateStyle: "medium", timeStyle: "short" }, value)
 }

@@ -19,6 +19,8 @@ import {
   getPestsForCrop,
   getRecommendedFertilizersForCrop,
   getPesticidesReference,
+  getTreatmentsForDiseasePests,
+  type TreatmentRecord,
 } from "@/lib/domain/crops"
 import { computeDiseaseRiskForField } from "@/lib/domain/disease-risk"
 
@@ -379,6 +381,41 @@ async function buildFieldInsightBlock(fieldId?: string, language: string = "ar")
               ? `- أمثلة لمبيدات معتمدة عالميًا (للاسترشاد فقط): ${names.join("، ")}`
               : `- Example globally used pesticide actives (for guidance only): ${names.join(", ")}`,
           )
+        }
+
+        if (pests.length > 0) {
+          const issueIds = pests.map((p) => p.id)
+          const treatmentsByIssue = await getTreatmentsForDiseasePests(supabase, issueIds)
+          const issueIdsWithTreatments = Object.keys(treatmentsByIssue)
+            .map((id) => Number.parseInt(id, 10))
+            .filter((id) => Number.isFinite(id) && (treatmentsByIssue[id] ?? []).length > 0)
+
+          if (issueIdsWithTreatments.length > 0) {
+            lines.push(
+              language === "ar"
+                ? "خيارات علاجية مرجعية (استرشادية فقط، بدون تفضيل تجاري):"
+                : "Reference management options (for guidance only, vendor‑neutral):",
+            )
+
+            issueIdsWithTreatments.slice(0, 3).forEach((issueId) => {
+              const issue = pests.find((p) => p.id === issueId)
+              const treatments: TreatmentRecord[] = treatmentsByIssue[issueId] ?? []
+              if (!treatments.length) return
+              const issueName = issue ? (language === "ar" ? issue.name_ar : issue.name_en) : null
+              const names = treatments.map((t) => (language === "ar" ? t.name_ar : t.name_en))
+              if (!names.length) return
+
+              const joined = language === "ar" ? names.join("، ") : names.join(", ")
+              const label =
+                issueName != null && issueName.trim()
+                  ? language === "ar"
+                    ? `- ${issueName}: ${joined}`
+                    : `- ${issueName}: ${joined}`
+                  : `- ${joined}`
+
+              lines.push(label)
+            })
+          }
         }
       }
     }

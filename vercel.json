@@ -14,5 +14,11 @@
   ],
   "redirects": [
     { "source": "/satellite", "destination": "/dashboard/satellite", "permanent": false }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/analytics",
+      "schedule": "0 0 * * *"
+    }
   ]
 }

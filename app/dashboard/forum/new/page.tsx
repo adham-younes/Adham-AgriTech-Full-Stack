@@ -13,9 +13,11 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, Loader2 } from "lucide-react"
 import Link from "next/link"
+import { useTranslation } from "@/lib/i18n/use-language"
 
 export default function NewForumPostPage() {
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const { language, setLanguage } = useTranslation()
+  const [lang, setLang] = useState<"ar" | "en">(language === "en" ? "en" : "ar")
   const [loading, setLoading] = useState(false)
   const router = useRouter()
 
@@ -97,7 +99,15 @@ export default function NewForumPostPage() {
           </Button>
           <h1 className="text-3xl font-bold">{t[lang].title}</h1>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            const next = lang === "ar" ? "en" : "ar"
+            setLang(next)
+            setLanguage(next)
+          }}
+        >
           {lang === "ar" ? "EN" : "ع"}
         </Button>
       </div>

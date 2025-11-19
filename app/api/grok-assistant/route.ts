@@ -1,8 +1,8 @@
 export const runtime = "nodejs"
 
 import { type CoreMessage, generateText } from "ai"
-import { createOpenAI } from "@ai-sdk/openai"
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server"
+import { aiProviderRegistry, addProviderHeaders } from "@/lib/ai/provider-registry"
 
 type RawMessage = {
   role?: string
@@ -53,16 +53,7 @@ type SoilSnapshot = {
   moisture_percent?: number | null
 }
 
-const GROQ_BASE_URL = process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1"
-const GROQ_MODEL = (process.env.GROQ_MODEL || "llama-3.3-70b-versatile").trim()
-const GROQ_API_KEY = process.env.GROQ_API_KEY?.trim()
-
-const groqClient = GROQ_API_KEY
-  ? createOpenAI({
-      apiKey: GROQ_API_KEY,
-      baseURL: GROQ_BASE_URL,
-    })
-  : null
+const GOOGLE_PROVIDER_ID = "google"
 
 function sanitiseMessages(messages?: RawMessage[]): CoreMessage[] {
   if (!Array.isArray(messages)) return []
@@ -104,13 +95,24 @@ function buildContextBlock(language: "ar" | "en", context?: CompanionContext): s
   const plant = context?.plantInsights
   if (!plant) return ""
 
-  const generatedAt =
-    plant.generatedAt && Number.isFinite(Date.parse(plant.generatedAt))
-      ? new Intl.DateTimeFormat(language === "ar" ? "ar-EG" : "en-US", {
+  let generatedAt: string | null = null
+  if (plant.generatedAt && Number.isFinite(Date.parse(plant.generatedAt))) {
+    try {
+      generatedAt = new Intl.DateTimeFormat(language === "ar" ? "ar-EG" : "en-US", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }).format(new Date(plant.generatedAt))
+    } catch {
+      try {
+        generatedAt = new Intl.DateTimeFormat("en-US", {
           dateStyle: "medium",
           timeStyle: "short",
         }).format(new Date(plant.generatedAt))
-      : null
+      } catch {
+        generatedAt = plant.generatedAt
+      }
+    }
+  }
   const providerLabel = language === "ar" ? "منصة أدهم" : "Adham platform"
 
   const matches =
@@ -280,11 +282,12 @@ async function buildTelemetryBlock(language: "ar" | "en"): Promise<string> {
 
 export async function POST(request: Request) {
   try {
-    if (!groqClient) {
-      return Response.json(
-        { error: "Assistant provider is not configured. Please set GROQ_API_KEY." },
-        { status: 500 },
-      )
+    let active
+    try {
+      active = aiProviderRegistry.useProvider(GOOGLE_PROVIDER_ID)
+    } catch (forceError) {
+      console.warn("[AYMA Assistant] Google provider unavailable, falling back to active provider:", forceError)
+      active = aiProviderRegistry.getActiveModel()
     }
 
     const body = (await request.json()) as Payload
@@ -298,18 +301,19 @@ export async function POST(request: Request) {
     const systemPrompt = [basePrompt, systemContext, telemetryContext].filter(Boolean).join("\n\n")
 
     const response = await generateText({
-      model: groqClient(GROQ_MODEL),
+      model: active.model,
       system: systemPrompt,
       messages,
       temperature: 0.2,
       maxOutputTokens: 600,
     })
 
-    return Response.json({
+    const res = Response.json({
       reply: response.text,
-      provider: "grok",
-      model: GROQ_MODEL,
+      provider: active.provider.id,
+      model: active.provider.modelId,
     })
+    return addProviderHeaders(res, active.provider)
   } catch (error) {
     console.error("[AYMA Assistant] Request failed:", error)
     const message = error instanceof Error ? error.message : "Unknown error"
@@ -326,13 +330,18 @@ export async function POST(request: Request) {
 }
 
 export async function GET() {
-  if (!groqClient || !GROQ_API_KEY) {
-    return Response.json({ available: false, reason: "missing_api_key" }, { status: 503 })
+  try {
+    const providers = aiProviderRegistry.getAvailableProviders()
+    const googleProvider = providers.find((provider) => provider.id === GOOGLE_PROVIDER_ID)
+    if (!googleProvider) {
+      return Response.json({ available: false, reason: "google_provider_unavailable" }, { status: 503 })
+    }
+    return Response.json({
+      available: true,
+      provider: googleProvider.id,
+      model: googleProvider.modelId,
+    })
+  } catch (error) {
+    return Response.json({ available: false, reason: error instanceof Error ? error.message : "unknown" }, { status: 500 })
   }
-
-  return Response.json({
-    available: true,
-    provider: "grok",
-    model: GROQ_MODEL,
-  })
 }

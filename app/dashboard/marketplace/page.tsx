@@ -8,9 +8,11 @@ import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { ShoppingCart, Search, Plus, Package } from "lucide-react"
 import Link from "next/link"
+import { useTranslation } from "@/lib/i18n/use-language"
 
 export default function MarketplacePage() {
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const { language, setLanguage } = useTranslation()
+  const [lang, setLang] = useState<"ar" | "en">(language === "en" ? "en" : "ar")
   const [products, setProducts] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
@@ -19,6 +21,12 @@ export default function MarketplacePage() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   )
+
+  useEffect(() => {
+    if (language === "ar" || language === "en") {
+      setLang(language)
+    }
+  }, [language])
 
   useEffect(() => {
     loadProducts()
@@ -107,7 +115,15 @@ export default function MarketplacePage() {
               {t[lang].addProduct}
             </Link>
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              const next = lang === "ar" ? "en" : "ar"
+              setLang(next)
+              setLanguage(next)
+            }}
+          >
             {lang === "ar" ? "EN" : "ع"}
           </Button>
         </div>
@@ -134,49 +150,36 @@ export default function MarketplacePage() {
         </Card>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {filteredProducts.map((product) => (
-            <Card key={product.id} className="overflow-hidden hover:shadow-lg transition-shadow">
-              <div className="aspect-video bg-muted flex items-center justify-center">
-                {product.image_url ? (
-                  <img
-                    src={product.image_url || "/placeholder.svg"}
-                    alt={product.name}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <Package className="h-12 w-12 text-muted-foreground" />
-                )}
-              </div>
-              <div className="p-4 space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-semibold line-clamp-2">{product.name}</h3>
-                  <Badge variant={product.quantity > 0 ? "default" : "secondary"}>
-                    {t[lang].categories[product.category as keyof typeof t.ar.categories] || product.category}
-                  </Badge>
-                </div>
-                <p className="text-sm text-muted-foreground line-clamp-2">{product.description}</p>
-                <div className="flex items-center justify-between pt-2 border-t">
-                  <div>
-                    <p className="text-xs text-muted-foreground">{t[lang].price}</p>
-                    <p className="text-lg font-bold text-primary">
-                      {product.price} {lang === "ar" ? "ج.م" : "EGP"}
-                    </p>
-                  </div>
-                  <Badge variant={product.quantity > 0 ? "default" : "secondary"}>
-                    {product.quantity > 0 ? t[lang].available : t[lang].soldOut}
-                  </Badge>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {t[lang].seller}: {product.seller?.full_name || "Unknown"}
-                </p>
-                <Button asChild className="w-full">
-                  <Link href={`/dashboard/marketplace/${product.id}`}>{t[lang].viewDetails}</Link>
-                </Button>
-              </div>
-            </Card>
-          ))}
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="font-semibold line-clamp-2">{product.name}</h3>
+            <Badge variant={product.quantity > 0 ? "default" : "secondary"}>
+              {t[lang].categories[product.category as keyof typeof t.ar.categories] || product.category}
+            </Badge>
+          </div>
+          <p className="text-sm text-muted-foreground line-clamp-2">{product.description}</p>
+          <div className="flex items-center justify-between pt-2 border-t">
+            <div>
+              <p className="text-xs text-muted-foreground">{t[lang].price}</p>
+              <p className="text-lg font-bold text-primary">
+                {product.price} {lang === "ar" ? "ج.م" : "EGP"}
+              </p>
+            </div>
+            <Badge variant={product.quantity > 0 ? "default" : "secondary"}>
+              {product.quantity > 0 ? t[lang].available : t[lang].soldOut}
+            </Badge>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {t[lang].seller}: {product.seller?.full_name || "Unknown"}
+          </p>
+          <Button asChild className="w-full">
+            <Link href={`/dashboard/marketplace/${product.id}`}>{t[lang].viewDetails}</Link>
+          </Button>
         </div>
+            </Card>
+  ))
+}
+        </div >
       )}
-    </div>
+    </div >
   )
 }

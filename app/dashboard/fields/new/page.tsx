@@ -17,6 +17,7 @@ import { ArrowLeft, Loader2 } from "lucide-react"
 import Link from "next/link"
 import dynamic from "next/dynamic"
 import Image from "next/image"
+import { useTranslation } from "@/lib/i18n/use-language"
 
 const FieldBoundaryEditor = dynamic(
   () => import("@/components/maps/field-boundary-editor").then((mod) => mod.FieldBoundaryEditor),
@@ -28,6 +29,9 @@ type Polygon = GeoJSON.Polygon | null
 type FarmRecord = {
   id: string
   name: string
+  total_area?: number | null
+  latitude?: number | null
+  longitude?: number | null
 }
 
 type FarmOwnerRow = {
@@ -47,12 +51,14 @@ const SQUARE_METERS_PER_HECTARE = 10_000
 export default function NewFieldPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const { language, setLanguage } = useTranslation()
   const farmIdParam = searchParams?.get("farm_id") ?? ""
 
   const [loading, setLoading] = useState(false)
   const [farms, setFarms] = useState<FarmRecord[]>([])
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const [lang, setLang] = useState<"ar" | "en">(language === "en" ? "en" : "ar")
   const [boundary, setBoundary] = useState<Polygon>(null)
+  const [boundaryError, setBoundaryError] = useState<string | null>(null)
   const [autoAreaMeters, setAutoAreaMeters] = useState<number | null>(null)
   const [useManualArea, setUseManualArea] = useState(false)
   const [manualArea, setManualArea] = useState("")
@@ -72,6 +78,30 @@ export default function NewFieldPage() {
       ),
     [],
   )
+
+  useEffect(() => {
+    if (language === "ar" || language === "en") {
+      setLang(language)
+    }
+  }, [language])
+
+  const selectedFarm = useMemo(
+    () => farms.find((farm) => farm.id === formData.farm_id) ?? null,
+    [farms, formData.farm_id],
+  )
+
+  const selectedFarmAreaFeddan = useMemo(() => {
+    if (!selectedFarm || selectedFarm.total_area == null) return null
+    const value = Number(selectedFarm.total_area)
+    return Number.isFinite(value) ? value : null
+  }, [selectedFarm])
+
+  const selectedFarmCoordsText = useMemo(() => {
+    if (!selectedFarm || selectedFarm.latitude == null || selectedFarm.longitude == null) return null
+    const lat = Number(selectedFarm.latitude).toFixed(5)
+    const lng = Number(selectedFarm.longitude).toFixed(5)
+    return `${lat}, ${lng}`
+  }, [selectedFarm])
 
   const updateFormField = (field: keyof FormData, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
@@ -115,19 +145,27 @@ export default function NewFieldPage() {
         .eq("user_id", user.id)
         .eq("role", "owner")
 
-      if (ownershipError) throw ownershipError
-
       const farmIds =
         ownershipRows?.map((row) => row.farm_id).filter((id): id is string => Boolean(id)) ?? []
 
-      if (farmIds.length === 0) {
-        setFarms([])
+      const shouldFallbackToFarmsTable = ownershipError || farmIds.length === 0
+
+      if (shouldFallbackToFarmsTable) {
+        // Legacy path: rely on farms.owner_id when farm_owners bridge is empty or unavailable
+        const { data, error } = await supabase
+          .from<FarmRecord>("farms")
+          .select("id, name, total_area, latitude, longitude")
+          .eq("owner_id", user.id)
+          .order("name")
+
+        if (error) throw error
+        setFarms(data || [])
         return
       }
 
       const { data, error } = await supabase
         .from<FarmRecord>("farms")
-        .select("id, name")
+        .select("id, name, total_area, latitude, longitude")
         .in("id", farmIds)
         .order("name")
       if (error) throw error
@@ -146,6 +184,10 @@ export default function NewFieldPage() {
       namePlaceholder: "اكتب اسم الحقل",
       nameRequired: "يرجى إدخال اسم الحقل قبل الحفظ.",
       farm: "اختر المزرعة",
+      farmLocationLabel: "إحداثيات المزرعة (مركز تقريبي)",
+      farmAreaInfo: "مساحة المزرعة المسجلة: {value} فدان",
+      areaVsFarmWarning:
+        "تنبيه: مساحة الحقل ({field}) فدان أكبر بكثير من مساحة المزرعة المسجلة ({farm}) فدان. راجع الحدود قبل الحفظ.",
       selectFarm: "حدد المزرعة",
       areaCardTitle: "المساحة المحسوبة تلقائياً",
       areaCardSubtitle: "ارسم حدود الحقل وسيتم احتساب المساحة تلقائياً.",
@@ -183,6 +225,10 @@ export default function NewFieldPage() {
       namePlaceholder: "Enter field name",
       nameRequired: "Please enter a field name before saving.",
       farm: "Farm",
+      farmLocationLabel: "Farm location (approximate center)",
+      farmAreaInfo: "Farm recorded area: {value} feddan",
+      areaVsFarmWarning:
+        "Warning: field area ({field} feddan) is much larger than the farm's recorded area ({farm} feddan). Please review the boundary before saving.",
       selectFarm: "Select farm",
       areaCardTitle: "Auto-calculated area",
       areaCardSubtitle: "Draw the boundary and we will measure the field automatically.",
@@ -252,16 +298,25 @@ export default function NewFieldPage() {
     return autoAreaMeters / SQUARE_METERS_PER_HECTARE
   }, [autoAreaMeters])
 
-  const finalAreaPreview = useMemo(() => {
+  const currentAreaFeddan = useMemo(() => {
     if (useManualArea) {
       if (!manualArea.trim()) return null
       const parsed = Number.parseFloat(manualArea)
-      if (Number.isNaN(parsed)) return null
-      return parsed.toFixed(2)
+      return Number.isNaN(parsed) ? null : parsed
     }
     if (!autoAreaFeddan) return null
-    return autoAreaFeddan.toFixed(2)
+    return autoAreaFeddan
   }, [autoAreaFeddan, manualArea, useManualArea])
+
+  const finalAreaPreview = useMemo(() => {
+    if (currentAreaFeddan == null) return null
+    return currentAreaFeddan.toFixed(2)
+  }, [currentAreaFeddan])
+
+  const showAreaWarning = useMemo(() => {
+    if (selectedFarmAreaFeddan == null || currentAreaFeddan == null) return false
+    return currentAreaFeddan > selectedFarmAreaFeddan * 1.2
+  }, [selectedFarmAreaFeddan, currentAreaFeddan])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -287,10 +342,13 @@ export default function NewFieldPage() {
       }
 
       if (!boundary) {
-        alert(t[lang].boundaryRequired)
+        const message = t[lang].boundaryRequired
+        setBoundaryError(message)
+        setFormError(message)
         setLoading(false)
         return
       }
+      setBoundaryError(null)
 
       let resolvedAreaFeddan = autoAreaFeddan
 
@@ -345,16 +403,38 @@ export default function NewFieldPage() {
         body: JSON.stringify(payload),
       })
 
-      const result = (await response.json().catch(() => ({}))) as { error?: string; message?: string }
+      const result = (await response.json().catch(() => ({}))) as {
+        error?: string
+        message?: string
+        details?: string | null
+      }
+
       if (!response.ok) {
-        throw new Error(result?.message ?? result?.error ?? "Failed to create field")
+        const base =
+          lang === "ar" ? "حدث خطأ أثناء إنشاء الحقل" : "Error creating field"
+        const serverMessage = result?.message || result?.error || result?.details || ""
+        const fullMessage =
+          serverMessage && serverMessage !== "Failed to create field"
+            ? `${base}: ${serverMessage}`
+            : base
+
+        console.error("[v0] Error creating field (API error):", {
+          status: response.status,
+          body: result,
+        })
+
+        setFormError(fullMessage)
+        alert(fullMessage)
+        return
       }
 
       router.push(t[lang].successRedirect)
     } catch (error) {
-      console.error("[v0] Error creating field:", error)
-      setFormError(lang === "ar" ? "حدث خطأ أثناء إنشاء الحقل" : "Error creating field")
-      alert(lang === "ar" ? "حدث خطأ أثناء إنشاء الحقل" : "Error creating field")
+      console.error("[v0] Error creating field (unexpected):", error)
+      const fallback =
+        lang === "ar" ? "حدث خطأ أثناء إنشاء الحقل" : "Error creating field"
+      setFormError(fallback)
+      alert(fallback)
     } finally {
       setLoading(false)
     }
@@ -378,8 +458,16 @@ export default function NewFieldPage() {
           </Link>
           <h1 className="text-3xl font-bold">{t[lang].title}</h1>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
-          {lang === "ar" ? "EN" : "ط¹"}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            const next = lang === "ar" ? "en" : "ar"
+            setLang(next)
+            setLanguage(next)
+          }}
+        >
+          {lang === "ar" ? "EN" : "ع"}
         </Button>
       </div>
 
@@ -421,7 +509,7 @@ export default function NewFieldPage() {
 
             src="/images/agriculture-patterns-satellite-imager-nasa.jpg"
 
-            alt={heroCopy[lang].imageAlt}
+            alt={heroCopy[lang].imageAlt || "Satellite imagery showing agricultural field patterns"}
 
             fill
 
@@ -479,6 +567,11 @@ export default function NewFieldPage() {
               </SelectContent>
             </Select>
             {formError && <p className="text-sm text-destructive">{formError}</p>}
+            {selectedFarmAreaFeddan != null && (
+              <p className="text-xs text-muted-foreground">
+                {t[lang].farmAreaInfo.replace("{value}", selectedFarmAreaFeddan.toFixed(2))}
+              </p>
+            )}
           </div>
 
           <div className="space-y-6">
@@ -489,9 +582,8 @@ export default function NewFieldPage() {
                   <p className="text-sm text-muted-foreground">{t[lang].areaCardSubtitle}</p>
                 </div>
                 <span
-                  className={`text-xs font-semibold ${
-                    autoAreaMeters ? "text-emerald-600" : "text-amber-600"
-                  }`}
+                  className={`text-xs font-semibold ${autoAreaMeters ? "text-emerald-600" : "text-amber-600"
+                    }`}
                 >
                   {autoAreaMeters ? t[lang].areaReady : t[lang].areaWaiting}
                 </span>
@@ -545,6 +637,13 @@ export default function NewFieldPage() {
                   </div>
                 </div>
               )}
+              {showAreaWarning && selectedFarmAreaFeddan != null && currentAreaFeddan != null && (
+                <p className="text-xs text-amber-600">
+                  {t[lang].areaVsFarmWarning
+                    .replace("{field}", currentAreaFeddan.toFixed(2))
+                    .replace("{farm}", selectedFarmAreaFeddan.toFixed(2))}
+                </p>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -571,16 +670,54 @@ export default function NewFieldPage() {
 
           <div className="space-y-2">
             <Label>{t[lang].boundary}</Label>
+            {selectedFarmCoordsText && (
+              <p className="text-xs text-muted-foreground">
+                {t[lang].farmLocationLabel}:{" "}
+                <span dir="ltr">{selectedFarmCoordsText}</span>
+              </p>
+            )}
             <FieldBoundaryEditor
               lang={lang}
               value={boundary}
-              onChange={setBoundary}
+              onChange={(geom) => {
+                setBoundary(geom)
+                if (geom) {
+                  setBoundaryError(null)
+                  setFormError((prev) => (prev === t[lang].boundaryRequired ? null : prev))
+                }
+              }}
               onAreaChange={setAutoAreaMeters}
-              initialCenter={undefined}
+              initialCenter={
+                selectedFarm && selectedFarm.latitude != null && selectedFarm.longitude != null
+                  ? [Number(selectedFarm.longitude), Number(selectedFarm.latitude)]
+                  : undefined
+              }
               height={420}
               enforceFourPoints
             />
+            <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-100">
+              <p className="font-semibold">
+                {lang === "ar" ? "تعليمات رسم الحدود" : "Boundary drawing tips"}
+              </p>
+              <ul className="list-disc space-y-1 pl-4 text-amber-50/90">
+                {(lang === "ar"
+                  ? [
+                    "حدد أربع نقاط مرتبة (اتجاه عقارب الساعة) حول الحقل. سيتم إغلاق المضلع تلقائياً عند النقطة الرابعة.",
+                    "اضغط مرتين أو اختر زر \"إنهاء الرسم\" لقفل الحدود قبل الحفظ.",
+                    "استخدم زر \"مسح الحدود\" إذا لم يتم تسجيل النقاط كما تريد.",
+                  ]
+                  : [
+                    "Drop four corner points sequentially (clockwise) around the field; the polygon closes automatically.",
+                    "Double-click or use “Finish drawing” to lock the boundary before saving.",
+                    "Hit “Clear boundary” if a tap misses—then re-place the points.",
+                  ]
+                ).map((tip) => (
+                  <li key={tip}>{tip}</li>
+                ))}
+              </ul>
+            </div>
             <p className="text-xs text-muted-foreground">{boundaryInstructions}</p>
+            {boundaryError && <p className="text-xs text-destructive">{boundaryError}</p>}
             <p className="text-xs text-muted-foreground">{t[lang].areaAuto}</p>
           </div>
 

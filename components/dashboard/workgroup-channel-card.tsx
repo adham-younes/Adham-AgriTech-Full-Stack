@@ -79,9 +79,7 @@ export function WorkgroupChannelCard({ snapshot }: WorkgroupChannelCardProps) {
                   <div>
                     <p className="font-medium text-white/90">{alert.message}</p>
                     <p className="text-[11px] text-white/70">
-                      {new Intl.DateTimeFormat("ar-EG", { dateStyle: "short", timeStyle: "short" }).format(
-                        new Date(alert.issuedAt),
-                      )}
+                      {formatAlertTimestamp(alert.issuedAt)}
                     </p>
                   </div>
                 </div>
@@ -96,4 +94,20 @@ export function WorkgroupChannelCard({ snapshot }: WorkgroupChannelCardProps) {
       </CardContent>
     </Card>
   )
+}
+
+function formatAlertTimestamp(issuedAt: string) {
+  try {
+    return new Intl.DateTimeFormat("ar-EG", { dateStyle: "short", timeStyle: "short" }).format(
+      new Date(issuedAt),
+    )
+  } catch {
+    try {
+      return new Intl.DateTimeFormat("en-US", { dateStyle: "short", timeStyle: "short" }).format(
+        new Date(issuedAt),
+      )
+    } catch {
+      return issuedAt
+    }
+  }
 }

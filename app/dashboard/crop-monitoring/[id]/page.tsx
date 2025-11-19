@@ -13,6 +13,8 @@ import { ArrowLeft, Loader2, MapPin } from "lucide-react"
 import Link from "next/link"
 import Image from "next/image"
 import { eosdaPublicConfig } from "@/lib/config/eosda"
+import { useTranslation } from "@/lib/i18n/use-language"
+import { formatDateSafe } from "@/lib/utils/date-safe"
 
 const SatelliteMap = dynamic(() => import("@/components/satellite-map").then((mod) => mod.SatelliteMap), {
   ssr: false,
@@ -25,9 +27,10 @@ const SatelliteMap = dynamic(() => import("@/components/satellite-map").then((mo
 
 export default function CropMonitoringDetailsPage() {
   const params = useParams()
+  const { language, setLanguage } = useTranslation()
   const [monitoring, setMonitoring] = useState<any>(null)
   const [loading, setLoading] = useState(true)
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const [lang, setLang] = useState<"ar" | "en">(language === "en" ? "en" : "ar")
   const [sentinelImageUrl, setSentinelImageUrl] = useState<string | null>(null)
 
   const hectaresToFeddan = (hectares?: number | null) =>
@@ -43,6 +46,12 @@ export default function CropMonitoringDetailsPage() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   )
+
+  useEffect(() => {
+    if (language === "ar" || language === "en") {
+      setLang(language)
+    }
+  }, [language])
 
   useEffect(() => {
     fetchMonitoringDetails()
@@ -79,11 +88,11 @@ export default function CropMonitoringDetailsPage() {
           [lng + delta, lat + delta],
         ]
 
-        const res = await fetch('/api/sentinel/imagery', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ bounds, date: new Date().toISOString().split('T')[0], width: 960, height: 540 }),
-        })
+          const res = await fetch('/api/sentinel/imagery', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ bounds, date: new Date().toISOString().split('T')[0], width: 960, height: 540 }),
+          })
         if (!res.ok) return
         const blob = await res.blob()
         const objectUrl = URL.createObjectURL(blob)
@@ -204,7 +213,15 @@ export default function CropMonitoringDetailsPage() {
             <p className="text-muted-foreground">{t[lang].details}</p>
           </div>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            const next = lang === "ar" ? "en" : "ar"
+            setLang(next)
+            setLanguage(next)
+          }}
+        >
           {lang === "ar" ? "EN" : "ع"}
         </Button>
       </div>
@@ -247,7 +264,7 @@ export default function CropMonitoringDetailsPage() {
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">{t[lang].date}</p>
             <p className="font-semibold">
-              {new Date(monitoring.monitoring_date).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-US")}
+              {formatMonitoringDate(monitoring.monitoring_date, lang)}
             </p>
           </div>
         </Card>
@@ -346,7 +363,7 @@ export default function CropMonitoringDetailsPage() {
           <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-muted">
             <Image
               src={monitoring.satellite_image_url || sentinelImageUrl || "/placeholder.svg"}
-              alt="Satellite imagery"
+              alt={`Satellite imagery for ${monitoring.fields?.name} on ${formatMonitoringDate(monitoring.monitoring_date, lang)}`}
               fill
               className="object-cover"
               unoptimized
@@ -363,4 +380,9 @@ export default function CropMonitoringDetailsPage() {
       )}
     </div>
   )
+}
+
+function formatMonitoringDate(value: string, language: "ar" | "en") {
+  const locale = language === "ar" ? "ar-EG" : "en-US"
+  return formatDateSafe(value, locale, { dateStyle: "medium" }, value)
 }

@@ -378,6 +378,15 @@ export function FieldBoundaryEditor({
     })
 
     map.doubleClickZoom.disable()
+    map.touchZoomRotate.enable()
+    if (typeof (map as any).touchPitchEnable === "function") {
+      ;(map as any).touchPitchEnable()
+    }
+    try {
+      map.getCanvas().style.touchAction = "manipulation"
+    } catch {
+      // ignore styling issues on unsupported browsers
+    }
     mapRef.current = map
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), "top-left")
 
@@ -490,6 +499,15 @@ export function FieldBoundaryEditor({
       if (quadPointsRef.current.length === 4) finalizeQuad()
     }
 
+    const handleQuadTap = (e: maplibregl.MapTouchEvent) => {
+      if (locked) return
+      if (e.points && e.points.length > 1) return
+      if (quadPointsRef.current.length >= 4) return
+      addQuadPoint(e.lngLat.lng, e.lngLat.lat)
+      updateQuadLayers()
+      if (quadPointsRef.current.length === 4) finalizeQuad()
+    }
+
     const initializeDraw = async () => {
       try {
         if (enforceFourPoints) {
@@ -497,6 +515,7 @@ export function FieldBoundaryEditor({
           setDrawReady(true)
           updateQuadLayers()
           mapRef.current?.on("click", handleQuadClick)
+          mapRef.current?.on("touchend", handleQuadTap)
           return
         }
 
@@ -585,17 +604,33 @@ export function FieldBoundaryEditor({
         }
       } else if (mapRef.current) {
         mapRef.current.off("click", handleQuadClick)
+        mapRef.current.off("touchend", handleQuadTap)
       }
 
       if (SENTINEL_TILE_URL) {
         map.off("error", handleImageryError)
       }
-      map.remove()
+      // map.remove() can throw if the container was already detached (fast navigation/React double render)
+      try {
+        const container = typeof map.getContainer === "function" ? map.getContainer() : null
+        if (container && container.parentNode) {
+          map.remove()
+        }
+      } catch (error) {
+        console.warn("[FieldBoundaryEditor] Failed to remove map safely:", error)
+      }
       mapRef.current = null
       drawRef.current = null
       updateHandlerRef.current = null
     }
   }, [])
+
+  useEffect(() => {
+    if (!mapRef.current) return
+    if (!initialCenter) return
+    if (lastPolygonRef.current) return
+    mapRef.current.setCenter(initialCenter)
+  }, [initialCenter])
 
   useEffect(() => {
     if (!drawReady || !drawRef.current) return
@@ -687,14 +722,6 @@ export function FieldBoundaryEditor({
     }
     return `Area: ${hectares.toFixed(2)} ha / ${acres.toFixed(2)} acres / ${feddan.toFixed(2)} feddan`
   })()
-
-  function updateQuadLayers() {
-    throw new Error("Function not implemented.")
-  }
-
-  function finalizeQuad() {
-    throw new Error("Function not implemented.")
-  }
 
   return (
     <div className="space-y-3">

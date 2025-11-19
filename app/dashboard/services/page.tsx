@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { CheckCircle2, AlertCircle, Loader2, RefreshCw, Clock3, Repeat } from "lucide-react"
 import { useTranslation } from "@/lib/i18n/use-language"
+import { toSafeDate, formatDateTimeLocale } from "@/lib/utils/date"
 
 type IntegrationStatus = "success" | "error"
 type OverallStatus = "healthy" | "degraded" | "error"
@@ -98,7 +99,11 @@ export default function ServicesPage() {
   const sortedTimeline = useMemo(() => {
     if (!health) return []
     return [...health.timeline].sort(
-      (a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime(),
+      (a, b) => {
+        const da = toSafeDate(a.startedAt)?.getTime() ?? 0
+        const db = toSafeDate(b.startedAt)?.getTime() ?? 0
+        return da - db
+      },
     )
   }, [health])
 
@@ -161,7 +166,7 @@ export default function ServicesPage() {
               <div className="text-left md:text-right">
                 <p className="text-sm text-gray-400">{t("services_status.last_update")}</p>
                 <p className="mt-1 text-sm font-mono text-green-400">
-                  {new Date(health.timestamp).toLocaleString(language === "ar" ? "ar-EG" : "en-US")}
+                  {formatHealthTimestamp(health.timestamp, language)}
                 </p>
               </div>
             </div>
@@ -214,7 +219,7 @@ export default function ServicesPage() {
                       </Badge>
                     </div>
                     <div className="mt-2 flex items-center justify-between text-xs text-gray-400">
-                      <span>{new Date(entry.startedAt).toLocaleTimeString(language === "ar" ? "ar-EG" : "en-US")}</span>
+                      <span>{formatHealthTime(entry.startedAt, language)}</span>
                       <span>{entry.latencyMs}ms</span>
                     </div>
                   </div>
@@ -235,5 +240,15 @@ export default function ServicesPage() {
       )}
     </div>
   )
+}
+
+function formatHealthTimestamp(value: string, language: string) {
+  const locale = language === "ar" ? "ar-EG" : "en-US"
+  return formatDateTimeLocale(value, locale, { dateStyle: "medium", timeStyle: "short" }, value)
+}
+
+function formatHealthTime(value: string, language: string) {
+  const locale = language === "ar" ? "ar-EG" : "en-US"
+  return formatDateTimeLocale(value, locale, { timeStyle: "short" }, value)
 }
 

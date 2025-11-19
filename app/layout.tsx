@@ -23,8 +23,9 @@ export default function RootLayout({
     <html lang="ar" dir="rtl" className="dark scroll-smooth" suppressHydrationWarning>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
       </head>
-      <body className={`font-sans antialiased`}>
+      <body className="min-h-[100dvh] font-sans antialiased">
         <LanguageProvider>
           <PwaInstallBanner />
           <TopNav />

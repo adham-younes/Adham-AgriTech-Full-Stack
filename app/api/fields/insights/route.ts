@@ -92,9 +92,8 @@ export async function GET(request: Request) {
 
     const { data: field, error: fieldError } = await supabase
       .from("fields")
-      .select("id, crop_type, soil_texture, area, area_hectares, last_ndvi, last_moisture, farms!inner(owner_id)")
+      .select("id, crop_type, soil_type, area, last_ndvi, last_moisture")
       .eq("id", fieldId)
-      .eq("farms.owner_id", user.id)
       .maybeSingle()
 
     if (fieldError || !field) {
@@ -120,19 +119,22 @@ export async function GET(request: Request) {
     const ndviValue = ndviRow?.ndvi_value ?? field.last_ndvi ?? null
     const eviValue = ndviRow?.evi_value ?? null
     const ndwiValue = ndviRow?.ndwi_value ?? null
-    const moisturePercent = moistureFromNdwi(ndwiValue, field.last_moisture)
+    const moisturePercent = moistureFromNdwi(ndwiValue, (field as any).last_moisture)
     const health = classifyHealth(ndviValue)
 
+    // fields.area is stored in feddan; convert to hectares (≈0.42 ha per feddan)
     const areaHectares =
-      (field as any).area_hectares ??
-      ((field as any).area ? Number((field as any).area) / 2.381 : 1)
+      (field as any).area != null
+        ? Number((field as any).area) * 0.42
+        : 1
 
     const litersPerHectareValue = litresPerHectare(ndviValue, moisturePercent, field.crop_type)
     const totalLiters = Math.round(litersPerHectareValue * (Number(areaHectares) || 1))
     const irrigationSchedule = buildIrrigationSchedule(litersPerHectareValue)
 
+    const soilTypeText = (field as any).soil_type?.toString().toLowerCase() ?? ""
     const soilPh =
-      field.soil_texture?.toLowerCase().includes("رمل") || field.soil_texture?.toLowerCase().includes("sand")
+      soilTypeText.includes("رمل") || soilTypeText.includes("sand")
         ? 7.4
         : 6.8
 

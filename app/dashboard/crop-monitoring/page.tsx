@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Plus, Loader2, TrendingUp } from "lucide-react"
 import Link from "next/link"
+import { useTranslation } from "@/lib/i18n/use-language"
 
 const SatelliteMap = dynamic(() => import("@/components/satellite-map").then((mod) => mod.SatelliteMap), {
   ssr: false,
@@ -20,15 +21,22 @@ const SatelliteMap = dynamic(() => import("@/components/satellite-map").then((mo
 })
 
 export default function CropMonitoringPage() {
+  const { language, setLanguage } = useTranslation()
   const [monitoring, setMonitoring] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const [lang, setLang] = useState<"ar" | "en">(language === "en" ? "en" : "ar")
   const [activeMonitoring, setActiveMonitoring] = useState<any | null>(null)
 
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   )
+
+  useEffect(() => {
+    if (language === "ar" || language === "en") {
+      setLang(language)
+    }
+  }, [language])
 
   useEffect(() => {
     fetchMonitoring()
@@ -117,7 +125,11 @@ export default function CropMonitoringPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setLang(lang === "ar" ? "en" : "ar")}
+            onClick={() => {
+              const next = lang === "ar" ? "en" : "ar"
+              setLang(next)
+              setLanguage(next)
+            }}
             className="glass-card border-white/10 hover:border-green-500/50 hover:shadow-glow transition-all"
           >
             {lang === "ar" ? "EN" : "ع"}
@@ -195,7 +207,7 @@ export default function CropMonitoringPage() {
                     </p>
                     <p className="text-xs text-gray-500 mt-1">
                       {t[lang].date}:{" "}
-                      {new Date(item.monitoring_date).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-US")}
+                      {formatMonitoringDate(item.monitoring_date, lang)}
                     </p>
                   </div>
 
@@ -241,4 +253,19 @@ export default function CropMonitoringPage() {
       )}
     </div>
   )
+}
+
+function formatMonitoringDate(value: string, language: "ar" | "en") {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  const primaryLocale = language === "ar" ? "ar-EG" : "en-US"
+  try {
+    return date.toLocaleDateString(primaryLocale)
+  } catch {
+    try {
+      return date.toLocaleDateString("en-US")
+    } catch {
+      return value
+    }
+  }
 }

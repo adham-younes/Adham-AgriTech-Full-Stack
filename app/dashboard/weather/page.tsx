@@ -4,17 +4,26 @@ import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Loader2, Cloud, Droplets, Wind, Eye, Gauge, Sun, CloudRain, CloudSnow, CloudDrizzle } from "lucide-react"
+import { useTranslation } from "@/lib/i18n/use-language"
+import { formatWeekdaySafe } from "@/lib/utils/date-safe"
 
 export default function WeatherPage() {
+  const { language, setLanguage } = useTranslation()
   const [weather, setWeather] = useState<any>(null)
   const [forecast, setForecast] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const [lang, setLang] = useState<"ar" | "en">(language === "en" ? "en" : "ar")
   const [location, setLocation] = useState("Cairo,EG")
 
   useEffect(() => {
+    if (language === "ar" || language === "en") {
+      setLang(language)
+    }
+  }, [language])
+
+  useEffect(() => {
     fetchWeather()
-  }, [location])
+  }, [location, lang])
 
   async function fetchWeather() {
     setLoading(true)
@@ -109,7 +118,15 @@ export default function WeatherPage() {
               </option>
             ))}
           </select>
-          <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              const next = lang === "ar" ? "en" : "ar"
+              setLang(next)
+              setLanguage(next)
+            }}
+          >
             {lang === "ar" ? "EN" : "ع"}
           </Button>
         </div>
@@ -183,9 +200,7 @@ export default function WeatherPage() {
                 {forecast.map((day: any, index: number) => (
                   <Card key={index} className="p-4 text-center">
                     <p className="text-sm font-medium mb-2">
-                      {new Date(day.date).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-US", {
-                        weekday: "short",
-                      })}
+                      {formatForecastWeekday(day.date, lang)}
                     </p>
                     <div className="flex justify-center mb-2 text-primary">{getWeatherIcon(day.condition)}</div>
                     <p className="text-xs text-muted-foreground mb-1">{day.condition}</p>
@@ -246,7 +261,12 @@ export default function WeatherPage() {
             {lang === "ar" ? "لا توجد بيانات طقس متاحة" : "No weather data available"}
           </p>
         </Card>
-      )}
+          )}
     </div>
   )
+}
+
+function formatForecastWeekday(value: string, language: "ar" | "en") {
+  const locale = language === "ar" ? "ar-EG" : "en-US"
+  return formatWeekdaySafe(value, locale, "")
 }

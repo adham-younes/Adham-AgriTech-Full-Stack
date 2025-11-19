@@ -14,15 +14,15 @@ jobs:
     name: Test All API Integrations
     runs-on: ubuntu-latest
     env:
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-      INFURA_PROJECT_ID: ${{ secrets.INFURA_PROJECT_ID }}
-      ETHERSCAN_API_KEY: ${{ secrets.ETHERSCAN_API_KEY }}
-      OPENWEATHER_API_KEY: ${{ secrets.OPENWEATHER_API_KEY }}
-      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-      MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
-      COPERNICUS_CLIENT_ID: ${{ secrets.COPERNICUS_CLIENT_ID }}
-      COPERNICUS_SECRET: ${{ secrets.COPERNICUS_SECRET }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://placeholder.supabase.co' }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || 'placeholder-key' }}
+      INFURA_PROJECT_ID: ${{ secrets.INFURA_PROJECT_ID || 'placeholder-project-id' }}
+      ETHERSCAN_API_KEY: ${{ secrets.ETHERSCAN_API_KEY || 'placeholder-key' }}
+      OPENWEATHER_API_KEY: ${{ secrets.OPENWEATHER_API_KEY || 'placeholder-key' }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY || 'placeholder-key' }}
+      MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN || 'placeholder-token' }}
+      COPERNICUS_CLIENT_ID: ${{ secrets.COPERNICUS_CLIENT_ID || 'placeholder-client-id' }}
+      COPERNICUS_SECRET: ${{ secrets.COPERNICUS_SECRET || 'placeholder-secret' }}
     
     steps:
       - name: Checkout repository

@@ -51,7 +51,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center p-3 sm:p-6 bg-black relative overflow-hidden">
+    <div className="flex min-h-[100dvh] w-full items-center justify-center p-3 sm:p-6 bg-black relative overflow-hidden">
       {/* Animated background gradient */}
       <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-primary/10 animate-pulse" />
 
@@ -108,6 +108,14 @@ export default function LoginPage() {
                       dir="ltr"
                       className="bg-white/5 border-white/10 focus:border-primary/50 focus:ring-primary/20 transition-all duration-300 text-sm sm:text-base h-9 sm:h-10"
                     />
+                    <div className="flex justify-end">
+                      <Link
+                        href="/auth/forgot-password"
+                        className="text-[11px] sm:text-xs text-primary hover:text-primary/80 underline underline-offset-4 transition-colors"
+                      >
+                        نسيت كلمة المرور؟
+                      </Link>
+                    </div>
                   </div>
                   {error && (
                     <div className="rounded-lg bg-destructive/20 border border-destructive/30 p-3 text-xs sm:text-sm text-destructive backdrop-blur-sm">

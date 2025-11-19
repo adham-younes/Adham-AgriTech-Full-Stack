@@ -72,7 +72,7 @@ const DEMO_SENSOR_READINGS = {
 }
 
 export default function AgronomyInsightsPage() {
-  const { language } = useTranslation()
+  const { language, setLanguage } = useTranslation()
   const [fields, setFields] = useState<FieldSummary[]>([])
   const [activeFieldId, setActiveFieldId] = useState<string | null>(null)
   const [insights, setInsights] = useState<FieldInsights | null>(null)
@@ -203,11 +203,34 @@ export default function AgronomyInsightsPage() {
     [fields, activeFieldId],
   )
 
+  const activeFieldName =
+    activeField?.name ?? (lang === "ar" ? "الحقل المختار" : "selected field")
+
   const soilMoisture = insights?.soil.moisture_percent ?? 40
   const canopyTemp = insights?.monitoring.temperature_celsius ?? 28
   const canopyScore = useMemo(() => Math.round((soilMoisture / 60) * 100), [soilMoisture])
 
   const sensorReadings = DEMO_SENSOR_READINGS
+
+  const ndviTrends = useMemo(() => {
+    // If we have a current NDVI, build a simple trend around it; else use a static demo series
+    if (insights?.remoteSensing?.ndvi != null) {
+      const current = Number(insights.remoteSensing.ndvi) || 0
+      const clamp = (v: number) => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0))
+      return [
+        { label: t[lang].day(1), value: clamp(current * 0.8) },
+        { label: t[lang].day(2), value: clamp(current * 0.9) },
+        { label: t[lang].day(3), value: clamp(current) },
+        { label: t[lang].day(4), value: clamp(current * 1.05) },
+      ]
+    }
+    return [
+      { label: t[lang].day(1), value: 0.22 },
+      { label: t[lang].day(2), value: 0.28 },
+      { label: t[lang].day(3), value: 0.34 },
+      { label: t[lang].day(4), value: 0.31 },
+    ]
+  }, [insights, lang, t])
 
   const irrigationRecommendation = useMemo(() => {
     if (!insights) {
@@ -225,8 +248,8 @@ export default function AgronomyInsightsPage() {
     const slot = insights.irrigation.schedule.slot
     const base =
       lang === "ar"
-        ? `يوصى بضخ حوالي ${liters.toLocaleString("ar-EG")} لتر للري في ${name} (${freq} - ${slot}).`
-        : `Recommended to apply about ${liters.toLocaleString("en-GB")} liters of irrigation for ${name} (${freq}, ${slot}).`
+        ? `يوصى بضخ حوالي ${formatIrrigationLiters(liters, "ar")} لتر للري في ${name} (${freq} - ${slot}).`
+        : `Recommended to apply about ${formatIrrigationLiters(liters, "en")} liters of irrigation for ${name} (${freq}, ${slot}).`
     return {
       text: `${base} ${lang === "ar" ? insights.irrigation.notes : insights.irrigation.notes}`,
       confidence: 90,
@@ -291,7 +314,15 @@ export default function AgronomyInsightsPage() {
           <p className="text-muted-foreground">{t[lang].subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" className="gap-2" onClick={() => setLang(lang === "ar" ? "en" : "ar")}> 
+          <Button
+            variant="outline"
+            className="gap-2"
+            onClick={() => {
+              const next = lang === "ar" ? "en" : "ar"
+              setLang(next)
+              setLanguage(next)
+            }}
+          >
             {t[lang].langToggle}
           </Button>
           <Button className="gap-2" variant="outline">
@@ -400,7 +431,7 @@ export default function AgronomyInsightsPage() {
               <CloudSunRain className="h-5 w-5 text-primary" />
               {t[lang].wxVeg}
             </CardTitle>
-            <CardDescription>{t[lang].wxVegDesc(activeField.name)}</CardDescription>
+            <CardDescription>{t[lang].wxVegDesc(activeFieldName)}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-end gap-4">
@@ -516,4 +547,16 @@ function StreamList({ data, unit, dayLabel }: { data: number[]; unit: string; da
       ))}
     </div>
   )
+}
+
+function formatIrrigationLiters(value: number, language: "ar" | "en"): string {
+  try {
+    return value.toLocaleString(language === "ar" ? "ar-EG" : "en-GB")
+  } catch {
+    try {
+      return value.toLocaleString("en-GB")
+    } catch {
+      return String(value)
+    }
+  }
 }

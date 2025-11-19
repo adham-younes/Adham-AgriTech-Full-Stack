@@ -81,7 +81,6 @@ export function DashboardSidebar({ user, profile }: SidebarProps) {
   const showPartners = process.env.NEXT_PUBLIC_SHOW_PARTNERS === "true"
   const showAdvanced = process.env.NEXT_PUBLIC_ENABLE_ADVANCED_NAV === "true"
   const advancedSet = new Set([
-    "/dashboard/agronomy-insights",
     "/dashboard/reports",
     "/dashboard/marketplace",
     "/dashboard/forum",

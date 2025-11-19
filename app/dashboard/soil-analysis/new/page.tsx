@@ -14,32 +14,14 @@ import { ArrowLeft, Loader2, Sparkles } from "lucide-react"
 import Link from "next/link"
 import { isFeatureEnabled } from "@/lib/config/feature-flags"
 import { useTranslation } from "@/lib/i18n/use-language"
+import { fetchSatelliteInsights } from "@/lib/client/satellite-insights"
+import type { SatelliteAnalysisResponse } from "@/lib/types/satellite"
 
 type Language = "ar" | "en"
 
-type SatelliteAnalysisResponse = {
-  analysis?: {
-    ph_level?: number | null
-    nitrogen_ppm?: number | null
-    phosphorus_ppm?: number | null
-    potassium_ppm?: number | null
-    organic_matter_percent?: number | null
-    moisture_percent?: number | null
-    summary?: string | null
-    advisory?: string | null
-    recommendations?: string[] | string | null
-    monitoring?: string[] | string | null
-    confidence?: number | null
-  }
-  satellite?: {
-    capturedAt?: string | null
-  }
-  error?: string
-}
-
 export default function NewSoilAnalysisPage() {
   const router = useRouter()
-  const { language } = useTranslation()
+  const { language, setLanguage } = useTranslation()
   const [loading, setLoading] = useState(false)
   const [generatingAI, setGeneratingAI] = useState(false)
   const [fields, setFields] = useState<any[]>([])
@@ -58,7 +40,16 @@ export default function NewSoilAnalysisPage() {
   const [aiRecommendations, setAiRecommendations] = useState("")
   const [satelliteLoading, setSatelliteLoading] = useState(false)
   const [satelliteError, setSatelliteError] = useState<string | null>(null)
-  const [satelliteResultInfo, setSatelliteResultInfo] = useState<{ capturedAt: string | null; confidence: number | null } | null>(null)
+  const [satelliteResultInfo, setSatelliteResultInfo] = useState<
+    | {
+        capturedAt: string | null
+        confidence: number | null
+        ndvi?: number | null
+        soilMoisture?: number | null
+        chlorophyll?: number | null
+      }
+    | null
+  >(null)
   const satelliteAutomationEnabled = isFeatureEnabled("soilAnalysisAutomation")
 
   const supabase = createBrowserClient(
@@ -67,14 +58,14 @@ export default function NewSoilAnalysisPage() {
   )
 
   useEffect(() => {
-    fetchFields()
-  }, [])
-
-  useEffect(() => {
     if (language === "ar" || language === "en") {
       setLang(language)
     }
   }, [language])
+
+  useEffect(() => {
+    fetchFields()
+  }, [])
 
   async function fetchFields() {
     try {
@@ -128,7 +119,16 @@ export default function NewSoilAnalysisPage() {
     if (Number.isNaN(parsed.getTime())) {
       return null
     }
-    return parsed.toLocaleDateString(language === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium" })
+    const primaryLocale = language === "ar" ? "ar-EG" : "en-GB"
+    try {
+      return parsed.toLocaleDateString(primaryLocale, { dateStyle: "medium" })
+    } catch {
+      try {
+        return parsed.toLocaleDateString("en-GB", { dateStyle: "medium" })
+      } catch {
+        return value
+      }
+    }
   }
 
   function formatRecommendations(analysis: SatelliteAnalysisResponse["analysis"]) {
@@ -175,16 +175,9 @@ export default function NewSoilAnalysisPage() {
     setSatelliteResultInfo(null)
     setSatelliteLoading(true)
     try {
-      const response = await fetch("/api/soil-analysis/analyze-from-satellite", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fieldId: formData.field_id, language: lang }),
-        cache: "no-store",
-      })
-
-      const payload: SatelliteAnalysisResponse = await response.json()
-      if (!response.ok) {
-        throw new Error(payload?.error || t[lang].satelliteErrorGeneric)
+      const payload = await fetchSatelliteInsights(formData.field_id, lang)
+      if (!payload) {
+        throw new Error(t[lang].satelliteErrorGeneric)
       }
 
       if (payload.analysis) {
@@ -214,6 +207,9 @@ export default function NewSoilAnalysisPage() {
       setSatelliteResultInfo({
         capturedAt: payload.satellite?.capturedAt ?? null,
         confidence: typeof payload.analysis?.confidence === "number" ? payload.analysis.confidence : null,
+        ndvi: payload.satellite?.ndviValue ?? payload.satellite?.ndviMean ?? null,
+        soilMoisture: payload.satellite?.soilMoisture?.value ?? null,
+        chlorophyll: payload.satellite?.chlorophyll?.value ?? null,
       })
     } catch (error) {
       console.error("[v0] Error running satellite automation:", error)
@@ -291,6 +287,9 @@ export default function NewSoilAnalysisPage() {
       satelliteConfidence: "مستوى الثقة",
       satelliteRecommendationsLabel: "التدخلات المقترحة",
       satelliteMonitoringLabel: "المتابعة خلال الأيام القادمة",
+      satelliteNdvi: "مؤشر NDVI",
+      satelliteMoistureLabel: "رطوبة القمر الصناعي",
+      satelliteChlorophyllLabel: "مؤشر الكلوروفيل",
     },
     en: {
       title: "Add New Soil Analysis",
@@ -322,6 +321,9 @@ export default function NewSoilAnalysisPage() {
       satelliteConfidence: "Confidence",
       satelliteRecommendationsLabel: "Suggested interventions",
       satelliteMonitoringLabel: "Monitoring checklist",
+      satelliteNdvi: "NDVI",
+      satelliteMoistureLabel: "Satellite soil moisture",
+      satelliteChlorophyllLabel: "Chlorophyll index",
     },
   }
 
@@ -352,10 +354,26 @@ export default function NewSoilAnalysisPage() {
           </Link>
           <h1 className="text-3xl font-bold">{t[lang].title}</h1>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            const next = lang === "ar" ? "en" : "ar"
+            setLang(next)
+            setLanguage(next)
+          }}
+        >
           {lang === "ar" ? "EN" : "ع"}
         </Button>
       </div>
+
+      <Card className="mb-2 border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-amber-50">
+        <p>
+          {lang === "ar"
+            ? "تحليل التربة هنا يعتمد أساسًا على قيَم pH وNPK والرطوبة التي تُدخل يدويًا من معمل أو جهاز قياس. بيانات الأقمار الصناعية تُستخدم كعامل مساعد فقط ولا تغني عن التحليل المعملي."
+            : "This soil analysis form is driven primarily by lab or in-field measurements (pH, NPK, moisture) that you enter manually. Satellite data is only used as an optional helper and does not replace proper lab analysis."}
+        </p>
+      </Card>
 
       <Card className="p-6">
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -422,6 +440,32 @@ export default function NewSoilAnalysisPage() {
               {satelliteError && <p className="mt-3 text-sm text-destructive">{satelliteError}</p>}
               {!satelliteError && satelliteInfoText && (
                 <p className="mt-3 text-sm text-muted-foreground">{satelliteInfoText}</p>
+              )}
+              {!satelliteError && satelliteResultInfo && (
+                <div className="mt-4 grid gap-3 text-xs sm:grid-cols-3">
+                  <div className="rounded-md bg-background/80 p-3 shadow-sm">
+                    <p className="text-muted-foreground">{t[lang].satelliteNdvi}</p>
+                    <p className="text-lg font-semibold">
+                      {typeof satelliteResultInfo.ndvi === "number" ? satelliteResultInfo.ndvi.toFixed(2) : "—"}
+                    </p>
+                  </div>
+                  <div className="rounded-md bg-background/80 p-3 shadow-sm">
+                    <p className="text-muted-foreground">{t[lang].satelliteMoistureLabel}</p>
+                    <p className="text-lg font-semibold">
+                      {typeof satelliteResultInfo.soilMoisture === "number"
+                        ? `${satelliteResultInfo.soilMoisture.toFixed(0)}%`
+                        : "—"}
+                    </p>
+                  </div>
+                  <div className="rounded-md bg-background/80 p-3 shadow-sm">
+                    <p className="text-muted-foreground">{t[lang].satelliteChlorophyllLabel}</p>
+                    <p className="text-lg font-semibold">
+                      {typeof satelliteResultInfo.chlorophyll === "number"
+                        ? satelliteResultInfo.chlorophyll.toFixed(2)
+                        : "—"}
+                    </p>
+                  </div>
+                </div>
               )}
             </Card>
           )}

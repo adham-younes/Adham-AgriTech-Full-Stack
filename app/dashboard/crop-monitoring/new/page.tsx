@@ -13,12 +13,14 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, Loader2 } from "lucide-react"
 import Link from "next/link"
+import { useTranslation } from "@/lib/i18n/use-language"
 
 export default function NewCropMonitoringPage() {
   const router = useRouter()
+  const { language, setLanguage } = useTranslation()
   const [loading, setLoading] = useState(false)
   const [fields, setFields] = useState<any[]>([])
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const [lang, setLang] = useState<"ar" | "en">(language === "en" ? "en" : "ar")
   const [formData, setFormData] = useState({
     field_id: "",
     monitoring_date: new Date().toISOString().split("T")[0],
@@ -35,6 +37,12 @@ export default function NewCropMonitoringPage() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   )
+
+  useEffect(() => {
+    if (language === "ar" || language === "en") {
+      setLang(language)
+    }
+  }, [language])
 
   useEffect(() => {
     fetchFields()
@@ -149,7 +157,15 @@ export default function NewCropMonitoringPage() {
           </Link>
           <h1 className="text-3xl font-bold">{t[lang].title}</h1>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            const next = lang === "ar" ? "en" : "ar"
+            setLang(next)
+            setLanguage(next)
+          }}
+        >
           {lang === "ar" ? "EN" : "ع"}
         </Button>
       </div>
@@ -161,7 +177,12 @@ export default function NewCropMonitoringPage() {
               <Label htmlFor="field">{t[lang].field}</Label>
               <Select
                 value={formData.field_id}
-                onValueChange={(value) => setFormData({ ...formData, field_id: value })}
+                onValueChange={(value) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    field_id: value,
+                  }))
+                }
                 required
               >
                 <SelectTrigger>
@@ -183,7 +204,12 @@ export default function NewCropMonitoringPage() {
                 id="date"
                 type="date"
                 value={formData.monitoring_date}
-                onChange={(e) => setFormData({ ...formData, monitoring_date: e.target.value })}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    monitoring_date: e.target.value,
+                  }))
+                }
                 required
               />
             </div>
@@ -193,7 +219,12 @@ export default function NewCropMonitoringPage() {
             <Label htmlFor="health">{t[lang].health}</Label>
             <Select
               value={formData.health_status}
-              onValueChange={(value) => setFormData({ ...formData, health_status: value })}
+              onValueChange={(value) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  health_status: value,
+                }))
+              }
               required
             >
               <SelectTrigger>
@@ -219,7 +250,12 @@ export default function NewCropMonitoringPage() {
                 min="0"
                 max="1"
                 value={formData.ndvi_value}
-                onChange={(e) => setFormData({ ...formData, ndvi_value: e.target.value })}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    ndvi_value: e.target.value,
+                  }))
+                }
                 placeholder="0.75"
               />
             </div>
@@ -233,7 +269,12 @@ export default function NewCropMonitoringPage() {
                 min="0"
                 max="1"
                 value={formData.evi_value}
-                onChange={(e) => setFormData({ ...formData, evi_value: e.target.value })}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    evi_value: e.target.value,
+                  }))
+                }
                 placeholder="0.65"
               />
             </div>
@@ -247,7 +288,12 @@ export default function NewCropMonitoringPage() {
                 min="0"
                 max="1"
                 value={formData.ndwi_value}
-                onChange={(e) => setFormData({ ...formData, ndwi_value: e.target.value })}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    ndwi_value: e.target.value,
+                  }))
+                }
                 placeholder="0.45"
               />
             </div>
@@ -260,7 +306,12 @@ export default function NewCropMonitoringPage() {
               type="number"
               step="0.1"
               value={formData.temperature_celsius}
-              onChange={(e) => setFormData({ ...formData, temperature_celsius: e.target.value })}
+              onChange={(e) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  temperature_celsius: e.target.value,
+                }))
+              }
               placeholder="28.5"
             />
           </div>
@@ -271,7 +322,12 @@ export default function NewCropMonitoringPage() {
               id="satellite"
               type="url"
               value={formData.satellite_image_url}
-              onChange={(e) => setFormData({ ...formData, satellite_image_url: e.target.value })}
+              onChange={(e) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  satellite_image_url: e.target.value,
+                }))
+              }
               placeholder={t[lang].satelliteUrlPlaceholder}
             />
           </div>
@@ -281,7 +337,12 @@ export default function NewCropMonitoringPage() {
             <Textarea
               id="notes"
               value={formData.notes}
-              onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+              onChange={(e) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  notes: e.target.value,
+                }))
+              }
               placeholder={t[lang].notesPlaceholder}
               rows={4}
             />

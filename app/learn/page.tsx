@@ -118,7 +118,7 @@ export default function LearnPage() {
   const content = CONTENT[lang]
 
   return (
-    <main className="min-h-screen bg-background text-foreground">
+    <main className="min-h-[100dvh] bg-background text-foreground">
       <section className="px-6 py-16">
         <div className="mx-auto max-w-5xl">
           <h1 className="mb-2 text-3xl font-bold sm:text-4xl">{content.title}</h1>

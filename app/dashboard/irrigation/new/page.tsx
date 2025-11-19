@@ -13,12 +13,14 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, Loader2 } from "lucide-react"
 import Link from "next/link"
+import { useTranslation } from "@/lib/i18n/use-language"
 
 export default function NewIrrigationSystemPage() {
   const router = useRouter()
+  const { language, setLanguage } = useTranslation()
   const [loading, setLoading] = useState(false)
   const [fields, setFields] = useState<any[]>([])
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const [lang, setLang] = useState<"ar" | "en">(language === "en" ? "en" : "ar")
   const [formData, setFormData] = useState({
     field_id: "",
     irrigation_type: "",
@@ -32,6 +34,12 @@ export default function NewIrrigationSystemPage() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   )
+
+  useEffect(() => {
+    if (language === "ar" || language === "en") {
+      setLang(language)
+    }
+  }, [language])
 
   useEffect(() => {
     fetchFields()
@@ -147,7 +155,15 @@ export default function NewIrrigationSystemPage() {
           </Link>
           <h1 className="text-3xl font-bold">{t[lang].title}</h1>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            const next = lang === "ar" ? "en" : "ar"
+            setLang(next)
+            setLanguage(next)
+          }}
+        >
           {lang === "ar" ? "EN" : "ع"}
         </Button>
       </div>
@@ -158,7 +174,12 @@ export default function NewIrrigationSystemPage() {
             <Label htmlFor="field">{t[lang].field}</Label>
             <Select
               value={formData.field_id}
-              onValueChange={(value) => setFormData({ ...formData, field_id: value })}
+              onValueChange={(value) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  field_id: value,
+                }))
+              }
               required
             >
               <SelectTrigger>
@@ -179,7 +200,12 @@ export default function NewIrrigationSystemPage() {
               <Label htmlFor="type">{t[lang].type}</Label>
               <Select
                 value={formData.irrigation_type}
-                onValueChange={(value) => setFormData({ ...formData, irrigation_type: value })}
+                onValueChange={(value) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    irrigation_type: value,
+                  }))
+                }
                 required
               >
                 <SelectTrigger>
@@ -198,7 +224,12 @@ export default function NewIrrigationSystemPage() {
               <Label htmlFor="status">{t[lang].status}</Label>
               <Select
                 value={formData.status}
-                onValueChange={(value) => setFormData({ ...formData, status: value })}
+                onValueChange={(value) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    status: value,
+                  }))
+                }
                 required
               >
                 <SelectTrigger>
@@ -221,7 +252,12 @@ export default function NewIrrigationSystemPage() {
               type="number"
               step="0.1"
               value={formData.flow_rate_lpm}
-              onChange={(e) => setFormData({ ...formData, flow_rate_lpm: e.target.value })}
+              onChange={(e) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  flow_rate_lpm: e.target.value,
+                }))
+              }
               placeholder={t[lang].flowRatePlaceholder}
             />
           </div>
@@ -231,7 +267,12 @@ export default function NewIrrigationSystemPage() {
             <Input
               id="schedule"
               value={formData.schedule}
-              onChange={(e) => setFormData({ ...formData, schedule: e.target.value })}
+              onChange={(e) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  schedule: e.target.value,
+                }))
+              }
               placeholder={t[lang].schedulePlaceholder}
             />
           </div>
@@ -241,7 +282,12 @@ export default function NewIrrigationSystemPage() {
             <Textarea
               id="notes"
               value={formData.notes}
-              onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+              onChange={(e) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  notes: e.target.value,
+                }))
+              }
               placeholder={t[lang].notesPlaceholder}
               rows={4}
             />

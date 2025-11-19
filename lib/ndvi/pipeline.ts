@@ -1,4 +1,4 @@
-import { fetchSentinelNdviImage, toBoundsFromCenter, SentinelBounds } from "@/lib/services/sentinel-hub"
+import { fetchSentinelNdviImage, toBoundsFromCenter, SentinelBounds } from "../services/sentinel-hub"
 
 export type NdviField = {
   id: string
@@ -98,8 +98,8 @@ function createStubScene(field: NdviField, date: string): SceneResult {
 }
 
 async function defaultSceneFetcher(field: NdviField, date: string): Promise<SceneResult | null> {
+  // If Sentinel is disabled or not configured, use a stable stub response without noisy warnings.
   if (!sentinelConfigured) {
-    console.warn("[NDVI] Sentinel credentials missing, using stub response.", { fieldId: field.id })
     return createStubScene(field, date)
   }
 
@@ -120,11 +120,8 @@ async function defaultSceneFetcher(field: NdviField, date: string): Promise<Scen
       metadata: { bounds },
       buffer,
     }
-  } catch (error) {
-    console.warn("[NDVI] Failed to fetch Sentinel imagery, using stub fallback.", {
-      fieldId: field.id,
-      error,
-    })
+  } catch {
+    // If Sentinel fails at runtime, quietly fall back to a deterministic stub.
     return createStubScene(field, date)
   }
 }

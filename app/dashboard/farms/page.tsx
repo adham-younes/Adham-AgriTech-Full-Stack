@@ -6,16 +6,24 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Plus, MapPin, Loader2 } from "lucide-react"
 import Link from "next/link"
+import { useTranslation } from "@/lib/i18n/use-language"
 
 export default function FarmsPage() {
+  const { language, setLanguage } = useTranslation()
   const [farms, setFarms] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const [lang, setLang] = useState<"ar" | "en">(language === "en" ? "en" : "ar")
 
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   )
+
+  useEffect(() => {
+    if (language === "ar" || language === "en") {
+      setLang(language)
+    }
+  }, [language])
 
   useEffect(() => {
     fetchFarms()
@@ -98,7 +106,11 @@ export default function FarmsPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setLang(lang === "ar" ? "en" : "ar")}
+            onClick={() => {
+              const next = lang === "ar" ? "en" : "ar"
+              setLang(next)
+              setLanguage(next)
+            }}
             className="glass-card border-white/10 hover:border-green-500/50 hover:shadow-glow transition-all"
           >
             {lang === "ar" ? "EN" : "ع"}

@@ -336,7 +336,7 @@ export default function CropMonitoringLivePage() {
                       </span>
                       <span>
                         {field.latestMonitoring?.monitoring_date
-                          ? new Date(field.latestMonitoring.monitoring_date).toLocaleDateString("ar-EG")
+                          ? formatMonitoringDateShort(field.latestMonitoring.monitoring_date)
                           : "لم يتم القياس"}
                       </span>
                     </div>
@@ -400,7 +400,7 @@ export default function CropMonitoringLivePage() {
                         label="آخر قياس"
                         value={
                           selectedField.latestMonitoring?.monitoring_date
-                            ? new Date(selectedField.latestMonitoring.monitoring_date).toLocaleDateString("ar-EG")
+                            ? formatMonitoringDateShort(selectedField.latestMonitoring.monitoring_date)
                             : "—"
                         }
                       />
@@ -530,4 +530,18 @@ function MetricRow({ label, value }: { label: string; value: string }) {
       <span className="font-semibold text-white">{value}</span>
     </div>
   )
+}
+
+function formatMonitoringDateShort(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  try {
+    return date.toLocaleDateString("ar-EG")
+  } catch {
+    try {
+      return date.toLocaleDateString("en-US")
+    } catch {
+      return value
+    }
+  }
 }

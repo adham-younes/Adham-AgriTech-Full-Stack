@@ -1,21 +1,31 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useEffect, useState } from "react"
 import { createBrowserClient } from "@supabase/ssr"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Plus, Loader2 } from "lucide-react"
 import Link from "next/link"
+import { useTranslation } from "@/lib/i18n/use-language"
+import { formatDateTimeLocale } from "@/lib/utils/date"
 
 export default function FieldsPage() {
+  const { language, setLanguage } = useTranslation()
   const [fields, setFields] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const [lang, setLang] = useState<"ar" | "en">(language === "en" ? "en" : "ar")
+  const [filterCritical, setFilterCritical] = useState(false)
 
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   )
+
+  useEffect(() => {
+    if (language === "ar" || language === "en") {
+      setLang(language)
+    }
+  }, [language])
 
   useEffect(() => {
     fetchFields()
@@ -49,6 +59,7 @@ export default function FieldsPage() {
       ndvi: "مؤشر NDVI",
       moisture: "رطوبة المحصول",
       lastReading: "آخر قراءة",
+      criticalOnly: "الحالات الحرجة",
     },
     en: {
       title: "Fields",
@@ -61,15 +72,57 @@ export default function FieldsPage() {
       ndvi: "NDVI",
       moisture: "Crop moisture",
       lastReading: "Last reading",
+      criticalOnly: "Critical only",
     },
-  }
+  } as const
+
+  const parseMaybeNumber = (value: unknown) =>
+    typeof value === "string"
+      ? Number.parseFloat(value)
+      : typeof value === "number"
+        ? value
+        : null
+
+  const decoratedFields = fields.map((field) => {
+    const ndvi = parseMaybeNumber((field as any).last_ndvi ?? (field as any).ndvi_score)
+    const moisture = parseMaybeNumber((field as any).last_moisture ?? (field as any).moisture_index)
+    const heat = parseMaybeNumber((field as any).last_temperature ?? (field as any).temperature_c)
+    const critical =
+      (ndvi != null && ndvi < 0.3) || (moisture != null && moisture < 25) || (heat != null && heat > 36)
+    const badgeColor =
+      ndvi == null
+        ? "bg-slate-600"
+        : ndvi < 0.3
+          ? "bg-red-600"
+          : ndvi < 0.4
+            ? "bg-amber-500"
+            : "bg-emerald-600"
+    return { ...field, ndvi, moisture, heat, critical, badgeColor }
+  })
+
+  const visibleFields = filterCritical ? decoratedFields.filter((f) => f.critical) : decoratedFields
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold">{t[lang].title}</h1>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+          <Button
+            variant={filterCritical ? "default" : "outline"}
+            size="sm"
+            onClick={() => setFilterCritical((v) => !v)}
+          >
+            {t[lang].criticalOnly}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              const next = lang === "ar" ? "en" : "ar"
+              setLang(next)
+              setLanguage(next)
+            }}
+          >
             {lang === "ar" ? "EN" : "ع"}
           </Button>
           <Link href="/dashboard/fields/new">
@@ -85,7 +138,7 @@ export default function FieldsPage() {
         <div className="flex items-center justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
-      ) : fields.length === 0 ? (
+      ) : visibleFields.length === 0 ? (
         <Card className="p-12 text-center">
           <div className="mx-auto max-w-md space-y-4">
             <h3 className="text-xl font-semibold">{t[lang].noFields}</h3>
@@ -100,43 +153,41 @@ export default function FieldsPage() {
         </Card>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {fields.map((field) => {
-            const parseMaybeNumber = (value: unknown) =>
-              typeof value === "string"
-                ? Number.parseFloat(value)
-                : typeof value === "number"
-                  ? value
-                  : null
-
+          {visibleFields.map((field) => {
             const displayArea = (() => {
               const feddan = parseMaybeNumber(field.area)
               return feddan != null ? feddan.toFixed(2) : "--"
             })()
 
             const displayNdvi = (() => {
-              const ndvi = parseMaybeNumber((field as any).last_ndvi ?? (field as any).ndvi_score)
+              const ndvi = field.ndvi
               return ndvi != null ? ndvi.toFixed(2) : "--"
             })()
 
             const displayMoisture = (() => {
-              const moisture = parseMaybeNumber((field as any).last_moisture ?? (field as any).moisture_index)
+              const moisture = field.moisture
               return moisture != null ? `${moisture.toFixed(1)}%` : "--"
             })()
 
             const displayLastReading = (() => {
               const ts = (field as any).last_reading_at
               if (!ts) return "--"
-              const d = new Date(ts)
-              if (Number.isNaN(d.getTime())) return "--"
-              return d.toLocaleString(lang === "ar" ? "ar-EG" : "en-US", {
-                dateStyle: "short",
-                timeStyle: "short",
-              })
+              const formatted = formatDateTimeLocale(
+                ts,
+                lang === "ar" ? "ar-EG" : "en-US",
+                { dateStyle: "short", timeStyle: "short" },
+                "--",
+              )
+              return formatted || "--"
             })()
 
             return (
               <Link key={field.id} href={`/dashboard/fields/${field.id}`}>
-                <Card className="p-6 hover:border-primary transition-colors cursor-pointer">
+                <Card className="relative p-6 hover:border-primary transition-colors cursor-pointer">
+                  <span
+                    className={`absolute right-4 top-4 h-2 w-2 rounded-full ${field.badgeColor}`}
+                    title={field.ndvi != null ? `NDVI ${field.ndvi.toFixed(2)}` : "NDVI --"}
+                  />
                   <div className="space-y-4">
                     <div>
                       <h3 className="text-xl font-semibold mb-1">{field.name}</h3>

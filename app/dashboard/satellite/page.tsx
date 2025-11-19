@@ -2,16 +2,21 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { createBrowserClient } from "@supabase/ssr"
-import { Activity, Droplets, Leaf, LineChart, Download, Eye } from "lucide-react"
+import { Activity, Droplets, Leaf, LineChart, Download, Eye, Loader2 } from "lucide-react"
 import Link from "next/link"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { FarmAnalyticsMap, type FarmAnalyticsFeature } from "@/components/maps/farm-analytics-map"
-import { AdvancedSatelliteDashboard } from "@/components/advanced-satellite-dashboard"
 import { useTranslation } from "@/lib/i18n/use-language"
 import { eosdaPublicConfig } from "@/lib/config/eosda"
+import { trackUsageEvent } from "@/lib/analytics"
+import { DEFAULT_PLAN_ID } from "@/lib/domain/types/billing"
+import { formatDateLocale, formatDateTimeLocale } from "@/lib/utils/date"
+import { isFeatureEnabled } from "@/lib/config/feature-flags"
+import { fetchSatelliteInsights } from "@/lib/client/satellite-insights"
+import type { SatelliteAnalysisResponse } from "@/lib/types/satellite"
 
 const FEDDAN_PER_HECTARE = 2.381
 const FEDDAN_IN_SQUARE_METERS = 4200
@@ -211,6 +216,11 @@ export default function SatellitePage() {
   const [ndviHistory, setNdviHistory] = useState<NdviHistoryPoint[]>([])
   const [moistureHistory, setMoistureHistory] = useState<NdviHistoryPoint[]>([])
   const [diseaseRisk, setDiseaseRisk] = useState<{ level: "low" | "medium" | "high"; score: number } | null>(null)
+  const satelliteAutomationEnabled = isFeatureEnabled("soilAnalysisAutomation")
+  const [satelliteInsight, setSatelliteInsight] = useState<SatelliteAnalysisResponse | null>(null)
+  const [satelliteInsightLoading, setSatelliteInsightLoading] = useState(false)
+  const [satelliteInsightError, setSatelliteInsightError] = useState<string | null>(null)
+  const [snapshotRefreshToken, setSnapshotRefreshToken] = useState(0)
 
   const supabase = useMemo(() => {
     try {
@@ -223,6 +233,35 @@ export default function SatellitePage() {
       return null
     }
   }, [])
+
+  useEffect(() => {
+    if (!supabase) return
+    let cancelled = false
+
+    async function trackView() {
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser()
+        if (!user || cancelled) return
+
+        await trackUsageEvent({
+          userId: user.id,
+          featureId: "satellite.map",
+          action: "view",
+          planId: DEFAULT_PLAN_ID,
+        })
+      } catch {
+        // Analytics must be non-blocking.
+      }
+    }
+
+    void trackView()
+
+    return () => {
+      cancelled = true
+    }
+  }, [supabase])
 
   useEffect(() => {
     if (!supabase) {
@@ -377,6 +416,48 @@ export default function SatellitePage() {
   }, [fields])
 
   useEffect(() => {
+    if (!satelliteAutomationEnabled || !selectedFieldId) {
+      setSatelliteInsight(null)
+      setSatelliteInsightError(null)
+      setSatelliteInsightLoading(false)
+      return
+    }
+
+    let cancelled = false
+    async function loadSatelliteSnapshot() {
+      setSatelliteInsightLoading(true)
+      setSatelliteInsightError(null)
+      try {
+        const payload = await fetchSatelliteInsights(selectedFieldId, language === "en" ? "en" : "ar")
+        if (!cancelled) {
+          if (!payload) throw new Error("Satellite snapshot unavailable")
+          setSatelliteInsight(payload)
+        }
+      } catch (error) {
+        if (!cancelled) {
+          const message =
+            error instanceof Error && error.message
+              ? error.message
+              : language === "ar"
+                ? "تعذر تحميل قراءة القمر الصناعي"
+                : "Unable to load satellite snapshot"
+          setSatelliteInsightError(message)
+          setSatelliteInsight(null)
+        }
+      } finally {
+        if (!cancelled) {
+          setSatelliteInsightLoading(false)
+        }
+      }
+    }
+
+    void loadSatelliteSnapshot()
+    return () => {
+      cancelled = true
+    }
+  }, [selectedFieldId, language, satelliteAutomationEnabled, snapshotRefreshToken])
+
+  useEffect(() => {
     if (!supabase || !selectedFieldId) {
       setNdviHistory([])
       setMoistureHistory([])
@@ -473,9 +554,16 @@ export default function SatellitePage() {
       (fields.reduce((acc, field) => acc + (field.health ?? 0.55), 0) / totalFields) * 100,
     )
     const totalAreaValue = fields.reduce((acc, field) => acc + (field.areaFeddan ?? 0), 0)
-    const totalArea = totalAreaValue.toLocaleString(language === "ar" ? "ar-EG" : "en-US", {
-      maximumFractionDigits: 1,
-    })
+    let totalArea: string
+    try {
+      totalArea = totalAreaValue.toLocaleString(language === "ar" ? "ar-EG" : "en-US", {
+        maximumFractionDigits: 1,
+      })
+    } catch {
+      totalArea = totalAreaValue.toLocaleString("en-US", {
+        maximumFractionDigits: 1,
+      })
+    }
     return { totalFields, averageHealth, totalArea }
   }, [fields, language])
 
@@ -486,13 +574,7 @@ export default function SatellitePage() {
 
   const formattedCaptureDate =
     selectedField?.lastUpdated != null
-      ? new Date(selectedField.lastUpdated).toLocaleString(
-          language === "ar" ? "ar-EG" : "en-US",
-          {
-            dateStyle: "medium",
-            timeStyle: "short",
-          },
-        )
+      ? formatCaptureDate(selectedField.lastUpdated, language)
       : null
 
   const chlorophyllHistory = useMemo(
@@ -505,12 +587,8 @@ export default function SatellitePage() {
   )
 
   function formatShortDate(value: string): string {
-    const d = new Date(value)
-    if (Number.isNaN(d.getTime())) return ""
-    return d.toLocaleDateString(language === "ar" ? "ar-EG" : "en-US", {
-      month: "short",
-      day: "numeric",
-    })
+    const locale = language === "ar" ? "ar-EG" : "en-US"
+    return formatDateLocale(value, locale, { month: "short", day: "numeric" }, "")
   }
 
   function Sparkline({ points }: { points: NdviHistoryPoint[] }) {
@@ -550,50 +628,9 @@ export default function SatellitePage() {
     )
   }
 
-  function formatShortDate(value: string): string {
-    const d = new Date(value)
-    if (Number.isNaN(d.getTime())) return ""
-    return d.toLocaleDateString(language === "ar" ? "ar-EG" : "en-US", {
-      month: "short",
-      day: "numeric",
-    })
-  }
-
-  function Sparkline({ points }: { points: NdviHistoryPoint[] }) {
-    if (!points.length) {
-      return (
-        <p className="text-xs text-gray-500">
-          {language === "ar" ? "لا توجد قراءات تاريخية حتى الآن" : "No historical readings yet"}
-        </p>
-      )
-    }
-    const values = points.map((p) => p.value)
-    const min = Math.min(...values)
-    const max = Math.max(...values)
-    const span = max - min || 1
-
-    return (
-      <div className="space-y-1">
-        <div className="flex items-end gap-[3px] h-16">
-          {points.map((point, index) => {
-            const norm = (point.value - min) / span
-            const height = Math.max(0.15, norm) * 100
-            return (
-              <div key={`${point.date}-${index}`} className="flex-1 rounded-full bg-emerald-900/30">
-                <div
-                  className="w-full rounded-full bg-gradient-to-t from-emerald-500 via-lime-400 to-emerald-300"
-                  style={{ height: `${height}%` }}
-                />
-              </div>
-            )
-          })}
-        </div>
-        <div className="flex justify-between text-[10px] text-gray-400">
-          <span>{formatShortDate(points[0].date)}</span>
-          <span>{formatShortDate(points[points.length - 1].date)}</span>
-        </div>
-      </div>
-    )
+  function formatCaptureDate(value: string, languageCode: string): string {
+    const locale = languageCode === "ar" ? "ar-EG" : "en-US"
+    return formatDateTimeLocale(value, locale, { dateStyle: "medium", timeStyle: "short" }, "")
   }
 
   return (
@@ -742,6 +779,91 @@ export default function SatellitePage() {
                       </span>
                     </div>
                   </div>
+                  {satelliteAutomationEnabled && (
+                    <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <p className="text-xs font-semibold text-emerald-100">
+                          {language === "ar" ? "قراءة EOSDA المباشرة" : "EOSDA satellite snapshot"}
+                        </p>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 border-emerald-500/40 bg-transparent text-xs text-emerald-100"
+                          disabled={satelliteInsightLoading || !selectedFieldId}
+                          onClick={() => selectedFieldId && setSnapshotRefreshToken((token) => token + 1)}
+                        >
+                          {satelliteInsightLoading ? (
+                            <span className="flex items-center gap-1">
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                              {language === "ar" ? "تحميل..." : "Loading..."}
+                            </span>
+                          ) : (
+                            language === "ar" ? "تحديث" : "Refresh"
+                          )}
+                        </Button>
+                      </div>
+                      {satelliteInsightError && (
+                        <p className="text-xs text-amber-200">{satelliteInsightError}</p>
+                      )}
+                      {!satelliteInsightError && !satelliteInsight && (
+                        <p className="text-xs text-emerald-100/80">
+                          {satelliteInsightLoading
+                            ? language === "ar"
+                              ? "جاري تحميل قراءة القمر الصناعي..."
+                              : "Fetching satellite snapshot..."
+                            : language === "ar"
+                              ? "لم يتم استلام القراءة بعد"
+                              : "No satellite reading yet."}
+                        </p>
+                      )}
+                      {satelliteInsight && (
+                        <div className="space-y-3">
+                          <div className="grid gap-3 text-sm sm:grid-cols-3">
+                            <div>
+                              <p className="text-emerald-200/80 text-xs">NDVI</p>
+                              <p className="text-lg font-semibold text-white">
+                                {typeof satelliteInsight.satellite?.ndviValue === "number"
+                                  ? satelliteInsight.satellite.ndviValue.toFixed(2)
+                                  : typeof satelliteInsight.satellite?.ndviMean === "number"
+                                    ? satelliteInsight.satellite.ndviMean.toFixed(2)
+                                    : "—"}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-emerald-200/80 text-xs">
+                                {language === "ar" ? "رطوبة" : "Moisture"}
+                              </p>
+                              <p className="text-lg font-semibold text-white">
+                                {typeof satelliteInsight.satellite?.soilMoisture?.value === "number"
+                                  ? `${Math.round(satelliteInsight.satellite.soilMoisture.value)}%`
+                                  : "—"}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-emerald-200/80 text-xs">
+                                {language === "ar" ? "كلوروفيل" : "Chlorophyll"}
+                              </p>
+                              <p className="text-lg font-semibold text-white">
+                                {typeof satelliteInsight.satellite?.chlorophyll?.value === "number"
+                                  ? satelliteInsight.satellite.chlorophyll.value.toFixed(2)
+                                  : "—"}
+                              </p>
+                            </div>
+                          </div>
+                          {typeof satelliteInsight.analysis?.confidence === "number" && (
+                            <p className="text-xs text-emerald-100">
+                              {language === "ar" ? "الثقة" : "Confidence"}: {Math.round(satelliteInsight.analysis.confidence * 100)}%
+                            </p>
+                          )}
+                          {satelliteInsight.analysis?.summary && (
+                            <p className="text-xs text-emerald-100/80">
+                              {satelliteInsight.analysis.summary}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
                   <div className="mt-3 space-y-3">
                     <div>
                       <p className="text-xs text-emerald-200">
@@ -875,10 +997,6 @@ export default function SatellitePage() {
           </div>
         </CardContent>
       </Card>
-
-      <section className="mt-4">
-        <AdvancedSatelliteDashboard />
-      </section>
     </div>
   )
 }

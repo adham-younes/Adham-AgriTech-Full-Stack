@@ -207,21 +207,23 @@ export function FarmAnalyticsMap({
         type: "fill-extrusion",
         source: "farm-fields",
         paint: {
+          // أخضر بالكامل مع تدرج بسيط حسب NDVI
           "fill-extrusion-color": [
             "interpolate",
             ["linear"],
             ["get", "ndvi"],
-            0.35,
-            "#f97316",
+            0.3,
+            "#bbf7d0", // أخضر فاتح
             0.55,
-            "#facc15",
+            "#4ade80", // أخضر متوسط
             0.7,
-            "#84cc16",
+            "#22c55e", // أخضر ساطع
             0.9,
-            "#22c55e",
+            "#166534", // أخضر داكن
           ],
-          "fill-extrusion-height": ["*", ["get", "yield"], 6],
-          "fill-extrusion-opacity": 0.82,
+          // تقليل الارتفاع بشكل كبير حتى لا يظهر كمكعب ضخم
+          "fill-extrusion-height": ["*", ["get", "yield"], 1],
+          "fill-extrusion-opacity": 0.9,
         },
       })
     }

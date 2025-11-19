@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server"
-import { generateText } from "ai"
-
 import { isFeatureEnabled } from "@/lib/config/feature-flags"
 import {
   fetchEOSDANDVI,
   fetchEOSDAWeatherSnapshots,
-  isEOSDAConfigured,
+  fetchEOSDAChlorophyll,
+  fetchEOSDASoilMoisture,
+  type EOSDANDVIResponse,
+  type EOSDAIndexSample,
   type EOSDAWeatherSnapshot,
 } from "@/lib/services/eosda"
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server"
-import { aiProviderRegistry } from "@/lib/ai/provider-registry"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -43,6 +43,31 @@ interface FieldRecord {
   } | null
 }
 
+interface CachedSatelliteSnapshot {
+  ndviPayload: EOSDANDVIResponse | null
+  weatherSnapshots: EOSDAWeatherSnapshot[]
+  chlorophyllSample: EOSDAIndexSample | null
+  soilMoistureSample: EOSDAIndexSample | null
+  generatedAt: string
+}
+
+interface SatelliteCacheEntry {
+  value: CachedSatelliteSnapshot
+  expiresAt: number
+}
+
+const SATELLITE_CACHE_TTL_MS = 15 * 60 * 1000
+
+function getSatelliteCacheStore() {
+  const globalScope = globalThis as typeof globalThis & { __soilAutomationCache?: Map<string, SatelliteCacheEntry> }
+  if (!globalScope.__soilAutomationCache) {
+    globalScope.__soilAutomationCache = new Map<string, SatelliteCacheEntry>()
+  }
+  return globalScope.__soilAutomationCache
+}
+
+const satelliteCacheStore = getSatelliteCacheStore()
+
 function featureDisabledResponse() {
   return NextResponse.json(
     {
@@ -52,6 +77,17 @@ function featureDisabledResponse() {
     },
     { status: 503 },
   )
+}
+
+async function getCachedSatelliteSnapshot(cacheKey: string, loader: () => Promise<CachedSatelliteSnapshot>) {
+  const cached = satelliteCacheStore.get(cacheKey)
+  if (cached && cached.expiresAt > Date.now()) {
+    return { snapshot: cached.value, cacheHit: true }
+  }
+
+  const freshValue = await loader()
+  satelliteCacheStore.set(cacheKey, { value: freshValue, expiresAt: Date.now() + SATELLITE_CACHE_TTL_MS })
+  return { snapshot: freshValue, cacheHit: false }
 }
 
 export async function POST(request: Request) {
@@ -100,78 +136,85 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Field not found" }, { status: 404 })
     }
 
-    const center = resolveFieldCoordinates(field as FieldRecord)
+    const center = resolveFieldCoordinates(field as unknown as FieldRecord)
     if (!center) {
       return NextResponse.json({ error: "Field is missing valid coordinates" }, { status: 422 })
     }
 
     const endDate = new Date()
     const startDate = new Date(endDate.getTime() - ndviWindowDays * 24 * 60 * 60 * 1000)
+    const cacheKey = `${fieldId}:${ndviWindowDays}`
 
-    const [ndviResult, weatherResult] = await Promise.allSettled([
-      fetchEOSDANDVI({ center, startDate, endDate }),
-      fetchEOSDAWeatherSnapshots({ latitude: center.latitude, longitude: center.longitude, hours: 48 }),
-    ])
-
-    if (ndviResult.status === "rejected") {
-      console.error("[Soil Automation] NDVI fetch failed:", ndviResult.reason)
-      return NextResponse.json({ error: "Unable to fetch NDVI data from EOSDA" }, { status: 502 })
+    let cacheResult
+    try {
+      cacheResult = await getCachedSatelliteSnapshot(cacheKey, () =>
+        loadSatelliteSnapshot({ center, startDate, endDate }),
+      )
+    } catch (loadError) {
+      console.error("[Soil Automation] Satellite snapshot failed:", loadError)
+      return NextResponse.json({ error: "Unable to fetch EOSDA metrics" }, { status: 502 })
     }
 
-    const ndviPayload = ndviResult.value ?? null
-    const weatherSnapshots = weatherResult.status === "fulfilled" ? weatherResult.value ?? [] : []
-    if (weatherResult.status === "rejected") {
-      console.warn("[Soil Automation] Weather fetch failed:", weatherResult.reason)
-    }
+    const { snapshot, cacheHit } = cacheResult
+
+    const ndviPayload = snapshot.ndviPayload ?? null
+    const weatherSnapshots = snapshot.weatherSnapshots ?? []
+    const chlorophyllSample = snapshot.chlorophyllSample ?? null
+    const soilMoistureSample = snapshot.soilMoistureSample ?? null
 
     const ndviValue = typeof ndviPayload?.ndvi_value === "number" ? ndviPayload.ndvi_value : null
     const ndviMean = typeof ndviPayload?.statistics?.mean === "number" ? ndviPayload.statistics.mean : null
     const ndviDate = ndviPayload?.date ?? null
     const weatherSummary = summariseWeather(weatherSnapshots)
 
-    const nitrogenEstimate = calculateNitrogenFromNDVI(ndviValue)
-    const moistureEstimate = typeof weatherSummary?.latest?.humidity === "number" ? weatherSummary.latest.humidity : null
+    const chlorophyllValue =
+      typeof chlorophyllSample?.value === "number" ? Number(chlorophyllSample.value.toFixed(2)) : null
+    const soilMoistureRaw =
+      typeof soilMoistureSample?.value === "number" ? Number(soilMoistureSample.value.toFixed(3)) : null
+    const soilMoisturePercent =
+      soilMoistureRaw == null
+        ? null
+        : soilMoistureRaw > 1
+          ? clampNumber(soilMoistureRaw, 5, 100)
+          : clampNumber(Math.round(soilMoistureRaw * 100), 5, 100)
 
-    const estimationPrompt = buildEstimationPrompt({
+    const nutrientEstimates = deriveNutrientEstimates({
+      ndvi: ndviValue ?? ndviMean,
+      chlorophyll: chlorophyllValue,
+      soilMoisturePercent,
+      crop: field.crop_type ?? undefined,
+    })
+
+    const agronomySummary = buildSatelliteSummary({
       language,
-      field: field as FieldRecord,
-      ndviValue,
-      ndviMean,
+      ndvi: ndviValue ?? ndviMean,
+      chlorophyll: chlorophyllValue,
+      moisturePercent: soilMoisturePercent,
+      crop: field.crop_type ?? undefined,
+    })
+
+    const interventions = buildSatelliteRecommendations({
+      language,
+      moisturePercent: soilMoisturePercent,
+      chlorophyll: chlorophyllValue,
+      ndvi: ndviValue,
+      crop: field.crop_type ?? undefined,
       weather: weatherSummary,
     })
 
-    const estimationCall = await callModelWithFallback(estimationPrompt, { temperature: 0.2, maxOutputTokens: 400 })
-    const estimatedValues = parseEstimationPayload(estimationCall.text)
-
-    if (!estimatedValues) {
-      console.warn("[Soil Automation] Unable to parse estimation response:", estimationCall.text)
-    }
-
-    const resolvedValues = {
-      ph: clampNumber(estimatedValues?.ph ?? 6.7, 4.5, 8.5),
-      phosphorus: clampNumber(estimatedValues?.phosphorus ?? 25, 5, 80),
-      potassium: clampNumber(estimatedValues?.potassium ?? 180, 50, 400),
-      organicMatter: clampNumber(estimatedValues?.organicMatter ?? 2.8, 0.5, 8),
-      moisturePercent: clampNumber(estimatedValues?.moisturePercent ?? moistureEstimate ?? 55, 10, 100),
-      summary: estimatedValues?.summary ?? null,
-    }
-
-    const recommendationPrompt = buildRecommendationPrompt({
+    const monitoringChecklist = buildMonitoringChecklist({
       language,
-      field: field as FieldRecord,
-      ndviValue,
+      moisturePercent: soilMoisturePercent,
+      chlorophyll: chlorophyllValue,
+      ndvi: ndviValue,
+    })
+
+    const confidenceScore = calculateConfidence({
+      ndvi: ndviValue ?? ndviMean,
+      soilMoisturePercent,
+      chlorophyll: chlorophyllValue,
       weather: weatherSummary,
-      nutrients: resolvedValues,
-      nitrogen: nitrogenEstimate,
     })
-
-    const recommendationCall = await callModelWithFallback(recommendationPrompt, {
-      temperature: 0.65,
-      maxOutputTokens: 700,
-    })
-    const recommendationPayload = parseRecommendationsPayload(recommendationCall.text)
-
-    const confidenceScore = calculateConfidence(ndviValue, weatherSummary?.latest ?? null)
 
     const responseBody = {
       field: {
@@ -185,40 +228,45 @@ export async function POST(request: Request) {
       satellite: {
         ndviValue,
         ndviMean,
-        capturedAt: ndviDate,
+        chlorophyll: {
+          value: chlorophyllValue,
+          capturedAt: chlorophyllSample?.date ?? null,
+          mapUrl: chlorophyllSample?.mapUrl ?? null,
+        },
+        soilMoisture: {
+          value: soilMoisturePercent,
+          capturedAt: soilMoistureSample?.date ?? null,
+          sourceRaw: soilMoistureRaw,
+        },
+        capturedAt: ndviDate ?? snapshot.generatedAt,
         imageUrl: ndviPayload?.url ?? null,
         statistics: ndviPayload?.statistics ?? null,
       },
       weather: weatherSummary,
       analysis: {
-        ph_level: resolvedValues.ph,
-        nitrogen_ppm: nitrogenEstimate,
-        phosphorus_ppm: resolvedValues.phosphorus,
-        potassium_ppm: resolvedValues.potassium,
-        organic_matter_percent: resolvedValues.organicMatter,
-        moisture_percent: resolvedValues.moisturePercent,
-        summary: resolvedValues.summary,
-        recommendations: recommendationPayload?.interventions ?? recommendationPayload?.raw ?? [],
-        monitoring: recommendationPayload?.monitoring ?? [],
-        advisory: recommendationPayload?.summary ?? null,
+        ph_level: nutrientEstimates.ph,
+        nitrogen_ppm: nutrientEstimates.nitrogen,
+        phosphorus_ppm: nutrientEstimates.phosphorus,
+        potassium_ppm: nutrientEstimates.potassium,
+        organic_matter_percent: nutrientEstimates.organicMatter,
+        moisture_percent: nutrientEstimates.moisturePercent,
+        chlorophyll_index: chlorophyllValue,
+        summary: agronomySummary,
+        recommendations: interventions,
+        monitoring: monitoringChecklist,
+        advisory: null,
         confidence: confidenceScore,
-        source: "satellite+ai",
+        source: "satellite-derived",
       },
       metadata: {
         generatedAt: new Date().toISOString(),
-        aiProviders: Array.from(new Set([estimationCall.providerId, recommendationCall.providerId].filter(Boolean))),
+        snapshotGeneratedAt: snapshot.generatedAt,
+        cacheHit,
         language,
       },
     }
 
-    const response = NextResponse.json(responseBody, { status: 200 })
-    if (recommendationCall.providerId) {
-      response.headers.set("X-AI-Provider", recommendationCall.providerId)
-    }
-    if (estimationCall.providerId) {
-      response.headers.set("X-AI-Estimation-Provider", estimationCall.providerId)
-    }
-    return response
+    return NextResponse.json(responseBody, { status: 200 })
   } catch (error) {
     console.error("[Soil Automation] Unexpected failure:", error)
     return NextResponse.json({ error: "Failed to run satellite soil pipeline" }, { status: 500 })
@@ -285,46 +333,31 @@ function calculateNitrogenFromNDVI(ndvi: number | null): number {
   return 15
 }
 
-function calculateConfidence(ndvi: number | null, weather: EOSDAWeatherSnapshot | null): number {
-  let score = 0.4
+function calculateConfidence({
+  ndvi,
+  soilMoisturePercent,
+  chlorophyll,
+  weather,
+}: {
+  ndvi: number | null
+  soilMoisturePercent: number | null
+  chlorophyll: number | null
+  weather: ReturnType<typeof summariseWeather> | null
+}): number {
+  let score = 0.35
   if (typeof ndvi === "number") {
-    score += ndvi > 0.65 ? 0.25 : ndvi > 0.45 ? 0.18 : 0.12
+    score += Math.min(0.25, Math.max(0, ndvi - 0.25) * 0.5)
   }
-  if (typeof weather?.humidity === "number") {
+  if (typeof soilMoisturePercent === "number") {
+    score += 0.2
+  }
+  if (typeof chlorophyll === "number") {
     score += 0.15
   }
-  if (typeof weather?.temperature === "number") {
+  if (weather?.latest) {
     score += 0.1
   }
-  if (typeof weather?.precipitation === "number") {
-    score += 0.05
-  }
-  return Number(Math.min(0.95, Math.max(0.3, score)).toFixed(2))
-}
-
-async function callModelWithFallback(prompt: string, options: { temperature?: number; maxOutputTokens?: number }) {
-  const config = { temperature: options.temperature ?? 0.3, maxOutputTokens: options.maxOutputTokens ?? 600 }
-  let active = aiProviderRegistry.getActiveModel()
-  try {
-    const result = await generateText({ model: active.model, prompt, temperature: config.temperature, maxOutputTokens: config.maxOutputTokens })
-    return { text: result.text, providerId: active.provider.id }
-  } catch (primaryError) {
-    console.error("[Soil Automation] Primary AI provider failed:", primaryError)
-    aiProviderRegistry.markCurrentProviderUnavailable()
-    try {
-      active = aiProviderRegistry.tryNextModel()
-      const result = await generateText({
-        model: active.model,
-        prompt,
-        temperature: config.temperature,
-        maxOutputTokens: config.maxOutputTokens,
-      })
-      return { text: result.text, providerId: active.provider.id }
-    } catch (fallbackError) {
-      console.error("[Soil Automation] Fallback AI providers failed:", fallbackError)
-      throw fallbackError
-    }
-  }
+  return Number(Math.min(0.95, Math.max(0.35, score)).toFixed(2))
 }
 
 function clampNumber(value: number | null, min: number, max: number): number {
@@ -334,159 +367,255 @@ function clampNumber(value: number | null, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
 
-function buildEstimationPrompt({
+function deriveNutrientEstimates({
+  ndvi,
+  chlorophyll,
+  soilMoisturePercent,
+  crop,
+}: {
+  ndvi: number | null
+  chlorophyll: number | null
+  soilMoisturePercent: number | null
+  crop?: string
+}) {
+  const normalizedNdvi = typeof ndvi === "number" ? clampNumber(ndvi, 0.2, 0.9) : 0.45
+  const normalizedChl = typeof chlorophyll === "number" ? clampNumber(chlorophyll, 0.3, 0.9) : normalizedNdvi
+  const moisture = typeof soilMoisturePercent === "number" ? clampNumber(soilMoisturePercent, 15, 85) : normalizedNdvi > 0.5 ? 55 : 40
+
+  let ph = 6.6
+  if (moisture > 70) ph -= 0.2
+  if (moisture < 35) ph += 0.2
+  if (crop && /rice|paddy|أرز/i.test(crop)) ph -= 0.3
+  if (crop && /citrus|حمضيات/i.test(crop)) ph += 0.1
+
+  const nitrogen = calculateNitrogenFromNDVI(normalizedNdvi) + (normalizedChl > 0.55 ? 4 : 0)
+  const phosphorus = clampNumber(18 + normalizedNdvi * 18 + normalizedChl * 10, 12, 55)
+  const potassium = clampNumber(120 + (moisture - 45) * 1.2, 80, 280)
+  const organicMatter = clampNumber(1.4 + normalizedNdvi * 2 + (moisture - 40) / 60, 0.9, 5.5)
+
+  return {
+    ph: Number(ph.toFixed(2)),
+    nitrogen: Number(nitrogen.toFixed(1)),
+    phosphorus: Number(phosphorus.toFixed(1)),
+    potassium: Number(potassium.toFixed(1)),
+    organicMatter: Number(organicMatter.toFixed(1)),
+    moisturePercent: Number(moisture.toFixed(1)),
+  }
+}
+
+function buildSatelliteSummary({
   language,
-  field,
-  ndviValue,
-  ndviMean,
+  ndvi,
+  chlorophyll,
+  moisturePercent,
+  crop,
+}: {
+  language: SupportedLanguage
+  ndvi: number | null
+  chlorophyll: number | null
+  moisturePercent: number | null
+  crop?: string
+}) {
+  const ndviDescriptor =
+    typeof ndvi === "number"
+      ? language === "ar"
+        ? `مؤشر NDVI عند ${ndvi.toFixed(2)} مما يدل على ${ndvi > 0.65 ? "غطاء قوي" : ndvi > 0.45 ? "نمو متوسط" : "إجهاد واضح"}`
+        : `NDVI at ${ndvi.toFixed(2)} indicating ${ndvi > 0.65 ? "vigorous canopy" : ndvi > 0.45 ? "moderate growth" : "stress"}`
+      : language === "ar"
+        ? "لا توجد قراءة NDVI مؤكدة"
+        : "No recent NDVI reading"
+
+  const chlDescriptor =
+    typeof chlorophyll === "number"
+      ? language === "ar"
+        ? `مستوى الكلوروفيل ${chlorophyll.toFixed(2)} (${chlorophyll > 0.6 ? "ممتاز" : chlorophyll > 0.45 ? "جيد" : "منخفض"})`
+        : `Chlorophyll ${chlorophyll.toFixed(2)} (${chlorophyll > 0.6 ? "excellent" : chlorophyll > 0.45 ? "steady" : "low"})`
+      : null
+
+  const moistureDescriptor =
+    typeof moisturePercent === "number"
+      ? language === "ar"
+        ? `رطوبة التربة المقدرة ${moisturePercent.toFixed(0)}% (${describeMoistureState(moisturePercent, language)})`
+        : `Soil moisture around ${moisturePercent.toFixed(0)}% (${describeMoistureState(moisturePercent, language)})`
+      : language === "ar"
+        ? "لم يتم تقدير الرطوبة من القراءات"
+        : "Moisture estimate unavailable"
+
+  const cropNote = crop
+    ? language === "ar"
+      ? `تمت القراءة لحقل ${crop}`
+      : `Reading tailored for ${crop}`
+    : null
+
+  return [ndviDescriptor, chlDescriptor, moistureDescriptor, cropNote].filter(Boolean).join(language === "ar" ? "، " : ". ")
+}
+
+function buildSatelliteRecommendations({
+  language,
+  moisturePercent,
+  chlorophyll,
+  ndvi,
+  crop,
   weather,
 }: {
   language: SupportedLanguage
-  field: FieldRecord
-  ndviValue: number | null
-  ndviMean: number | null
+  moisturePercent: number | null
+  chlorophyll: number | null
+  ndvi: number | null
+  crop?: string
   weather: ReturnType<typeof summariseWeather> | null
 }) {
-  const baseContext = [
-    `Field: ${field.name ?? "Unknown"}`,
-    `Crop type: ${field.crop_type ?? "Unknown"}`,
-    `Soil type: ${field.soil_type ?? "Unknown"}`,
-    `Area (feddan): ${field.area ?? "N/A"}`,
-    `NDVI latest: ${ndviValue ?? "N/A"}`,
-    `NDVI mean: ${ndviMean ?? "N/A"}`,
-    weather?.latest?.temperature != null ? `Temperature: ${weather.latest.temperature}°C` : null,
-    weather?.latest?.humidity != null ? `Humidity: ${weather.latest.humidity}%` : null,
-    weather?.latest?.summary ? `Condition: ${weather.latest.summary}` : null,
-  ]
-    .filter(Boolean)
-    .join("\n")
-
-  if (language === "ar") {
-    return (
-      "أنت خبير في تحليل التربة باستخدام بيانات الأقمار الصناعية." +
-      "\nاعتمد على البيانات التالية:\n" +
-      baseContext +
-      "\n\nأعد مخرجات بصيغة JSON فقط (دون أي نص خارج الكائن) بهذا الشكل:" +
-      '\n{"ph":6.6,"phosphorus":28,"potassium":190,"organicMatter":2.7,"moisturePercent":58,"summary":"جملة قصيرة"}' +
-      "\n- ph: قيمة بين 4.5 و 8.5" +
-      "\n- phosphorus: ملغم/كغم (5-80)" +
-      "\n- potassium: ملغم/كغم (50-400)" +
-      "\n- organicMatter: نسبة مئوية (0.5-8)" +
-      "\n- moisturePercent: نسبة مئوية (10-100)" +
-      "\n- summary: جملة قصيرة بالعربية عن حالة التربة."
+  const recs: string[] = []
+  if (typeof moisturePercent === "number" && moisturePercent < 35) {
+    recs.push(
+      language === "ar"
+        ? "قم بري خفيف خلال 12 ساعة والتركيز على المناطق الأضعف في الخريطة"
+        : "Apply a light irrigation within 12 hours focusing on the stress pockets."
+    )
+  } else if (typeof moisturePercent === "number" && moisturePercent > 75) {
+    recs.push(
+      language === "ar"
+        ? "أجّل الري الثقيل وراقب الصرف لتجنب الغرق"
+        : "Delay heavy irrigation and monitor drainage to avoid waterlogging."
     )
   }
 
-  return (
-    "You are an agronomy expert interpreting satellite soil signals." +
-    "\nUse the following context:\n" +
-    baseContext +
-    "\n\nRespond with JSON only (no prose) in this shape:" +
-    '\n{"ph":6.6,"phosphorus":28,"potassium":190,"organicMatter":2.7,"moisturePercent":58,"summary":"short sentence"}' +
-    "\n- ph: float 4.5-8.5" +
-    "\n- phosphorus: mg/kg 5-80" +
-    "\n- potassium: mg/kg 50-400" +
-    "\n- organicMatter: percentage 0.5-8" +
-    "\n- moisturePercent: percentage 10-100" +
-    "\n- summary: short English sentence."
-  )
+  if (typeof chlorophyll === "number" && chlorophyll < 0.45) {
+    recs.push(
+      language === "ar"
+        ? "اعط دفعة تسميد ورقي غني بالنيتروجين/المغنيسيوم لتحسين الكلوروفيل"
+        : "Provide a foliar feed rich in nitrogen/magnesium to lift chlorophyll levels."
+    )
+  }
+
+  if (typeof ndvi === "number" && ndvi < 0.4) {
+    recs.push(
+      language === "ar"
+        ? "نفذ جولة كشف حقلية للبحث عن آفات أو أعفان بالجذور"
+        : "Scout the field for pest or root issues causing vegetation decline."
+    )
+  }
+
+  if (weather?.latest?.precipitation && weather.latest.precipitation > 2) {
+    recs.push(
+      language === "ar"
+        ? "هناك مطر قصير؛ خفّض الري المجدول وأعد القياس بعد الهطول"
+        : "Upcoming rain detected; reduce scheduled irrigation and re-measure after rainfall."
+    )
+  }
+
+  if (recs.length < 3) {
+    recs.push(
+      language === "ar"
+        ? "استمر في مراقبة صور NDVI الأسبوعية لضبط برنامج التسميد"
+        : "Keep tracking weekly NDVI to adjust fertilization program."
+    )
+  }
+
+  if (recs.length < 4) {
+    recs.push(
+      language === "ar"
+        ? "سجّل قراءات الحقل لتتم مقارنة بيانات القمر الصناعي مع الاختبارات الأرضية"
+        : "Log field measurements so satellite signals stay calibrated with lab samples."
+    )
+  }
+
+  return recs.slice(0, 5)
 }
 
-function buildRecommendationPrompt({
+function buildMonitoringChecklist({
   language,
-  field,
-  ndviValue,
-  weather,
-  nutrients,
-  nitrogen,
+  moisturePercent,
+  chlorophyll,
+  ndvi,
 }: {
   language: SupportedLanguage
-  field: FieldRecord
-  ndviValue: number | null
-  weather: ReturnType<typeof summariseWeather> | null
-  nutrients: {
-    ph: number
-    phosphorus: number
-    potassium: number
-    organicMatter: number
-    moisturePercent: number
-  }
-  nitrogen: number
+  moisturePercent: number | null
+  chlorophyll: number | null
+  ndvi: number | null
 }) {
-  const context = [
-    `Field: ${field.name ?? "Unknown"}`,
-    `Crop: ${field.crop_type ?? "Unknown"}`,
-    `NDVI: ${ndviValue ?? "N/A"}`,
-    `Soil pH: ${nutrients.ph}`,
-    `Phosphorus: ${nutrients.phosphorus} ppm`,
-    `Potassium: ${nutrients.potassium} ppm`,
-    `Organic matter: ${nutrients.organicMatter}%`,
-    `Moisture: ${nutrients.moisturePercent}%`,
-    `Nitrogen (estimated): ${nitrogen} ppm`,
-    weather?.latest?.summary ? `Weather condition: ${weather.latest.summary}` : null,
-  ]
-    .filter(Boolean)
-    .join("\n")
+  const checklist: string[] = []
 
-  if (language === "ar") {
-    return (
-      "أنت مستشار زراعي لمزارع مصرية. بالاعتماد على البيانات التالية:\n" +
-      context +
-      "\n\nأجب بصيغة JSON فقط بالهيكل التالي بدون أي نص آخر:\n" +
-      '{"summary":"...","interventions":["..."],"monitoring":["..."]}' +
-      "\n- summary: فقرة عربية قصيرة عن الحالة الحالية." +
-      "\n- interventions: قائمة من 3-5 توصيات عملية (ري، تسميد، حماية)." +
-      "\n- monitoring: 2-3 نقاط لمتابعة الأيام القادمة."
+  checklist.push(
+    language === "ar"
+      ? "راجع تسجيلات الري السابقة للتأكد من توزيع متوازن"
+      : "Review past irrigation runs to confirm even distribution."
+  )
+
+  if (typeof moisturePercent === "number") {
+    checklist.push(
+      language === "ar"
+        ? moisturePercent < 40
+          ? "اختبر رطوبة التربة يدويًا في 3 نقاط للتأكد من انخفاضها"
+          : "تأكد من عدم ارتفاع الرطوبة الزائد في المناطق المنخفضة"
+        : moisturePercent < 40
+        ? "Verify low moisture with handheld probe at three spots."
+        : "Ensure no standing water in low areas."
     )
   }
 
-  return (
-    "You advise Egyptian growers. Based on this context:\n" +
-    context +
-    "\n\nRespond with JSON only using:" +
-    '\n{"summary":"...","interventions":["..."],"monitoring":["..."]}' +
-    "\n- summary: short paragraph." +
-    "\n- interventions: 3-5 specific actionable steps." +
-    "\n- monitoring: 2-3 follow-up checks for the next week."
-  )
+  if (typeof chlorophyll === "number" && chlorophyll < 0.5) {
+    checklist.push(
+      language === "ar"
+        ? "افحص لون الأوراق لتحديد نقص العناصر الصغرى"
+        : "Inspect leaf coloration to confirm micronutrient deficiency."
+    )
+  }
+
+  if (typeof ndvi === "number") {
+    checklist.push(
+      language === "ar"
+        ? "قارن صورة NDVI الحالية بالصورة السابقة لرصد أي بقع متدهورة"
+        : "Compare current NDVI tile to previous week to locate deteriorating spots."
+    )
+  }
+
+  return checklist
 }
 
-function parseJsonBlock<T>(text: string): T | null {
-  if (!text) return null
-  const start = text.indexOf("{")
-  const end = text.lastIndexOf("}")
-  if (start === -1 || end === -1 || end <= start) {
-    return null
-  }
-  try {
-    return JSON.parse(text.slice(start, end + 1)) as T
-  } catch (error) {
-    console.warn("[Soil Automation] JSON parse failed:", error)
-    return null
-  }
+function describeMoistureState(value: number, language: SupportedLanguage) {
+  if (value < 30) return language === "ar" ? "منخفضة" : "low"
+  if (value < 55) return language === "ar" ? "متوازنة" : "balanced"
+  if (value < 75) return language === "ar" ? "مرتفعة" : "high"
+  return language === "ar" ? "مشبعة" : "saturated"
 }
 
-function parseEstimationPayload(text: string) {
-  type Estimation = {
-    ph?: number
-    phosphorus?: number
-    potassium?: number
-    organicMatter?: number
-    moisturePercent?: number
-    summary?: string
-  }
-  return parseJsonBlock<Estimation>(text)
-}
+async function loadSatelliteSnapshot({
+  center,
+  startDate,
+  endDate,
+}: {
+  center: { latitude: number; longitude: number }
+  startDate: Date
+  endDate: Date
+}): Promise<CachedSatelliteSnapshot> {
+  const [ndviResult, weatherResult, chlorophyllResult, soilMoistureResult] = await Promise.allSettled([
+    fetchEOSDANDVI({ center, startDate, endDate }),
+    fetchEOSDAWeatherSnapshots({ latitude: center.latitude, longitude: center.longitude, hours: 48 }),
+    fetchEOSDAChlorophyll({ center, startDate, endDate }),
+    fetchEOSDASoilMoisture({ center, startDate, endDate }),
+  ])
 
-function parseRecommendationsPayload(text: string) {
-  type Recommendation = {
-    summary?: string
-    interventions?: string[]
-    monitoring?: string[]
+  if (ndviResult.status === "rejected") {
+    console.error("[Soil Automation] NDVI fetch failed:", ndviResult.reason)
+    throw new Error("Unable to fetch NDVI data from EOSDA")
   }
-  const parsed = parseJsonBlock<Recommendation>(text)
-  if (!parsed) {
-    return { raw: text }
+
+  if (weatherResult.status === "rejected") {
+    console.warn("[Soil Automation] Weather fetch failed:", weatherResult.reason)
   }
-  return parsed
+  if (chlorophyllResult.status === "rejected") {
+    console.warn("[Soil Automation] Chlorophyll fetch failed:", chlorophyllResult.reason)
+  }
+  if (soilMoistureResult.status === "rejected") {
+    console.warn("[Soil Automation] Soil moisture fetch failed:", soilMoistureResult.reason)
+  }
+
+  return {
+    ndviPayload: ndviResult.value ?? null,
+    weatherSnapshots: weatherResult.status === "fulfilled" ? weatherResult.value ?? [] : [],
+    chlorophyllSample: chlorophyllResult.status === "fulfilled" ? chlorophyllResult.value ?? null : null,
+    soilMoistureSample: soilMoistureResult.status === "fulfilled" ? soilMoistureResult.value ?? null : null,
+    generatedAt: new Date().toISOString(),
+  }
 }

@@ -99,6 +99,10 @@
     "hero_subtitle": "Comprehensive farm management platform fusing AI, satellite intelligence, and sensor telemetry to maximize yield and protect every hectare in real time.",
     "primary_cta": "Explore Platform",
     "secondary_cta": "Open 3D Farm Map",
+    "auth": {
+      "login": "Sign in",
+      "signup": "Create account"
+    },
     "features_title": "Platform Features",
     "features_subtitle": "Advanced solutions for efficient farm management",
     "features": {

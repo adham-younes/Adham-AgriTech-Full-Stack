@@ -1,11 +1,37 @@
+import { z } from "zod"
+
 export const dynamic = "force-dynamic"
 export const fetchCache = "force-no-store"
+
+const querySchema = z.object({
+  location: z
+    .string()
+    .trim()
+    .min(1, "location is required")
+    .max(80, "location is too long")
+    .transform((value) => value.replace(/[<>;$]/g, "")),
+  lang: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .default("en")
+    .refine((value) => ["en", "ar", "fr", "es", "de", "it"].includes(value), "unsupported language"),
+})
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url)
-    const location = searchParams.get("location") || "Cairo,EG"
-    const lang = searchParams.get("lang") || "en"
+    const parsed = querySchema.safeParse({
+      location: searchParams.get("location") ?? undefined,
+      lang: searchParams.get("lang") ?? undefined,
+    })
+
+    if (!parsed.success) {
+      return Response.json({ error: "Invalid query parameters" }, { status: 400 })
+    }
+
+    const { location, lang } = parsed.data
+    const encodedLocation = encodeURIComponent(location)
 
     const apiKey = process.env.OPENWEATHER_API_KEY
     if (!apiKey) {
@@ -13,9 +39,8 @@ export async function GET(request: Request) {
       return Response.json({ error: "API key not configured" }, { status: 500 })
     }
 
-    // Fetch current weather
     const currentResponse = await fetch(
-      `https://api.openweathermap.org/data/2.5/weather?q=${location}&appid=${apiKey}&units=metric&lang=${lang}`,
+      `https://api.openweathermap.org/data/2.5/weather?q=${encodedLocation}&appid=${apiKey}&units=metric&lang=${lang}`,
     )
 
     if (!currentResponse.ok) {
@@ -25,9 +50,8 @@ export async function GET(request: Request) {
 
     const currentData = await currentResponse.json()
 
-    // Fetch 7-day forecast
     const forecastResponse = await fetch(
-      `https://api.openweathermap.org/data/2.5/forecast?q=${location}&appid=${apiKey}&units=metric&cnt=56&lang=${lang}`,
+      `https://api.openweathermap.org/data/2.5/forecast?q=${encodedLocation}&appid=${apiKey}&units=metric&cnt=56&lang=${lang}`,
     )
 
     if (!forecastResponse.ok) {
@@ -37,19 +61,24 @@ export async function GET(request: Request) {
 
     const forecastData = await forecastResponse.json()
 
-    // Process forecast data to get daily forecasts
-    const dailyForecasts = []
-    const processedDates = new Set()
+    const dailyForecasts: Array<{
+      date: string
+      temp_max: number
+      temp_min: number
+      condition: string
+    }> = []
+    const processedDates = new Set<string>()
 
-    for (const item of forecastData.list) {
-      const date = new Date(item.dt * 1000).toISOString().split("T")[0]
-      if (!processedDates.has(date) && dailyForecasts.length < 7) {
-        processedDates.add(date)
+    for (const item of forecastData.list as Array<{ dt: number; main: { temp_max: number; temp_min: number }; weather: { description: string }[] }>) {
+      const timestamp = new Date(item.dt * 1000)
+      const dateKey = timestamp.toISOString().split("T")[0]
+      if (!processedDates.has(dateKey) && dailyForecasts.length < 7) {
+        processedDates.add(dateKey)
         dailyForecasts.push({
-          date: new Date(item.dt * 1000).toISOString(),
+          date: timestamp.toISOString(),
           temp_max: item.main.temp_max,
           temp_min: item.main.temp_min,
-          condition: item.weather[0].description,
+          condition: item.weather[0]?.description ?? "",
         })
       }
     }
@@ -62,7 +91,7 @@ export async function GET(request: Request) {
         wind_speed: currentData.wind.speed,
         visibility: currentData.visibility,
         pressure: currentData.main.pressure,
-        condition: currentData.weather[0].description,
+        condition: currentData.weather[0]?.description ?? "",
       },
       forecast: dailyForecasts,
     })

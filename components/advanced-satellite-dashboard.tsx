@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 
 import sentinelHubService from "@/services/sentinelHubService"
 import { eosdaPublicConfig } from "@/lib/config/eosda"
+import { formatDateSafe, formatDateTimeSafe } from "@/lib/utils/date-safe"
 
 type TabKey = "satellite" | "ndvi" | "analysis"
 
@@ -163,6 +164,10 @@ export function AdvancedSatelliteDashboard() {
     }
   }, [images, ndviData, revokeImageUrls])
 
+  const describeImageDate = (value: string) => formatDateSafe(value, "en-US", { dateStyle: "medium" }, value)
+  const describeTimestamp = (value: number) =>
+    formatDateTimeSafe(value, "en-US", { dateStyle: "medium", timeStyle: "short" }, new Date(value).toISOString())
+
   return (
     <div className="p-6 bg-white/5 border border-white/10 rounded-2xl shadow-xl space-y-6">
       <header>
@@ -256,11 +261,10 @@ export function AdvancedSatelliteDashboard() {
           <button
             key={tab.key}
             onClick={() => setActiveTab(tab.key)}
-            className={`pb-2 text-sm font-medium border-b-2 transition ${
-              activeTab === tab.key
+            className={`pb-2 text-sm font-medium border-b-2 transition ${activeTab === tab.key
                 ? "border-emerald-400 text-white"
                 : "border-transparent text-muted-foreground hover:text-white"
-            }`}
+              }`}
           >
             {tab.label}
           </button>
@@ -287,10 +291,14 @@ export function AdvancedSatelliteDashboard() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {images.map((image) => (
                 <div key={image.date} className="rounded-xl overflow-hidden border border-white/10 bg-background/60">
-                  <img src={image.url} alt={`Satellite ${image.date}`} className="h-48 w-full object-cover" />
+                  <img
+                    src={image.url}
+                    alt={`Satellite imagery for ${farmData.name} captured on ${describeImageDate(image.date)}`}
+                    className="h-48 w-full object-cover"
+                  />
                   <div className="p-3 text-sm text-muted-foreground">
-                    <p className="font-semibold text-white">{new Date(image.date).toLocaleDateString()}</p>
-                    <p>{new Date(image.timestamp).toLocaleString()}</p>
+                    <p className="font-semibold text-white">{describeImageDate(image.date)}</p>
+                    <p>{describeTimestamp(image.timestamp)}</p>
                   </div>
                 </div>
               ))}
@@ -305,8 +313,12 @@ export function AdvancedSatelliteDashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div>
             <h3 className="text-lg font-semibold mb-2">NDVI Map</h3>
-            <img src={ndviData.imageUrl} alt="NDVI map" className="rounded-xl border border-white/10" />
-            <p className="mt-2 text-xs text-muted-foreground">Captured {new Date(ndviData.date).toLocaleDateString()}</p>
+            <img
+              src={ndviData.imageUrl}
+              alt={`NDVI analysis map for ${farmData.name} showing vegetation health on ${describeImageDate(ndviData.date)}`}
+              className="rounded-xl border border-white/10"
+            />
+            <p className="mt-2 text-xs text-muted-foreground">Captured {describeImageDate(ndviData.date)}</p>
           </div>
           <div className="space-y-4">
             <div className="rounded-xl bg-blue-500/10 border border-blue-500/30 p-4">

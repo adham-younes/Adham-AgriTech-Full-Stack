@@ -7,16 +7,24 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Plus, Loader2, FileText, Download, BarChart3 } from "lucide-react"
 import Link from "next/link"
+import { useTranslation } from "@/lib/i18n/use-language"
 
 export default function ReportsPage() {
+  const { language, setLanguage } = useTranslation()
   const [reports, setReports] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const [lang, setLang] = useState<"ar" | "en">(language === "en" ? "en" : "ar")
 
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   )
+
+  useEffect(() => {
+    if (language === "ar" || language === "en") {
+      setLang(language)
+    }
+  }, [language])
 
   useEffect(() => {
     fetchReports()
@@ -92,7 +100,15 @@ export default function ReportsPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold">{t[lang].title}</h1>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              const next = lang === "ar" ? "en" : "ar"
+              setLang(next)
+              setLanguage(next)
+            }}
+          >
             {lang === "ar" ? "EN" : "ع"}
           </Button>
           <Link href="/dashboard/reports/revenue">
@@ -149,14 +165,13 @@ export default function ReportsPage() {
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">{t[lang].period}:</span>
                     <span className="font-medium">
-                      {new Date(report.start_date).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-US")} -{" "}
-                      {new Date(report.end_date).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-US")}
+                      {formatReportDate(report.start_date, lang)} - {formatReportDate(report.end_date, lang)}
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">{t[lang].generated}:</span>
                     <span className="font-medium">
-                      {new Date(report.created_at).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-US")}
+                      {formatReportDate(report.created_at, lang)}
                     </span>
                   </div>
                 </div>
@@ -178,4 +193,19 @@ export default function ReportsPage() {
       )}
     </div>
   )
+}
+
+function formatReportDate(value: string, language: "ar" | "en") {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  const primaryLocale = language === "ar" ? "ar-EG" : "en-US"
+  try {
+    return date.toLocaleDateString(primaryLocale)
+  } catch {
+    try {
+      return date.toLocaleDateString("en-US")
+    } catch {
+      return value
+    }
+  }
 }

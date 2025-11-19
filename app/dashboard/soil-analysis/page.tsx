@@ -6,16 +6,25 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Plus, Loader2, TrendingUp, TrendingDown, Minus } from "lucide-react"
 import Link from "next/link"
+import { useTranslation } from "@/lib/i18n/use-language"
+import { formatDateSafe } from "@/lib/utils/date-safe"
 
 export default function SoilAnalysisPage() {
+  const { language, setLanguage } = useTranslation()
   const [analyses, setAnalyses] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const [lang, setLang] = useState<"ar" | "en">(language === "en" ? "en" : "ar")
 
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   )
+
+  useEffect(() => {
+    if (language === "ar" || language === "en") {
+      setLang(language)
+    }
+  }, [language])
 
   useEffect(() => {
     fetchAnalyses()
@@ -46,6 +55,7 @@ export default function SoilAnalysisPage() {
   const t = {
     ar: {
       title: "تحليل التربة",
+      helper: "هذه الوحدة تعتمد على قيَم مخبرية أو قراءات ميدانية تُدخل يدويًا، وليست بديلًا عن تحليل المعمل. بيانات الأقمار الصناعية تُستخدم في صفحات الذكاء الزراعي وصحة الغطاء النباتي، وليست لقياس NPK مباشرة.",
       addAnalysis: "إضافة تحليل جديد",
       noAnalyses: "لا توجد تحليلات",
       noAnalysesDesc: "ابدأ بإضافة تحليل تربة جديد",
@@ -60,6 +70,7 @@ export default function SoilAnalysisPage() {
     },
     en: {
       title: "Soil Analysis",
+      helper: "This module relies on lab or field measurements entered manually; it does not estimate soil nutrients from satellites. Satellite imagery is used in the agronomy insights pages for crop health, not for direct NPK lab replacement.",
       addAnalysis: "Add New Analysis",
       noAnalyses: "No Analyses",
       noAnalysesDesc: "Start by adding a new soil analysis",
@@ -84,7 +95,11 @@ export default function SoilAnalysisPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setLang(lang === "ar" ? "en" : "ar")}
+            onClick={() => {
+              const next = lang === "ar" ? "en" : "ar"
+              setLang(next)
+              setLanguage(next)
+            }}
             className="glass-card border-white/10 hover:border-green-500/50 hover:shadow-glow transition-all"
           >
             {lang === "ar" ? "EN" : "ع"}
@@ -97,6 +112,10 @@ export default function SoilAnalysisPage() {
           </Link>
         </div>
       </div>
+
+      <Card className="glass-card border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-amber-50 max-w-3xl">
+        <p>{t[lang].helper}</p>
+      </Card>
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
@@ -132,7 +151,7 @@ export default function SoilAnalysisPage() {
                   </p>
                   <p className="text-xs text-gray-500 mt-1">
                     {t[lang].date}:{" "}
-                    {new Date(analysis.analysis_date).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-US")}
+                    {formatAnalysisDate(analysis.analysis_date, lang)}
                   </p>
                 </div>
 
@@ -185,4 +204,9 @@ export default function SoilAnalysisPage() {
       )}
     </div>
   )
+}
+
+function formatAnalysisDate(value: string, language: "ar" | "en") {
+  const locale = language === "ar" ? "ar-EG" : "en-US"
+  return formatDateSafe(value, locale, { dateStyle: "medium" }, value)
 }

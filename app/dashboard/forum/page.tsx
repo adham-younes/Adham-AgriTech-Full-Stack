@@ -8,9 +8,11 @@ import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { MessageSquare, Search, Plus, ThumbsUp, MessageCircle } from "lucide-react"
 import Link from "next/link"
+import { useTranslation } from "@/lib/i18n/use-language"
 
 export default function ForumPage() {
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const { language, setLanguage } = useTranslation()
+  const [lang, setLang] = useState<"ar" | "en">(language === "en" ? "en" : "ar")
   const [posts, setPosts] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
@@ -19,6 +21,12 @@ export default function ForumPage() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   )
+
+  useEffect(() => {
+    if (language === "ar" || language === "en") {
+      setLang(language)
+    }
+  }, [language])
 
   useEffect(() => {
     loadPosts()
@@ -96,7 +104,15 @@ export default function ForumPage() {
               {t[lang].newPost}
             </Link>
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              const next = lang === "ar" ? "en" : "ar"
+              setLang(next)
+              setLanguage(next)
+            }}
+          >
             {lang === "ar" ? "EN" : "ع"}
           </Button>
         </div>
@@ -135,7 +151,7 @@ export default function ForumPage() {
                         </Badge>
                         <span className="text-sm text-muted-foreground">
                           {post.author?.full_name || "Unknown"} •{" "}
-                          {new Date(post.created_at).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-US")}
+                          {formatForumDate(post.created_at, lang)}
                         </span>
                       </div>
                       <h3 className="text-xl font-semibold mb-2">{post.title}</h3>
@@ -164,4 +180,19 @@ export default function ForumPage() {
       )}
     </div>
   )
+}
+
+function formatForumDate(value: string, language: "ar" | "en") {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  const primaryLocale = language === "ar" ? "ar-EG" : "en-US"
+  try {
+    return date.toLocaleDateString(primaryLocale)
+  } catch {
+    try {
+      return date.toLocaleDateString("en-US")
+    } catch {
+      return value
+    }
+  }
 }

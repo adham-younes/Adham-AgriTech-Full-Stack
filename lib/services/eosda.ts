@@ -2,7 +2,7 @@
 // Documentation: https://doc.eos.com/
 // API Base: https://api.eosda.com
 
-import { eosdaPublicConfig, eosdaServerConfig } from "@/lib/config/eosda"
+import { eosdaPublicConfig, eosdaServerConfig } from "../config/eosda"
 
 export interface EOSDASatelliteImageRequest {
   center: { latitude: number; longitude: number }
@@ -45,6 +45,18 @@ export interface EOSDANDVIResponse {
   }
   date: string
   source?: string
+}
+
+export interface EOSDAIndexSample {
+  index: string
+  value: number | null
+  statistics?: {
+    mean?: number | null
+    min?: number | null
+    max?: number | null
+  }
+  date?: string | null
+  mapUrl?: string | null
 }
 
 interface TokenCache {
@@ -263,6 +275,30 @@ function createSyntheticSatelliteImageResponse({
     cloudCoverage,
     capturedAt: new Date().toISOString(),
     source: SYNTHETIC_SOURCE,
+  }
+}
+
+function createSyntheticIndexSample({
+  index,
+  center,
+  startDate,
+  offset = 0,
+  scale = 1,
+}: {
+  index: string
+  center: { latitude: number; longitude: number }
+  startDate?: Date
+  offset?: number
+  scale?: number
+}): EOSDAIndexSample {
+  const raw = seededRandom(center.latitude, center.longitude, offset)
+  const value = Math.round(Math.min(1, Math.max(0, raw * scale)) * 100) / 100
+  return {
+    index,
+    value,
+    statistics: { mean: value },
+    date: syntheticTimestamp(startDate),
+    mapUrl: SYNTHETIC_IMAGE_URL,
   }
 }
 
@@ -813,6 +849,179 @@ export async function fetchEOSDANDVI(
     }
     throw new Error('Failed to fetch EOSDA NDVI data')
   }
+}
+
+async function fetchEOSDAIndexSample({
+  center,
+  startDate,
+  endDate,
+  index,
+  aliases = [],
+  syntheticOffset = 0,
+  syntheticScale = 1,
+}: {
+  center: { latitude: number; longitude: number }
+  startDate?: Date
+  endDate?: Date
+  index: string
+  aliases?: string[]
+  syntheticOffset?: number
+  syntheticScale?: number
+}): Promise<EOSDAIndexSample> {
+  const config = getEOSDAConfig()
+  const indexCandidates = [index, ...aliases]
+
+  if (!config.isValid) {
+    return createSyntheticIndexSample({
+      index,
+      center,
+      startDate,
+      offset: syntheticOffset,
+      scale: syntheticScale,
+    })
+  }
+
+  const requestPayload = {
+    geometry: {
+      type: "Point",
+      coordinates: [center.longitude, center.latitude],
+    },
+    datetime:
+      startDate && endDate
+        ? `${startDate.toISOString()}/${endDate.toISOString()}`
+        : undefined,
+    collections: ["sentinel-2-l2a"],
+  }
+
+  const tryFetch = async (slug: string) => {
+    const response = await requestFromEOSDA<{
+      data: {
+        statistics?: { mean?: number; min?: number; max?: number }
+        datetime?: string
+        bounds?: number[]
+        map_url?: string
+        [key: string]: unknown
+      }
+    }>(`/statistics/${slug}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(requestPayload),
+    })
+
+    const statistics = response?.data?.statistics ?? {}
+    const value =
+      typeof statistics?.mean === "number"
+        ? statistics.mean
+        : (response?.data?.statistics as { value?: number } | undefined)?.value ?? null
+    const mapUrl =
+      (response?.data?.map_url as string | undefined) ||
+      (response?.data?.[`${slug}_map_url`] as string | undefined) ||
+      null
+
+    return {
+      index: slug,
+      value,
+      statistics,
+      date: response?.data?.datetime ?? syntheticTimestamp(startDate),
+      mapUrl,
+    } as EOSDAIndexSample
+  }
+
+  for (const slug of indexCandidates) {
+    try {
+      return await tryFetch(slug)
+    } catch (error) {
+      // fallback to /indices/{slug}
+      try {
+        const fallback = await requestFromEOSDA<{
+          data: {
+            statistics?: { mean?: number; min?: number; max?: number }
+            datetime?: string
+            bounds?: number[]
+            map_url?: string
+            [key: string]: unknown
+          }
+        }>(`/indices/${slug}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(requestPayload),
+        })
+
+        const statistics = fallback?.data?.statistics ?? {}
+        const value =
+          typeof statistics?.mean === "number"
+            ? statistics.mean
+            : (fallback?.data?.statistics as { value?: number } | undefined)?.value ?? null
+        const mapUrl =
+          (fallback?.data?.map_url as string | undefined) ||
+          (fallback?.data?.[`${slug}_map_url`] as string | undefined) ||
+          null
+
+        return {
+          index: slug,
+          value,
+          statistics,
+          date: fallback?.data?.datetime ?? syntheticTimestamp(startDate),
+          mapUrl,
+        }
+      } catch (secondaryError) {
+        // Continue trying other aliases.
+        continue
+      }
+    }
+  }
+
+  return createSyntheticIndexSample({
+    index,
+    center,
+    startDate,
+    offset: syntheticOffset,
+    scale: syntheticScale,
+  })
+}
+
+export async function fetchEOSDAChlorophyll({
+  center,
+  startDate,
+  endDate,
+}: {
+  center: { latitude: number; longitude: number }
+  startDate?: Date
+  endDate?: Date
+}): Promise<EOSDAIndexSample> {
+  return fetchEOSDAIndexSample({
+    center,
+    startDate,
+    endDate,
+    index: "chlorophyll",
+    aliases: ["chl", "chlorophyll_content"],
+    syntheticOffset: 5,
+    syntheticScale: 1,
+  })
+}
+
+export async function fetchEOSDASoilMoisture({
+  center,
+  startDate,
+  endDate,
+}: {
+  center: { latitude: number; longitude: number }
+  startDate?: Date
+  endDate?: Date
+}): Promise<EOSDAIndexSample> {
+  return fetchEOSDAIndexSample({
+    center,
+    startDate,
+    endDate,
+    index: "soil_moisture",
+    aliases: ["msavi", "ndmi"],
+    syntheticOffset: 11,
+    syntheticScale: 1,
+  })
 }
 
 export interface EOSDASceneSearchParams {

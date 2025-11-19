@@ -9,6 +9,8 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Loader2, Send, Sparkles, User, Bot, Upload, X, ChevronDown, ChevronUp, Clock, Leaf } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/use-language'
+import { trackUsageEvent } from '@/lib/analytics'
+import { DEFAULT_PLAN_ID } from '@/lib/domain/types/billing'
 
 type Message = { id: string; role: 'user' | 'assistant'; content: string }
 interface ImageAttachment {
@@ -94,6 +96,35 @@ export default function AIAssistantPage() {
       return null
     }
   }, [])
+
+  useEffect(() => {
+    if (!supabase) return
+    let cancelled = false
+
+    async function trackView() {
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser()
+        if (!user || cancelled) return
+
+        await trackUsageEvent({
+          userId: user.id,
+          featureId: 'ai.assistant',
+          action: 'view',
+          planId: DEFAULT_PLAN_ID,
+        })
+      } catch {
+        // Analytics is best-effort only.
+      }
+    }
+
+    void trackView()
+
+    return () => {
+      cancelled = true
+    }
+  }, [supabase])
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -342,10 +373,7 @@ export default function AIAssistantPage() {
             <div key={chat.id} className="p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors">
               <p className="text-sm font-medium line-clamp-2 mb-1">{chat.message}</p>
               <p className="text-xs text-muted-foreground">
-                {new Date(chat.created_at).toLocaleDateString(isArabic ? 'ar-EG' : 'en-US', {
-                  dateStyle: 'medium',
-                  timeStyle: 'short',
-                })}
+                {formatChatTimestamp(chat.created_at, isArabic)}
               </p>
             </div>
           ))}
@@ -357,10 +385,7 @@ export default function AIAssistantPage() {
   const renderPlantReportCard = () => {
     if (!plantReport) return null
     const title = isArabic ? 'تحليل صور الحقول' : 'Field imagery insights'
-    const generatedAt = new Date(plantReport.generatedAt).toLocaleString(isArabic ? 'ar-EG' : 'en-US', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    })
+    const generatedAt = formatPlantReportTimestamp(plantReport.generatedAt, isArabic)
     const matches = plantReport.matches ?? []
     return (
       <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-4 space-y-4">
@@ -421,6 +446,49 @@ export default function AIAssistantPage() {
         )}
       </div>
     )
+  }
+
+  function formatPlantReportTimestamp(value: string | undefined, isArabicLang: boolean): string {
+    if (!value) return ''
+    const date = new Date(value)
+    if (Number.isNaN(date.getTime())) return ''
+    const primaryLocale = isArabicLang ? 'ar-EG' : 'en-US'
+    try {
+      return date.toLocaleString(primaryLocale, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      } as Intl.DateTimeFormatOptions)
+    } catch {
+      try {
+        return date.toLocaleString('en-US', {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        } as Intl.DateTimeFormatOptions)
+      } catch {
+        return value
+      }
+    }
+  }
+
+  function formatChatTimestamp(value: string, isArabicLang: boolean): string {
+    const date = new Date(value)
+    if (Number.isNaN(date.getTime())) return ""
+    const primaryLocale = isArabicLang ? "ar-EG" : "en-US"
+    try {
+      return date.toLocaleString(primaryLocale, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      } as Intl.DateTimeFormatOptions)
+    } catch {
+      try {
+        return date.toLocaleString("en-US", {
+          dateStyle: "medium",
+          timeStyle: "short",
+        } as Intl.DateTimeFormatOptions)
+      } catch {
+        return value
+      }
+    }
   }
 
   return (

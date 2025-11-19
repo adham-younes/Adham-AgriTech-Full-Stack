@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import dynamic from "next/dynamic"
-import { useMemo } from "react"
+import { useEffect, useMemo } from "react"
 import { useTranslation } from "@/lib/i18n/use-language"
 import type { SupportedLanguage } from "@/lib/i18n/language-context"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -23,6 +23,9 @@ import {
 } from "lucide-react"
 import type { ReactNode } from "react"
 import type { ServiceHealthSnapshot, ServiceHealthStatus } from "@/lib/services/health-check"
+import { DEFAULT_PLAN_ID } from "@/lib/domain/types/billing"
+import { trackUsageEvent } from "@/lib/analytics"
+import { createClient as createSupabaseBrowserClient } from "@/lib/supabase/client"
 
 const SatelliteImageryCard = dynamic(
   () => import("@/components/dashboard/satellite-imagery-card").then((mod) => mod.SatelliteImageryCard),
@@ -87,8 +90,50 @@ export function DashboardClient({ fieldsCount, farmsCount, notifications, servic
   const preferredLanguage: SupportedLanguage = language === "ar" ? "ar" : "en"
   const locale = preferredLanguage === "ar" ? "ar-EG" : "en-US"
 
-  const numberFormatter = useMemo(() => new Intl.NumberFormat(locale), [locale])
-  const percentFormatter = useMemo(() => new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }), [locale])
+  const numberFormatter = useMemo(() => {
+    try {
+      return new Intl.NumberFormat(locale)
+    } catch {
+      return new Intl.NumberFormat("en-US")
+    }
+  }, [locale])
+
+  const percentFormatter = useMemo(() => {
+    try {
+      return new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 })
+    } catch {
+      return new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 })
+    }
+  }, [locale])
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function trackDashboardView() {
+      try {
+        const supabase = createSupabaseBrowserClient()
+        const {
+          data: { user },
+        } = await supabase.auth.getUser()
+        if (!user || cancelled) return
+
+        await trackUsageEvent({
+          userId: user.id,
+          featureId: "dashboard.main",
+          action: "view",
+          planId: DEFAULT_PLAN_ID,
+        })
+      } catch {
+        // Analytics failures must never block dashboard rendering.
+      }
+    }
+
+    void trackDashboardView()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const stats: StatDefinition[] = [
     {
@@ -247,9 +292,7 @@ function ServiceHealthCard({ services, preferredLanguage }: { services: ServiceH
         {services.map((service) => {
           const label = service.labelLocalized?.[preferredLanguage] ?? service.label
           const detail = resolveServiceDetail(service, preferredLanguage, t)
-          const checkedAt = service.checkedAt
-            ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(service.checkedAt))
-            : null
+          const checkedAt = service.checkedAt ? formatServiceCheckedAt(service.checkedAt, locale) : null
 
           return (
             <div key={service.id} className="rounded-xl border border-white/10 p-4 bg-white/5 space-y-2">
@@ -301,6 +344,20 @@ function renderServiceIcon(serviceId: string) {
       return <Cloud className="h-5 w-5 text-primary" />
     default:
       return <AlertTriangle className="h-5 w-5 text-primary" />
+  }
+}
+
+function formatServiceCheckedAt(value: string, locale: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  try {
+    return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(date)
+  } catch {
+    try {
+      return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(date)
+    } catch {
+      return value
+    }
   }
 }
 
@@ -362,7 +419,7 @@ function AlertsCard({
           const message = preferredLanguage === "ar" ? notification.message_ar ?? notification.message : notification.message ?? notification.message_ar
           const notifTitle = preferredLanguage === "ar" ? notification.title_ar ?? notification.title : notification.title ?? notification.title_ar
           const timestamp = notification.created_at
-            ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(notification.created_at))
+            ? formatServiceCheckedAt(notification.created_at, locale)
             : null
 
           return (

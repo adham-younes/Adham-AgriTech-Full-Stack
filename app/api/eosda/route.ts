@@ -10,6 +10,12 @@ import {
 } from "@/lib/services/eosda"
 import { eosdaPublicConfig } from "@/lib/config/eosda"
 
+function withCache<T>(data: T, ttlSeconds: number) {
+  const response = NextResponse.json(data)
+  response.headers.set("Cache-Control", `public, s-maxage=${ttlSeconds}, stale-while-revalidate=60`)
+  return response
+}
+
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url)
@@ -30,8 +36,8 @@ export async function GET(request: Request) {
     // Provide a sensible default window (last 14 days) if no dates supplied
     const now = new Date()
     const defaultStart = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000)
-    const rangeStartISO = (startDate || defaultStart.toISOString())
-    const rangeEndISO = (endDate || now.toISOString())
+    const rangeStartISO = startDate || defaultStart.toISOString()
+    const rangeEndISO = endDate || now.toISOString()
 
     if (!isEOSDAConfigured()) {
       return NextResponse.json({ error: "EOS Data Analytics API is not configured" }, { status: 503 })
@@ -52,7 +58,7 @@ export async function GET(request: Request) {
           endDate: rangeEndISO,
           cloudCoverage: Number.isFinite(cloud) ? cloud : eosdaPublicConfig.defaultCloudCoverage,
         })
-        return NextResponse.json(data)
+        return withCache(data, 60 * 60)
       }
 
       case "ndvi": {
@@ -61,7 +67,7 @@ export async function GET(request: Request) {
           startDate: new Date(rangeStartISO),
           endDate: new Date(rangeEndISO)
         })
-        return NextResponse.json(data)
+        return withCache(data, 60 * 60)
       }
 
       case "weather": {
@@ -70,7 +76,7 @@ export async function GET(request: Request) {
           startDate: startDate ? new Date(startDate) : undefined,
           endDate: endDate ? new Date(endDate) : undefined,
         })
-        return NextResponse.json(data)
+        return withCache(data, 10 * 60)
       }
 
       case "snapshots": {
@@ -80,7 +86,7 @@ export async function GET(request: Request) {
           longitude: center.longitude,
           hours: safeHours,
         })
-        return NextResponse.json(data)
+        return withCache(data, 10 * 60)
       }
 
       case "statistics":
@@ -103,7 +109,7 @@ export async function GET(request: Request) {
           endDate: rangeEndISO,
           index,
         })
-        return NextResponse.json(stats)
+        return withCache(stats, 60 * 60 * 6)
       }
 
       default:

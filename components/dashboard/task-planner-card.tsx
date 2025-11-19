@@ -193,7 +193,7 @@ export function TaskPlannerCard() {
                     <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                       <span className="flex items-center gap-1">
                         <CalendarIcon className="h-3.5 w-3.5" />
-                        {new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium" }).format(new Date(task.dueDate))}
+                        {formatTaskDueDate(task.dueDate)}
                       </span>
                       {task.notes && <span className="text-xs text-white/80">{task.notes}</span>}
                     </div>
@@ -225,4 +225,16 @@ export function TaskPlannerCard() {
       </CardContent>
     </Card>
   )
+}
+
+function formatTaskDueDate(dueDate: string) {
+  try {
+    return new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium" }).format(new Date(dueDate))
+  } catch {
+    try {
+      return new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(new Date(dueDate))
+    } catch {
+      return dueDate
+    }
+  }
 }

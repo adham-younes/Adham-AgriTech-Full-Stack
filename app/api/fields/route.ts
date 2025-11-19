@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server"
+import { createServiceSupabaseClient } from "@/lib/supabase/service-client"
 
 type FieldPayload = {
   farm_id?: string
@@ -127,8 +128,10 @@ async function ensureFarmOwnership(
       /table .*farm_owners.* not found/i.test(error.message ?? "")
     )
 
-  if (relationMissing) {
-    // Fallback: use farms.owner_id / farms.user_id if farm_owners table is absent
+  // If the bridge table is missing OR it does not contain any row for this farm/user,
+  // fall back to legacy ownership via farms.owner_id / farms.user_id.
+  if (relationMissing || !data) {
+    // Fallback: use farms.owner_id / farms.user_id
     const { data: farmRow, error: farmError } = await supabase
       .from("farms")
       .select("user_id, owner_id")
@@ -209,7 +212,6 @@ export async function GET(request: Request) {
         area,
         crop_type,
         soil_type,
-        irrigation_type,
         status,
         latitude,
         longitude,
@@ -237,6 +239,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const supabase = await createSupabaseServerClient()
+    const serviceSupabase = createServiceSupabaseClient()
     const {
       data: { user },
       error: authError,
@@ -275,36 +278,77 @@ export async function POST(request: Request) {
     )
     const centroid = normaliseCentroid(body.centroid ?? raw?.centroid)
 
-    const insertPayload = {
-      user_id: user.id,
+    if (boundaryCoordinates) {
+      try {
+        const { data: isValid, error: validationError } = await serviceSupabase.rpc("is_polygon_geojson_valid", {
+          geojson: boundaryCoordinates,
+        })
+
+        if (validationError) {
+          console.warn("[API/fields] Boundary validation RPC failed", validationError)
+        } else if (!isValid) {
+          return NextResponse.json(
+            { error: "INVALID_BOUNDARY", message: "boundary_coordinates_invalid" },
+            { status: 400 },
+          )
+        }
+      } catch (error) {
+        console.warn("[API/fields] Boundary validation threw", error)
+      }
+    }
+
+    let insertPayload: Record<string, unknown> = {
       farm_id: farmId,
+      user_id: user.id,
       name,
       area,
       crop_type: body.crop_type?.toString().trim() || null,
       soil_type: body.soil_type?.toString().trim() || null,
-      irrigation_type: body.irrigation_type?.toString().trim() || null,
       status: normalizeStatus(body.status),
-      latitude,
-      longitude,
-      boundary_coordinates: boundaryCoordinates,
-      centroid,
     }
 
-    const { data, error } = await supabase.from("fields").insert(insertPayload).select("id").single()
+    if (latitude != null) insertPayload.latitude = latitude
+    if (longitude != null) insertPayload.longitude = longitude
+    if (boundaryCoordinates) insertPayload.boundary_coordinates = boundaryCoordinates
+    if (centroid) insertPayload.centroid = centroid
 
-    if (error) {
-      console.error("[API/fields] Failed to create field", error)
+    let result = await serviceSupabase.from("fields").insert(insertPayload).select("id").single()
+
+    if (result.error) {
+      const msg = String(result.error.message || "")
+      const boundaryMissing = /column\s+boundary_coordinates\s+does\s+not\s+exist/i.test(msg)
+      const centroidMissing = /column\s+centroid\s+does\s+not\s+exist/i.test(msg)
+      const latMissing = /column\s+latitude\s+does\s+not\s+exist/i.test(msg)
+      const lngMissing = /column\s+longitude\s+does\s+not\s+exist/i.test(msg)
+      const userIdColumnMissing = /column\s+user_id\s+does\s+not\s+exist/i.test(msg)
+
+      if (boundaryMissing || centroidMissing || latMissing || lngMissing || userIdColumnMissing) {
+        const fallbackPayload: Record<string, unknown> = {
+          farm_id: farmId,
+          ...(userIdColumnMissing ? {} : { user_id: user.id }),
+          name,
+          area,
+          crop_type: insertPayload.crop_type,
+          soil_type: insertPayload.soil_type,
+          status: insertPayload.status,
+        }
+        if (insertPayload.boundary_coordinates) fallbackPayload.boundaries = insertPayload.boundary_coordinates
+        result = await serviceSupabase.from("fields").insert(fallbackPayload).select("id").single()
+      }
+    }
+
+    if (result.error) {
       return NextResponse.json(
         {
           error: "FIELD_CREATE_FAILED",
-          message: error.message ?? "Failed to create field",
-          details: error.details ?? null,
+          message: result.error.message ?? "Failed to create field",
+          details: result.error.details ?? null,
         },
         { status: 500 },
       )
     }
 
-    return NextResponse.json({ id: data.id }, { status: 201 })
+    return NextResponse.json({ id: result.data!.id as string }, { status: 201 })
   } catch (error) {
     console.error("[API/fields] Unexpected error", error)
     const message = error instanceof Error ? error.message : "Unknown error"

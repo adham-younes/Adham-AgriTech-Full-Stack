@@ -5,7 +5,7 @@ import { CheckCircle2, Mail } from "lucide-react"
 
 export default function SignUpSuccessPage() {
   return (
-    <div className="flex min-h-screen w-full items-center justify-center p-6 bg-gradient-to-br from-background via-background to-primary/5">
+    <div className="flex min-h-[100dvh] w-full items-center justify-center p-6 bg-gradient-to-br from-background via-background to-primary/5">
       <div className="w-full max-w-md">
         <div className="flex flex-col gap-6">
           <Card>

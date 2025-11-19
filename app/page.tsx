@@ -71,12 +71,12 @@ export default function HomePage() {
   }))
 
   return (
-    <div className="flex min-h-screen flex-col bg-black">
+    <div className="flex min-h-[100dvh] flex-col bg-black">
       {/* Hero */}
       <section className="relative flex min-h-[80vh] items-center justify-center overflow-hidden px-4 sm:px-6 py-12 sm:py-20">
         <Image
           src="/images/smart-farming-technology-stockcake.jpg"
-          alt={t("landing_home.hero.image_alt")}
+          alt={t("landing_home.hero.image_alt", { fallback: "Smart farming dashboard showing satellite analysis and crop health metrics" })}
           fill
           priority
           className="object-cover opacity-30"
@@ -96,25 +96,45 @@ export default function HomePage() {
           <p className="mx-auto mb-8 sm:mb-12 max-w-2xl text-base sm:text-lg text-gray-400 leading-relaxed">
             {t("landing.hero_subtitle")}
           </p>
-          <div className="flex flex-col gap-3 sm:gap-4 sm:flex-row sm:justify-center">
-            <Button
-              asChild
-              size="lg"
-              className="text-base sm:text-lg shadow-3d shadow-primary/50 hover:shadow-primary/70 hover:scale-105 transition-all duration-300"
-            >
-              <Link href="/dashboard">
-                <Sparkles className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
-                {t("landing.primary_cta")}
-              </Link>
-            </Button>
-            <Button
-              asChild
-              size="lg"
-              variant="outline"
-              className="text-base sm:text-lg glass-card border-primary/30 hover:border-primary/60 hover:scale-105 transition-all duration-300 bg-transparent"
-            >
-              <Link href="/dashboard/satellite">{t("landing.secondary_cta")}</Link>
-            </Button>
+          <div className="flex flex-col gap-3 sm:gap-4 sm:items-center sm:justify-center">
+            <div className="flex flex-col gap-3 sm:flex-row sm:gap-4 sm:justify-center">
+              <Button
+                asChild
+                size="lg"
+                className="text-base sm:text-lg shadow-3d shadow-primary/50 hover:shadow-primary/70 hover:scale-105 transition-all duration-300"
+              >
+                <Link href="/dashboard">
+                  <Sparkles className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
+                  {t("landing.primary_cta")}
+                </Link>
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="text-base sm:text-lg glass-card border-primary/30 hover:border-primary/60 hover:scale-105 transition-all duration-300 bg-transparent"
+              >
+                <Link href="/dashboard/satellite">{t("landing.secondary_cta")}</Link>
+              </Button>
+            </div>
+            <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:gap-3">
+              <Button
+                asChild
+                variant="ghost"
+                size="sm"
+                className="text-sm sm:text-base text-primary hover:text-primary/80"
+              >
+                <Link href="/auth/login">{t("landing.auth.login")}</Link>
+              </Button>
+              <Button
+                asChild
+                variant="ghost"
+                size="sm"
+                className="text-sm sm:text-base text-primary hover:text-primary/80"
+              >
+                <Link href="/auth/signup">{t("landing.auth.signup")}</Link>
+              </Button>
+            </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
@@ -147,7 +167,7 @@ export default function HomePage() {
                 <div className="relative h-40 w-full">
                   <Image
                     src={metric.image}
-                    alt={metric.title}
+                    alt={t("landing_home.metrics.image_alt", { fallback: `Live ${metric.title} visualization` })}
                     fill
                     sizes="(min-width: 768px) 33vw, 100vw"
                     className="object-cover"
@@ -237,7 +257,12 @@ export default function HomePage() {
             {stories.map((story) => (
               <div key={story.key} className="glass-card rounded-3xl overflow-hidden">
                 <div className="relative h-48 w-full">
-                  <Image src={story.image} alt={story.title} fill className="object-cover" />
+                  <Image 
+                    src={story.image} 
+                    alt={t("landing_home.stories.image_alt", { fallback: `Success story: ${story.title}` })} 
+                    fill 
+                    className="object-cover" 
+                  />
                   <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30" />
                   <div className="absolute bottom-4 left-4">
                     <p className="text-xs text-white/70">{story.impact}</p>
@@ -264,7 +289,7 @@ export default function HomePage() {
             <div className="relative h-64 md:h-full">
               <Image
                 src="/images/istockphoto-1386172700-1024x1024.jpg"
-                alt={t("landing_home.ndvi.image_alt")}
+                alt={t("landing_home.ndvi.image_alt", { fallback: "NDVI spectral analysis showing vegetation health index" })}
                 fill
                 className="object-cover"
                 priority={false}

@@ -7,11 +7,19 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Plus, Loader2, Droplets, Calendar } from "lucide-react"
 import Link from "next/link"
+import { useTranslation } from "@/lib/i18n/use-language"
+import { isFeatureEnabled } from "@/lib/config/feature-flags"
+import { fetchSatelliteInsights } from "@/lib/client/satellite-insights"
+import type { SatelliteInsightsMap } from "@/lib/types/satellite"
 
 export default function IrrigationPage() {
+  const { language, setLanguage } = useTranslation()
   const [systems, setSystems] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [lang, setLang] = useState<"ar" | "en">("ar")
+  const [lang, setLang] = useState<"ar" | "en">(language === "en" ? "en" : "ar")
+  const satelliteEnabled = isFeatureEnabled("soilAnalysisAutomation")
+  const [fieldInsights, setFieldInsights] = useState<SatelliteInsightsMap>({})
+  const [satelliteSyncing, setSatelliteSyncing] = useState(false)
 
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -19,14 +27,56 @@ export default function IrrigationPage() {
   )
 
   useEffect(() => {
+    if (language === "ar" || language === "en") {
+      setLang(language)
+    }
+  }, [language])
+
+  useEffect(() => {
     fetchSystems()
   }, [])
+
+  useEffect(() => {
+    if (!satelliteEnabled || systems.length === 0) return
+
+    const uniqueFieldIds = Array.from(
+      new Set(
+        systems
+          .map((system) => system.field_id)
+          .filter((value): value is string => typeof value === "string" && value.length > 0),
+      ),
+    )
+    const pending = uniqueFieldIds.filter((fieldId) => !fieldInsights[fieldId])
+    if (pending.length === 0) return
+
+    let cancelled = false
+    async function loadInsights() {
+      setSatelliteSyncing(true)
+      try {
+        for (const fieldId of pending) {
+          const payload = await fetchSatelliteInsights(fieldId, lang)
+          if (!cancelled && payload) {
+            setFieldInsights((prev) => ({ ...prev, [fieldId]: payload }))
+          }
+        }
+      } finally {
+        if (!cancelled) {
+          setSatelliteSyncing(false)
+        }
+      }
+    }
+
+    void loadInsights()
+    return () => {
+      cancelled = true
+    }
+  }, [systems, lang, satelliteEnabled, fieldInsights])
 
   async function fetchSystems() {
     try {
       const { data, error } = await supabase
         .from("irrigation_systems")
-        .select("*, fields(name, farms(name))")
+        .select("*, field_id, fields(id, name, farms(name))")
         .order("created_at", { ascending: false })
 
       if (error) throw error
@@ -74,6 +124,12 @@ export default function IrrigationPage() {
       surface: "سطحي",
       subsurface: "تحت السطح",
       viewDetails: "عرض التفاصيل",
+      satelliteSection: "بيانات القمر الصناعي",
+      satelliteNdvi: "NDVI",
+      satelliteMoisture: "الرطوبة",
+      satelliteChlorophyll: "الكلوروفيل",
+      satellitePending: "جاري مزامنة بيانات القمر الصناعي...",
+      satelliteUnavailable: "لا توجد قراءات في الوقت الحالي",
     },
     en: {
       title: "Irrigation Systems",
@@ -95,6 +151,12 @@ export default function IrrigationPage() {
       surface: "Surface",
       subsurface: "Subsurface",
       viewDetails: "View Details",
+      satelliteSection: "Satellite signals",
+      satelliteNdvi: "NDVI",
+      satelliteMoisture: "Soil moisture",
+      satelliteChlorophyll: "Chlorophyll",
+      satellitePending: "Syncing EOSDA data...",
+      satelliteUnavailable: "No satellite readings yet",
     },
   }
 
@@ -103,7 +165,15 @@ export default function IrrigationPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold">{t[lang].title}</h1>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              const next = lang === "ar" ? "en" : "ar"
+              setLang(next)
+              setLanguage(next)
+            }}
+          >
             {lang === "ar" ? "EN" : "ع"}
           </Button>
           <Link href="/dashboard/irrigation/new">
@@ -137,12 +207,29 @@ export default function IrrigationPage() {
         </Card>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {systems.map((system) => (
-            <Card key={system.id} className="p-6">
-              <div className="space-y-4">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h3 className="text-lg font-semibold mb-1">{system.fields?.name}</h3>
+          {systems.map((system) => {
+            const insight = satelliteEnabled && system.field_id ? fieldInsights[system.field_id] : null
+            const ndviLabel =
+              typeof insight?.satellite?.ndviValue === "number"
+                ? insight.satellite.ndviValue.toFixed(2)
+                : typeof insight?.satellite?.ndviMean === "number"
+                  ? insight.satellite.ndviMean.toFixed(2)
+                  : "—"
+            const moistureLabel =
+              typeof insight?.satellite?.soilMoisture?.value === "number"
+                ? `${Math.round(insight.satellite.soilMoisture.value)}%`
+                : "—"
+            const chlorophyllLabel =
+              typeof insight?.satellite?.chlorophyll?.value === "number"
+                ? insight.satellite.chlorophyll.value.toFixed(2)
+                : "—"
+
+            return (
+              <Card key={system.id} className="p-6">
+                <div className="space-y-4">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h3 className="text-lg font-semibold mb-1">{system.fields?.name}</h3>
                     <p className="text-sm text-muted-foreground">
                       {t[lang].farm}: {system.fields?.farms?.name}
                     </p>
@@ -181,6 +268,32 @@ export default function IrrigationPage() {
                   )}
                 </div>
 
+                {satelliteEnabled && system.field_id && (
+                  <div className="mt-4 rounded-md bg-primary/5 p-3 text-xs">
+                    <p className="font-semibold text-sm">{t[lang].satelliteSection}</p>
+                    {insight ? (
+                      <div className="mt-2 grid gap-3 sm:grid-cols-3">
+                        <div>
+                          <p className="text-muted-foreground">{t[lang].satelliteNdvi}</p>
+                          <p className="text-base font-semibold">{ndviLabel}</p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">{t[lang].satelliteMoisture}</p>
+                          <p className="text-base font-semibold">{moistureLabel}</p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">{t[lang].satelliteChlorophyll}</p>
+                          <p className="text-base font-semibold">{chlorophyllLabel}</p>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="mt-2 text-muted-foreground">
+                        {satelliteSyncing ? t[lang].satellitePending : t[lang].satelliteUnavailable}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 <Link href={`/dashboard/irrigation/${system.id}`}>
                   <Button variant="outline" size="sm" className="w-full bg-transparent">
                     {t[lang].viewDetails}
@@ -188,7 +301,8 @@ export default function IrrigationPage() {
                 </Link>
               </div>
             </Card>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>
