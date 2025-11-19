@@ -1,8 +1,8 @@
 export const runtime = "nodejs"
 
 import { type CoreMessage, generateText } from "ai"
+import { createOpenAI } from "@ai-sdk/openai"
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server"
-import { aiProviderRegistry, addProviderHeaders } from "@/lib/ai/provider-registry"
 
 type RawMessage = {
   role?: string
@@ -53,7 +53,16 @@ type SoilSnapshot = {
   moisture_percent?: number | null
 }
 
-const GOOGLE_PROVIDER_ID = "google"
+const GROQ_BASE_URL = process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1"
+const GROQ_MODEL = (process.env.GROQ_MODEL || "llama-3.3-70b-versatile").trim()
+const GROQ_API_KEY = process.env.GROQ_API_KEY?.trim()
+
+const groqClient = GROQ_API_KEY
+  ? createOpenAI({
+    apiKey: GROQ_API_KEY,
+    baseURL: GROQ_BASE_URL,
+  })
+  : null
 
 function sanitiseMessages(messages?: RawMessage[]): CoreMessage[] {
   if (!Array.isArray(messages)) return []
@@ -95,41 +104,30 @@ function buildContextBlock(language: "ar" | "en", context?: CompanionContext): s
   const plant = context?.plantInsights
   if (!plant) return ""
 
-  let generatedAt: string | null = null
-  if (plant.generatedAt && Number.isFinite(Date.parse(plant.generatedAt))) {
-    try {
-      generatedAt = new Intl.DateTimeFormat(language === "ar" ? "ar-EG" : "en-US", {
+  const generatedAt =
+    plant.generatedAt && Number.isFinite(Date.parse(plant.generatedAt))
+      ? new Intl.DateTimeFormat(language === "ar" ? "ar-EG" : "en-US", {
         dateStyle: "medium",
         timeStyle: "short",
       }).format(new Date(plant.generatedAt))
-    } catch {
-      try {
-        generatedAt = new Intl.DateTimeFormat("en-US", {
-          dateStyle: "medium",
-          timeStyle: "short",
-        }).format(new Date(plant.generatedAt))
-      } catch {
-        generatedAt = plant.generatedAt
-      }
-    }
-  }
+      : null
   const providerLabel = language === "ar" ? "منصة أدهم" : "Adham platform"
 
   const matches =
     plant.matches?.length && plant.matches.length > 0
       ? plant.matches
-          .slice(0, 3)
-          .map((match, index) => {
-            const label = match.label ?? (language === "ar" ? `تطابق ${index + 1}` : `Match ${index + 1}`)
-            const score =
-              typeof match.probability === "number"
-                ? language === "ar"
-                  ? `ثقة ${match.probability}%`
-                  : `Confidence ${match.probability}%`
-                : null
-            return score ? `${label} (${score})` : label
-          })
-          .join(language === "ar" ? " | " : " | ")
+        .slice(0, 3)
+        .map((match, index) => {
+          const label = match.label ?? (language === "ar" ? `تطابق ${index + 1}` : `Match ${index + 1}`)
+          const score =
+            typeof match.probability === "number"
+              ? language === "ar"
+                ? `ثقة ${match.probability}%`
+                : `Confidence ${match.probability}%`
+              : null
+          return score ? `${label} (${score})` : label
+        })
+        .join(language === "ar" ? " | " : " | ")
       : null
 
   if (language === "ar") {
@@ -179,7 +177,7 @@ async function buildTelemetryBlock(language: "ar" | "en"): Promise<string> {
 
     if (!user) return ""
 
-    const [{ data: fields }, { data: soil }] = await Promise.all([
+    const [{ data: fields }, { data: soil }, { data: irrigation }, { data: notifications }] = await Promise.all([
       supabase
         .from("fields")
         .select("id, name, crop_type, ndvi_score, moisture_index, yield_potential, updated_at, farms(name)")
@@ -193,6 +191,20 @@ async function buildTelemetryBlock(language: "ar" | "en"): Promise<string> {
         .order("analysis_date", { ascending: false, nullsFirst: false })
         .limit(1)
         .maybeSingle(),
+      supabase
+        .from("irrigation_schedules")
+        .select("field_id, start_time, duration_minutes, water_amount_liters, status, fields(name)")
+        .eq("user_id", user.id)
+        .gte("start_time", new Date().toISOString())
+        .order("start_time", { ascending: true })
+        .limit(3),
+      supabase
+        .from("notifications")
+        .select("title, message, created_at, type")
+        .eq("user_id", user.id)
+        .eq("read", false)
+        .order("created_at", { ascending: false })
+        .limit(3),
     ])
 
     const nf = new Intl.NumberFormat(language === "ar" ? "ar-EG" : "en-US", { maximumFractionDigits: 2 })
@@ -200,28 +212,24 @@ async function buildTelemetryBlock(language: "ar" | "en"): Promise<string> {
     const fieldLines =
       fields?.length
         ? fields.map((row: FieldSnapshot, index) => {
-            const ndvi = clampNdvi(row.ndvi_score)
-            const moisture = asPercent(row.moisture_index)
-            const yieldEstimate = asPercent(row.yield_potential)
-            const stamp =
-              row.updated_at && Number.isFinite(Date.parse(row.updated_at))
-                ? new Intl.DateTimeFormat(language === "ar" ? "ar-EG" : "en-US", {
-                    dateStyle: "medium",
-                  }).format(new Date(row.updated_at))
-                : null
-            if (language === "ar") {
-              return `- الحقل ${index + 1}: ${row.name ?? "بدون اسم"} (${row.crop_type ?? "—"}) • NDVI ${
-                ndvi != null ? nf.format(ndvi) : "—"
-              } • رطوبة ${moisture != null ? `${moisture}%` : "—"} • إنتاجية ${
-                yieldEstimate != null ? `${yieldEstimate}%` : "—"
+          const ndvi = clampNdvi(row.ndvi_score)
+          const moisture = asPercent(row.moisture_index)
+          const yieldEstimate = asPercent(row.yield_potential)
+          const stamp =
+            row.updated_at && Number.isFinite(Date.parse(row.updated_at))
+              ? new Intl.DateTimeFormat(language === "ar" ? "ar-EG" : "en-US", {
+                dateStyle: "medium",
+              }).format(new Date(row.updated_at))
+              : null
+          if (language === "ar") {
+            return `- الحقل ${index + 1}: ${row.name ?? "بدون اسم"} (${row.crop_type ?? "—"}) • NDVI ${ndvi != null ? nf.format(ndvi) : "—"
+              } • رطوبة ${moisture != null ? `${moisture}%` : "—"} • إنتاجية ${yieldEstimate != null ? `${yieldEstimate}%` : "—"
               }${stamp ? ` • آخر تحديث ${stamp}` : ""}`
-            }
-            return `- Field ${index + 1}: ${row.name ?? "Unnamed"} (${row.crop_type ?? "—"}) • NDVI ${
-              ndvi != null ? nf.format(ndvi) : "—"
-            } • Moisture ${moisture != null ? `${moisture}%` : "—"} • Yield ${
-              yieldEstimate != null ? `${yieldEstimate}%` : "—"
+          }
+          return `- Field ${index + 1}: ${row.name ?? "Unnamed"} (${row.crop_type ?? "—"}) • NDVI ${ndvi != null ? nf.format(ndvi) : "—"
+            } • Moisture ${moisture != null ? `${moisture}%` : "—"} • Yield ${yieldEstimate != null ? `${yieldEstimate}%` : "—"
             }${stamp ? ` • Updated ${stamp}` : ""}`
-          })
+        })
         : []
 
     let soilLine = ""
@@ -229,8 +237,8 @@ async function buildTelemetryBlock(language: "ar" | "en"): Promise<string> {
       const stamp =
         soil.analysis_date && Number.isFinite(Date.parse(soil.analysis_date))
           ? new Intl.DateTimeFormat(language === "ar" ? "ar-EG" : "en-US", {
-              dateStyle: "medium",
-            }).format(new Date(soil.analysis_date))
+            dateStyle: "medium",
+          }).format(new Date(soil.analysis_date))
           : null
       const ph = soil.ph_level != null ? nf.format(soil.ph_level) : null
       const nitrogen = soil.nitrogen_ppm != null ? `${nf.format(soil.nitrogen_ppm)} ppm` : null
@@ -240,28 +248,49 @@ async function buildTelemetryBlock(language: "ar" | "en"): Promise<string> {
       soilLine =
         language === "ar"
           ? [
-              "نتائج تحليل التربة الأخيرة:",
-              stamp ? `- التاريخ: ${stamp}` : null,
-              ph ? `- درجة الحموضة: ${ph}` : null,
-              nitrogen ? `- نيتروجين: ${nitrogen}` : null,
-              phosphorus ? `- فوسفور: ${phosphorus}` : null,
-              potassium ? `- بوتاسيوم: ${potassium}` : null,
-              moisture ? `- رطوبة التربة: ${moisture}` : null,
-            ]
-              .filter(Boolean)
-              .join("\n")
+            "نتائج تحليل التربة الأخيرة:",
+            stamp ? `- التاريخ: ${stamp}` : null,
+            ph ? `- درجة الحموضة: ${ph}` : null,
+            nitrogen ? `- نيتروجين: ${nitrogen}` : null,
+            phosphorus ? `- فوسفور: ${phosphorus}` : null,
+            potassium ? `- بوتاسيوم: ${potassium}` : null,
+            moisture ? `- رطوبة التربة: ${moisture}` : null,
+          ]
+            .filter(Boolean)
+            .join("\n")
           : [
-              "Latest soil analysis:",
-              stamp ? `- Date: ${stamp}` : null,
-              ph ? `- pH: ${ph}` : null,
-              nitrogen ? `- Nitrogen: ${nitrogen}` : null,
-              phosphorus ? `- Phosphorus: ${phosphorus}` : null,
-              potassium ? `- Potassium: ${potassium}` : null,
-              moisture ? `- Soil moisture: ${moisture}` : null,
-            ]
-              .filter(Boolean)
-              .join("\n")
+            "Latest soil analysis:",
+            stamp ? `- Date: ${stamp}` : null,
+            ph ? `- pH: ${ph}` : null,
+            nitrogen ? `- Nitrogen: ${nitrogen}` : null,
+            phosphorus ? `- Phosphorus: ${phosphorus}` : null,
+            potassium ? `- Potassium: ${potassium}` : null,
+            moisture ? `- Soil moisture: ${moisture}` : null,
+          ]
+            .filter(Boolean)
+            .join("\n")
     }
+
+    const irrigationLines =
+      irrigation?.length
+        ? irrigation.map((row: any) => {
+          const time = new Date(row.start_time).toLocaleString(language === "ar" ? "ar-EG" : "en-US", {
+            dateStyle: "short",
+            timeStyle: "short",
+          })
+          const fieldName = row.fields?.name ?? (language === "ar" ? "حقل غير معروف" : "Unknown Field")
+          return language === "ar"
+            ? `- ري ${fieldName}: ${time} (${row.duration_minutes} دقيقة، ${row.water_amount_liters} لتر)`
+            : `- Irrigate ${fieldName}: ${time} (${row.duration_minutes} mins, ${row.water_amount_liters} L)`
+        })
+        : []
+
+    const notificationLines =
+      notifications?.length
+        ? notifications.map((row: any) => {
+          return language === "ar" ? `- تنبيه: ${row.title} - ${row.message}` : `- Alert: ${row.title} - ${row.message}`
+        })
+        : []
 
     const sections: string[] = []
     if (fieldLines.length > 0) {
@@ -273,6 +302,19 @@ async function buildTelemetryBlock(language: "ar" | "en"): Promise<string> {
     if (soilLine) {
       sections.push(soilLine)
     }
+    if (irrigationLines.length > 0) {
+      sections.push(
+        language === "ar" ? "جدول الري القادم:" : "Upcoming irrigation tasks:",
+        ...irrigationLines,
+      )
+    }
+    if (notificationLines.length > 0) {
+      sections.push(
+        language === "ar" ? "تنبيهات غير مقروءة:" : "Unread alerts:",
+        ...notificationLines,
+      )
+    }
+
     return sections.length > 0 ? sections.join("\n") : ""
   } catch (error) {
     console.warn("[AYMA Assistant] Telemetry context unavailable:", error)
@@ -282,12 +324,11 @@ async function buildTelemetryBlock(language: "ar" | "en"): Promise<string> {
 
 export async function POST(request: Request) {
   try {
-    let active
-    try {
-      active = aiProviderRegistry.useProvider(GOOGLE_PROVIDER_ID)
-    } catch (forceError) {
-      console.warn("[AYMA Assistant] Google provider unavailable, falling back to active provider:", forceError)
-      active = aiProviderRegistry.getActiveModel()
+    if (!groqClient) {
+      return Response.json(
+        { error: "Assistant provider is not configured. Please set GROQ_API_KEY." },
+        { status: 500 },
+      )
     }
 
     const body = (await request.json()) as Payload
@@ -301,27 +342,49 @@ export async function POST(request: Request) {
     const systemPrompt = [basePrompt, systemContext, telemetryContext].filter(Boolean).join("\n\n")
 
     const response = await generateText({
-      model: active.model,
+      model: groqClient(GROQ_MODEL),
       system: systemPrompt,
       messages,
       temperature: 0.2,
       maxOutputTokens: 600,
     })
 
-    const res = Response.json({
+    return Response.json({
       reply: response.text,
-      provider: active.provider.id,
-      model: active.provider.modelId,
+      provider: "grok",
+      model: GROQ_MODEL,
     })
-    return addProviderHeaders(res, active.provider)
   } catch (error) {
     console.error("[AYMA Assistant] Request failed:", error)
     const message = error instanceof Error ? error.message : "Unknown error"
     const normalized = message.toLowerCase()
 
+    // Retry logic for unsupported content (likely image issues)
     if (normalized.includes("unsupported content") || normalized.includes("content fields")) {
+      try {
+        console.log("[AYMA Assistant] Retrying without images...")
+        // Filter messages to keep only text content
+        const textOnlyMessages = (await request.clone().json() as Payload).messages?.map(m => ({
+          role: m.role,
+          content: typeof m.content === 'string' ? m.content : '' // Simplistic text extraction
+        })).filter(m => m.content)
+
+        if (textOnlyMessages && textOnlyMessages.length > 0) {
+          const response = await generateText({
+            model: groqClient!(GROQ_MODEL),
+            system: "You are in fallback mode. The user's image could not be processed. Apologize briefly and answer based on the text only.",
+            messages: sanitiseMessages(textOnlyMessages),
+            temperature: 0.2,
+            maxOutputTokens: 600,
+          })
+          return Response.json({ reply: response.text, provider: "grok", model: GROQ_MODEL })
+        }
+      } catch (retryError) {
+        console.error("[AYMA Assistant] Retry failed:", retryError)
+      }
+
       const friendly =
-        "تعذر على المساعد فهم هذا الطلب بالصيغة الحالية. أعد صياغة سؤالك كنص واضح بدون مرفقات أو تنسيقات خاصة، ثم حاول مرة أخرى."
+        "تعذر على المساعد فهم هذا الطلب بالصيغة الحالية (قد تكون الصورة غير مدعومة). أعد صياغة سؤالك كنص واضح، ثم حاول مرة أخرى."
       return Response.json({ reply: friendly, provider: "grok", model: GROQ_MODEL }, { status: 200 })
     }
 
@@ -330,18 +393,13 @@ export async function POST(request: Request) {
 }
 
 export async function GET() {
-  try {
-    const providers = aiProviderRegistry.getAvailableProviders()
-    const googleProvider = providers.find((provider) => provider.id === GOOGLE_PROVIDER_ID)
-    if (!googleProvider) {
-      return Response.json({ available: false, reason: "google_provider_unavailable" }, { status: 503 })
-    }
-    return Response.json({
-      available: true,
-      provider: googleProvider.id,
-      model: googleProvider.modelId,
-    })
-  } catch (error) {
-    return Response.json({ available: false, reason: error instanceof Error ? error.message : "unknown" }, { status: 500 })
+  if (!groqClient || !GROQ_API_KEY) {
+    return Response.json({ available: false, reason: "missing_api_key" }, { status: 503 })
   }
+
+  return Response.json({
+    available: true,
+    provider: "grok",
+    model: GROQ_MODEL,
+  })
 }
