@@ -7,9 +7,9 @@ const techPartners: Array<{ name: string; logo?: string; description: string }> 
 const agriPartners: Array<{ name: string; logo?: string; description: string; services: string[] }> = []
 
 export default function PartnersPage() {
-  const hasApprovedPartners = techPartners.length > 0 || agriPartners.length > 0;
-  const showPartners = process.env.NEXT_PUBLIC_SHOW_PARTNERS === "true";
-  const canRenderPartners = showPartners && hasApprovedPartners;
+  const hasApprovedPartners = techPartners.length > 0 || agriPartners.length > 0
+  const showPartners = process.env.NEXT_PUBLIC_SHOW_PARTNERS === "true"
+  const canRenderPartners = showPartners && hasApprovedPartners
 
   return (
     <div className="min-h-[100dvh] bg-background">
