@@ -124,14 +124,18 @@ export function KnowledgeHubClient({ articles }: KnowledgeHubClientProps) {
   const resolveLevelLabel = (value: string) =>
     levelLabels[value as keyof typeof levelLabels]?.[localeKey] ?? value
   const resolveTagLabel = (value: string) => tagLabels[value as keyof typeof tagLabels]?.[localeKey] ?? value
+  const resolveTitle = (article: ArticleMetadata) =>
+    isArabic && (article as any).title_ar ? (article as any).title_ar as string : article.title
+  const resolveSummary = (article: ArticleMetadata) =>
+    isArabic && (article as any).summary_ar ? (article as any).summary_ar as string : article.summary
 
   const filtered = useMemo(() => {
     return articles.filter((article) => {
       const matchesCategory = category === "all" ? true : article.category === category
-      const haystack = `${article.title} ${article.summary} ${article.tags?.join(" ")}`.toLowerCase()
+      const haystack = `${resolveTitle(article)} ${resolveSummary(article)} ${article.tags?.join(" ")}`.toLowerCase()
       return matchesCategory && haystack.includes(query.trim().toLowerCase())
     })
-  }, [articles, category, query])
+  }, [articles, category, query, isArabic])
 
   return (
     <div className="space-y-6">
@@ -177,8 +181,8 @@ export function KnowledgeHubClient({ articles }: KnowledgeHubClientProps) {
                 className="rounded-2xl border border-white/10 bg-background/40 p-4 hover:border-primary transition-colors"
               >
                 <p className="text-xs uppercase tracking-[0.2em] text-primary/70">{resolveCategoryLabel(article.category)}</p>
-                <p className="mt-1 text-white font-semibold">{article.title}</p>
-                <p className="mt-2 text-xs text-muted-foreground line-clamp-3">{article.summary}</p>
+                <p className="mt-1 text-white font-semibold">{resolveTitle(article)}</p>
+                <p className="mt-2 text-xs text-muted-foreground line-clamp-3">{resolveSummary(article)}</p>
               </Link>
             ))}
         </CardContent>
@@ -219,13 +223,13 @@ export function KnowledgeHubClient({ articles }: KnowledgeHubClientProps) {
               <div className="mb-3 flex items-center gap-2">
                 <BookOpen className="h-5 w-5 text-primary" />
                 <div>
-                  <h3 className="text-lg font-semibold">{article.title}</h3>
+                  <h3 className="text-lg font-semibold">{resolveTitle(article)}</h3>
                   <p className="text-xs text-muted-foreground">
                     {isArabic ? `المستوى: ${resolveLevelLabel(article.level)}` : `Level: ${resolveLevelLabel(article.level)}`}
                   </p>
                 </div>
               </div>
-              <p className="text-sm text-muted-foreground flex-1">{article.summary}</p>
+              <p className="text-sm text-muted-foreground flex-1">{resolveSummary(article)}</p>
               <div className="mt-3 flex flex-wrap gap-2 text-xs text-primary">
                 {article.tags?.slice(0, 3).map((tag) => (
                   <span key={tag} className="rounded-full bg-primary/10 px-3 py-1">

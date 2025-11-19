@@ -51,7 +51,7 @@ export async function GET(_request: Request, { params }: { params: { fieldId: st
     const { data: field, error: fieldError } = await supabase
       .from("fields")
       .select(
-        "id, farm_id, name, area, crop_type, soil_type, last_ndvi, ndvi_score, last_moisture, moisture_index, last_temperature, temperature_c, last_reading_at, latitude, longitude",
+        "id, farm_id, name, area, crop_type, soil_type, last_ndvi, ndvi_score, last_moisture, moisture_index, last_temperature, last_reading_at, latitude, longitude",
       )
       .eq("id", params.fieldId)
       .maybeSingle()
@@ -140,7 +140,7 @@ export async function GET(_request: Request, { params }: { params: { fieldId: st
         latest: parseNumber(field.last_moisture ?? field.moisture_index),
       },
       temperature: {
-        latest: parseNumber(field.last_temperature ?? field.temperature_c),
+        latest: parseNumber(field.last_temperature),
       },
       weather: {
         latest: latestWeather,

@@ -4,14 +4,16 @@ import matter from "gray-matter"
 import { compileMDX } from "next-mdx-remote/rsc"
 
 export type ArticleMetadata = {
-  title: string
   slug: string
   category: string
   level: string
-  summary: string
   coverImage: string
   tags: string[]
   publishDate: string
+  title: string
+  summary: string
+  title_ar?: string
+  summary_ar?: string
 }
 
 const ARTICLES_DIR = path.join(process.cwd(), "lib", "content", "articles", "mdx")
