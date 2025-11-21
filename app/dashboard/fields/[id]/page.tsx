@@ -1,10 +1,11 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import dynamic from "next/dynamic"
 import { useParams } from "next/navigation"
-import { createBrowserClient } from "@supabase/ssr"
 import Link from "next/link"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, Leaf, Map, ThermometerSun, Waves } from "lucide-react"
+import { createBrowserClient } from "@supabase/ssr"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -12,7 +13,25 @@ import { useTranslation } from "@/lib/i18n/use-language"
 import { formatDateTimeLocale } from "@/lib/utils/date"
 import { getCropByNameOrId, getSoilTypeByNameOrId } from "@/lib/domain/crops"
 
+const SatelliteMap = dynamic(() => import("@/components/satellite-map").then((m) => m.SatelliteMap), {
+  ssr: false,
+  loading: () => (
+    <div className="h-[420px] w-full rounded-2xl border border-emerald-900/50 bg-emerald-950/30 flex items-center justify-center text-sm text-emerald-100/70">
+      Loading map…
+    </div>
+  ),
+})
+
 type Lang = "ar" | "en"
+
+type MetricTimelineEntry = {
+  date: string
+  ndvi?: number | null
+  chlorophyll?: number | null
+  soilMoisture?: number | null
+  mapUrl?: string | null
+  type?: "ndvi" | "chlorophyll"
+}
 
 export default function FieldDetailsPage() {
   const params = useParams()
@@ -23,16 +42,32 @@ export default function FieldDetailsPage() {
   const [cropLabel, setCropLabel] = useState<{ ar?: string | null; en?: string | null } | null>(null)
   const [soilLabel, setSoilLabel] = useState<{ ar?: string | null; en?: string | null } | null>(null)
   const [metrics, setMetrics] = useState<{
-    ndvi?: { latest: number | null; history: number[] }
+    ndvi?: { latest: number | null; history: number[]; mapUrl?: string | null; date?: string | null }
     moisture?: { latest: number | null }
     temperature?: { latest: number | null }
+    chlorophyll?: { latest: number | null; history?: number[]; mapUrl?: string | null; date?: string | null }
+    soilMoisture?: { latest: number | null; history?: number[]; mapUrl?: string | null; date?: string | null }
     weather?: { latest: any | null; history: any[] }
+    timeline?: MetricTimelineEntry[]
+    field?: { id: string; name: string; farm_id: string }
   } | null>(null)
+  const [activeRaster, setActiveRaster] = useState<"ndvi" | "chlorophyll">("ndvi")
+  const [selectedDate, setSelectedDate] = useState<string | null>(null)
 
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   )
+
+  const parseMaybeNumber = (value: unknown) =>
+    typeof value === "string"
+      ? Number.parseFloat(value)
+      : typeof value === "number"
+        ? value
+        : null
+
+  const FALLBACK_RASTER_TILE =
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='512' height='512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23d1fae5' stop-opacity='0.6'/%3E%3Cstop offset='50%25' stop-color='%23a7f3d0' stop-opacity='0.55'/%3E%3Cstop offset='100%25' stop-color='%23fbbf24' stop-opacity='0.6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='0' y='0' width='512' height='512' fill='url(%23g)'/%3E%3C/svg%3E"
 
   async function resolveDomainLabels(fieldData: any) {
     try {
@@ -77,6 +112,12 @@ export default function FieldDetailsPage() {
         if (!res.ok) return
         const payload = await res.json()
         setMetrics(payload)
+        if (payload?.timeline?.length) {
+          setSelectedDate(payload.timeline[0].date ?? null)
+          if (payload.timeline[0]?.type === "chlorophyll") {
+            setActiveRaster("chlorophyll")
+          }
+        }
       } catch (error) {
         console.warn("[FieldMetrics] Failed to load metrics", error)
       }
@@ -122,6 +163,15 @@ export default function FieldDetailsPage() {
       moisture: "رطوبة المحصول",
       lastReading: "آخر قراءة",
       notFound: "لم يتم العثور على هذا الحقل",
+      chlorophyll: "الكلوروفيل",
+      temperature: "حرارة الغطاء",
+      moistureSoil: "رطوبة التربة",
+      action: "إجراء مقترح",
+      rasterHeader: "خريطة الحقل حرارياً",
+      timeline: "المشاهد السابقة",
+      noTimeline: "لا توجد قراءات تاريخية بعد.",
+      legendLow: "منخفض",
+      legendHigh: "مرتفع",
     },
     en: {
       back: "Back",
@@ -136,18 +186,20 @@ export default function FieldDetailsPage() {
       moisture: "Crop moisture",
       lastReading: "Last reading",
       notFound: "Field not found",
+      chlorophyll: "Chlorophyll",
+      temperature: "Canopy temp",
+      moistureSoil: "Soil moisture",
+      action: "Suggested action",
+      rasterHeader: "Live thermal/spectral map",
+      timeline: "Previous passes",
+      noTimeline: "No historical readings yet.",
+      legendLow: "Low",
+      legendHigh: "High",
     },
   } as const
 
-  const parseMaybeNumber = (value: unknown) =>
-    typeof value === "string"
-      ? Number.parseFloat(value)
-      : typeof value === "number"
-        ? value
-        : null
-
   if (loading) {
-    return <div className="flex items-center justify-center py-12">...</div>
+    return <div className="flex items-center justify-center py-12 text-emerald-200">...</div>
   }
 
   if (!field) {
@@ -189,22 +241,16 @@ export default function FieldDetailsPage() {
     return temp != null ? `${temp.toFixed(1)}°C` : "--"
   })()
 
-  const lastReadingDisplay = (() => {
-    const ts = field.last_reading_at
-    if (!ts) return "--"
-    return (
-      formatDateTimeLocale(ts, lang === "ar" ? "ar-EG" : "en-US", { dateStyle: "short", timeStyle: "short" }, "--") ||
-      "--"
-    )
+  const chlorophyllDisplay = (() => {
+    const chl = metrics?.chlorophyll?.latest
+    return chl != null ? chl.toFixed(2) : "--"
   })()
 
   const farm = field.farms?.[0] ?? field.farms ?? null
 
   const ndviTrend = (() => {
-    if (metrics?.ndvi?.history?.length) {
-      return metrics.ndvi.history
-    }
-    const base = parseMaybeNumber(field.last_ndvi ?? field.ndvi_score) ?? 0.38
+    if (metrics?.ndvi?.history?.length) return metrics.ndvi.history
+    const base = parseMaybeNumber(field.last_ndvi ?? field.ndvi_score) ?? 0.45
     const clamp = (v: number) => Math.max(0, Math.min(1, v))
     return [base - 0.05, base - 0.02, base, base + 0.02, base + 0.01].map((v) =>
       clamp(Number.isFinite(v) ? Number(v.toFixed(2)) : base),
@@ -212,27 +258,52 @@ export default function FieldDetailsPage() {
   })()
 
   const moistureTrend = (() => {
-    const base = parseMaybeNumber(field.last_moisture ?? field.moisture_index) ?? 42
+    const base = parseMaybeNumber(field.last_moisture ?? field.moisture_index) ?? 40
     return [base - 3, base - 1, base, base + 2, base - 2].map((v) =>
       Math.max(0, Number.isFinite(v) ? Number(v.toFixed(1)) : base),
     )
   })()
 
-  const latestWeather = metrics?.weather?.latest
-
-  const displayCropType = (() => {
-    if (cropLabel) {
-      return lang === "ar" ? cropLabel.ar ?? cropLabel.en ?? field.crop_type ?? "--" : cropLabel.en ?? cropLabel.ar ?? field.crop_type ?? "--"
-    }
-    return field.crop_type ?? "--"
+  const chlorophyllTrend = (() => {
+    const base = parseMaybeNumber(metrics?.chlorophyll?.latest) ?? 0.5
+    return [base - 0.04, base - 0.02, base, base + 0.02, base + 0.01].map((v) =>
+      Math.max(0, Number.isFinite(v) ? Number(v.toFixed(2)) : base),
+    )
   })()
 
-  const displaySoilType = (() => {
-    if (soilLabel) {
-      return lang === "ar" ? soilLabel.ar ?? soilLabel.en ?? field.soil_type ?? "--" : soilLabel.en ?? soilLabel.ar ?? field.soil_type ?? "--"
-    }
-    return field.soil_type ?? "--"
-  })()
+  const timelineEntries: MetricTimelineEntry[] = metrics?.timeline ?? []
+  const selectedEntry =
+    selectedDate && timelineEntries.length
+      ? timelineEntries.find((item) => item.date === selectedDate) ?? null
+      : null
+  const timelineLabels = timelineEntries.map((entry) =>
+    formatDateTimeLocale(entry.date, lang === "ar" ? "ar-EG" : "en-US", { dateStyle: "medium" }, "") || entry.date,
+  )
+
+  const latNum = parseMaybeNumber(field.latitude)
+  const lngNum = parseMaybeNumber(field.longitude)
+  const farmLat = parseMaybeNumber((farm as any)?.latitude)
+  const farmLng = parseMaybeNumber((farm as any)?.longitude)
+  const fieldCenter =
+    latNum != null && lngNum != null
+      ? ([latNum, lngNum] as [number, number])
+      : farmLat != null && farmLng != null
+        ? ([farmLat, farmLng] as [number, number])
+        : null
+
+  const ndviSeries = ndviTrend.length ? ndviTrend : [0.4, 0.42, 0.41]
+  const chlorophyllSeries = chlorophyllTrend.length ? chlorophyllTrend : [0.52, 0.5, 0.48]
+
+  const legendGradientClass =
+    activeRaster === "chlorophyll"
+      ? "from-amber-200 via-emerald-300 to-emerald-700"
+      : "from-emerald-200 via-emerald-400 to-amber-500"
+
+  const selectedRasterUrl =
+    selectedEntry?.mapUrl ??
+    (activeRaster === "chlorophyll" ? metrics?.chlorophyll?.mapUrl : metrics?.ndvi?.mapUrl) ??
+    null
+  const rasterForView = selectedRasterUrl ?? FALLBACK_RASTER_TILE
 
   const recommendedAction = (() => {
     const ndvi = metrics?.ndvi?.latest ?? parseMaybeNumber(field.last_ndvi ?? field.ndvi_score)
@@ -269,33 +340,13 @@ export default function FieldDetailsPage() {
       : "No critical actions now. Keep monitoring; update the boundary if the field shape changes."
   })()
 
-  const ndviTimelineLabels = (() => {
-    const locale = lang === "ar" ? "ar-EG" : "en-US"
-    const historyDates: string[] = []
-    if (metrics?.weather?.history?.length) {
-      metrics.weather.history.slice(0, ndviTrend.length).forEach((wx: any) => {
-        if (wx?.date) {
-          const label =
-            formatDateTimeLocale(wx.date, locale, { dateStyle: "short" }, "") ||
-            ""
-          if (label) historyDates.push(label)
-        }
-      })
-    } else if (field.last_reading_at) {
-      const baseLabel =
-        formatDateTimeLocale(field.last_reading_at, locale, { dateStyle: "short" }, "") ||
-        ""
-      if (baseLabel) {
-        // Repeat the same date across the bars to keep layout stable when we only have a single reading
-        return Array.from({ length: ndviTrend.length }, () => baseLabel)
-      }
-    }
-    if (!historyDates.length) return []
-    // If we have fewer labels than bars, pad with empty strings
-    while (historyDates.length < ndviTrend.length) {
-      historyDates.push("")
-    }
-    return historyDates.slice(0, ndviTrend.length)
+  const lastReadingDisplay = (() => {
+    const ts = field.last_reading_at ?? metrics?.ndvi?.date ?? metrics?.chlorophyll?.date
+    if (!ts) return "--"
+    return (
+      formatDateTimeLocale(ts, lang === "ar" ? "ar-EG" : "en-US", { dateStyle: "short", timeStyle: "short" }, "--") ||
+      "--"
+    )
   })()
 
   return (
@@ -308,8 +359,8 @@ export default function FieldDetailsPage() {
             </Button>
           </Link>
           <div>
-            <h1 className="text-3xl font-bold">{field.name}</h1>
-            <p className="text-muted-foreground">{t[lang].title}</p>
+            <h1 className="text-3xl font-bold text-emerald-950">{field.name}</h1>
+            <p className="text-emerald-700">{t[lang].title}</p>
           </div>
         </div>
         <Button
@@ -325,128 +376,328 @@ export default function FieldDetailsPage() {
         </Button>
       </div>
 
-      {/* بلاطات مدمجة صغيرة */}
+      {/* معلومات أساسية */}
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-        <Card className="p-4 bg-emerald-950/60 border-emerald-800/60">
-          <p className="text-xs text-emerald-200/80">{lang === "ar" ? "الحقل" : "Field"}</p>
-          <p className="text-xl font-semibold text-emerald-100">{field.name}</p>
-          <p className="text-sm text-emerald-200/70 mt-1">
+        <Card className="p-4 bg-gradient-to-br from-emerald-900/80 via-emerald-900/70 to-amber-900/60 border border-emerald-800/60 shadow-sm">
+          <p className="text-xs text-emerald-100/80">{lang === "ar" ? "الحقل" : "Field"}</p>
+          <p className="text-xl font-semibold text-emerald-50">{field.name}</p>
+          <p className="text-sm text-emerald-100/70 mt-1">
             {t[lang].farm}: {farm?.name ?? "--"}
           </p>
         </Card>
 
-        <Card className="p-4 bg-blue-950/60 border-blue-800/60">
-          <p className="text-xs text-blue-200/80">{t[lang].area}</p>
-          <p className="text-xl font-semibold text-blue-100">
+        <Card className="p-4 bg-gradient-to-br from-emerald-900/80 via-emerald-900/70 to-amber-900/60 border border-emerald-800/60 shadow-sm">
+          <p className="text-xs text-emerald-100/80">{t[lang].area}</p>
+          <p className="text-xl font-semibold text-emerald-50">
             {areaFeddan} {lang === "ar" ? "فدان" : "feddans"}
           </p>
-          <p className="text-xs text-blue-200/70 mt-1">{displayCropType}</p>
+          <p className="text-xs text-emerald-100/70 mt-1">{displayCropType}</p>
         </Card>
 
-        <Card className="p-4 bg-amber-950/60 border-amber-800/60">
-          <p className="text-xs text-amber-200/80">{lang === "ar" ? "الموقع" : "Location"}</p>
-          <p className="text-sm font-mono text-amber-50">
+        <Card className="p-4 bg-gradient-to-br from-emerald-900/80 via-emerald-900/70 to-amber-900/60 border border-emerald-800/60 shadow-sm">
+          <p className="text-xs text-emerald-100/80">{lang === "ar" ? "الموقع" : "Location"}</p>
+          <p className="text-sm font-mono text-emerald-50">
             {field.latitude != null && field.longitude != null
               ? `${Number(field.latitude).toFixed(5)}, ${Number(field.longitude).toFixed(5)}`
               : "--"}
           </p>
-          {farm?.location && <p className="text-xs text-amber-200/70 mt-1">{farm.location}</p>}
+          {farm?.location && <p className="text-xs text-emerald-100/70 mt-1">{farm.location}</p>}
         </Card>
 
-        <Card className="p-4 bg-slate-900/70 border-slate-800/70">
-          <p className="text-xs text-slate-200/80">{lang === "ar" ? "التربة" : "Soil"}</p>
-          <p className="text-lg font-semibold text-slate-50">{displaySoilType}</p>
-          <p className="text-xs text-slate-300/70 mt-1">
+        <Card className="p-4 bg-gradient-to-br from-emerald-900/80 via-emerald-900/70 to-amber-900/60 border border-emerald-800/60 shadow-sm">
+          <p className="text-xs text-emerald-100/80">{lang === "ar" ? "التربة" : "Soil"}</p>
+          <p className="text-lg font-semibold text-emerald-50">{displaySoilType}</p>
+          <p className="text-xs text-emerald-100/70 mt-1">
             {lang === "ar" ? "آخر قراءة" : "Last"}: {lastReadingDisplay}
           </p>
         </Card>
       </div>
 
-      {/* مؤشرات بألوان */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card className="p-4 border-emerald-700/40 bg-emerald-900/40">
-          <p className="text-xs text-emerald-200/80">{t[lang].ndvi}</p>
-          <p className="text-3xl font-bold text-emerald-100">{ndviDisplay}</p>
-          <div className="mt-2 flex items-end gap-1 text-[10px] text-emerald-50/80">
-            {ndviTrend.map((v, idx) => (
-              // eslint-disable-next-line react/no-array-index-key
-              <div key={idx} className="w-full rounded bg-emerald-500/25" style={{ height: `${20 + v * 60}px` }} />
-            ))}
-          </div>
-        </Card>
-
-        <Card className="p-4 border-sky-700/40 bg-sky-900/40">
-          <p className="text-xs text-sky-200/80">{t[lang].moisture}</p>
-          <p className="text-3xl font-bold text-sky-100">{moistureDisplay}</p>
-          <div className="mt-2 flex items-end gap-1 text-[10px] text-sky-50/80">
-            {moistureTrend.map((v, idx) => (
-              // eslint-disable-next-line react/no-array-index-key
-              <div key={idx} className="w-full rounded bg-sky-500/30" style={{ height: `${20 + v}px` }} />
-            ))}
-          </div>
-        </Card>
-
-        <Card className="p-4 border-amber-700/40 bg-amber-900/40">
-          <p className="text-xs text-amber-200/80">{lang === "ar" ? "حرارة الغطاء" : "Canopy temp"}</p>
-          <p className="text-3xl font-bold text-amber-100">{temperatureDisplay}</p>
-          {latestWeather?.condition && (
-            <p className="text-[11px] text-amber-100/80 mt-1">
-              {lang === "ar" ? "طقس: " : "Weather: "}
-              {latestWeather.condition}
-            </p>
-          )}
-        </Card>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="p-4 border-emerald-700/40 bg-gradient-to-br from-emerald-900/30 via-slate-900/20 to-slate-950">
-          <p className="text-sm text-emerald-100/80">{lang === "ar" ? "اتجاه NDVI" : "NDVI trend"}</p>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-emerald-200">{ndviDisplay}</span>
-            <span className="text-xs text-emerald-100/70">
-              {lang === "ar" ? "آخر قراءة" : "latest"}
+      {/* مؤشرات رئيسية */}
+      <div className="grid gap-4 md:grid-cols-4">
+        <Card className="p-4 bg-gradient-to-br from-emerald-900/90 via-emerald-900/70 to-amber-900/60 border border-emerald-800/70 shadow-sm">
+          <div className="flex items-center justify-between text-sm text-emerald-100/80">
+            <span className="flex items-center gap-2 text-emerald-100 font-medium">
+              <Leaf className="h-4 w-4" />
+              {t[lang].ndvi}
             </span>
+            <span className="text-xs text-emerald-200/70">{t[lang].lastReading}</span>
           </div>
-          <div className="mt-3 flex items-end gap-2 text-xs text-emerald-100/80">
-            {ndviTrend.map((v, idx) => (
-              // eslint-disable-next-line react/no-array-index-key
-              <div
-                key={idx}
-                className="h-12 w-full rounded bg-emerald-500/20"
-                style={{ height: `${20 + v * 60}px` }}
-                title={`${v}`}
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-3xl font-bold text-emerald-50">{ndviDisplay}</span>
+            <span className="text-xs text-emerald-100/80">{lang === "ar" ? "وضع حالي" : "current"}</span>
+          </div>
+          <div className="mt-3 h-16 rounded-lg bg-emerald-900/60 flex items-center justify-center">
+            <svg viewBox="0 0 220 70" className="w-full h-full overflow-visible">
+              <path d={sparklinePath(ndviSeries)} fill="none" stroke="#22c55e" strokeWidth="3" strokeLinecap="round" />
+              {ndviSeries.map((v, idx) => {
+                const width = 180
+                const height = 60
+                const min = Math.min(...ndviSeries)
+                const max = Math.max(...ndviSeries)
+                const range = max - min || 1
+                const x = 20 + (idx / Math.max(ndviSeries.length - 1, 1)) * width
+                const y = 70 - ((v - min) / range) * height
+                return <circle key={idx} cx={x} cy={y} r={3} fill="#bbf7d0" />
+              })}
+            </svg>
+          </div>
+        </Card>
+
+        <Card className="p-4 bg-gradient-to-br from-emerald-900/90 via-emerald-900/70 to-amber-900/60 border border-emerald-800/70 shadow-sm">
+          <div className="flex items-center justify-between text-sm text-emerald-100/80">
+            <span className="flex items-center gap-2 text-emerald-100 font-medium">
+              <Leaf className="h-4 w-4" />
+              {t[lang].chlorophyll}
+            </span>
+            <span className="text-xs text-emerald-200/70">{t[lang].lastReading}</span>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-3xl font-bold text-emerald-50">{chlorophyllDisplay}</span>
+            <span className="text-xs text-emerald-100/80">{lang === "ar" ? "الكثافة الخضرية" : "canopy density"}</span>
+          </div>
+          <div className="mt-3 h-16 rounded-lg bg-emerald-900/60 flex items-center justify-center">
+            <svg viewBox="0 0 220 70" className="w-full h-full overflow-visible">
+              <path
+                d={sparklinePath(chlorophyllSeries)}
+                fill="none"
+                stroke="#fbbf24"
+                strokeWidth="3"
+                strokeLinecap="round"
               />
-            ))}
+              {chlorophyllSeries.map((v, idx) => {
+                const width = 180
+                const height = 60
+                const min = Math.min(...chlorophyllSeries)
+                const max = Math.max(...chlorophyllSeries)
+                const range = max - min || 1
+                const x = 20 + (idx / Math.max(chlorophyllSeries.length - 1, 1)) * width
+                const y = 70 - ((v - min) / range) * height
+                return <circle key={idx} cx={x} cy={y} r={3} fill="#fcd34d" />
+              })}
+            </svg>
           </div>
-          {ndviTimelineLabels.length > 0 && (
-            <div className="mt-2 grid grid-cols-5 gap-1 text-[10px] text-emerald-100/70">
-              {ndviTimelineLabels.map((label, idx) => (
-                // eslint-disable-next-line react/no-array-index-key
-                <span key={idx} className="truncate text-center">
-                  {label}
-                </span>
+        </Card>
+
+        <Card className="p-4 bg-gradient-to-br from-emerald-900/90 via-emerald-900/70 to-amber-900/60 border border-emerald-800/70 shadow-sm">
+          <div className="flex items-center justify-between text-sm text-emerald-100/80">
+            <span className="flex items-center gap-2 text-emerald-100 font-medium">
+              <Waves className="h-4 w-4" />
+              {t[lang].moistureSoil}
+            </span>
+            <span className="text-xs text-emerald-200/70">{t[lang].lastReading}</span>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-3xl font-bold text-emerald-50">{moistureDisplay}</span>
+            <span className="text-xs text-emerald-100/80">{lang === "ar" ? "اعتماداً على EOSDA" : "satellite inferred"}</span>
+          </div>
+          <div className="mt-3 h-16 rounded-lg bg-emerald-900/60 flex items-center justify-center">
+            <div className="flex items-end gap-1 w-full px-2">
+              {moistureTrend.map((v, idx) => (
+                <div
+                  key={idx}
+                  className="flex-1 rounded-full bg-emerald-300/80"
+                  style={{ height: `${12 + v * 0.6}px` }}
+                />
               ))}
             </div>
-          )}
-          {metrics?.ndvi?.latest == null && (
-            <p className="mt-3 text-xs text-amber-200">
-              {lang === "ar" ? "لا توجد قراءات تاريخية بعد." : "No historical readings yet."}
-            </p>
+          </div>
+        </Card>
+
+        <Card className="p-4 bg-gradient-to-br from-emerald-900/90 via-emerald-900/70 to-amber-900/60 border border-emerald-800/70 shadow-sm">
+          <div className="flex items-center justify-between text-sm text-emerald-100/80">
+            <span className="flex items-center gap-2 text-amber-100 font-medium">
+              <ThermometerSun className="h-4 w-4" />
+              {t[lang].temperature}
+            </span>
+            <span className="text-xs text-emerald-200/70">{t[lang].lastReading}</span>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-3xl font-bold text-amber-50">{temperatureDisplay}</span>
+            {latestWeather?.condition && (
+              <span className="text-xs text-emerald-100/80">{latestWeather.condition}</span>
+            )}
+          </div>
+          <div className="mt-3 h-16 rounded-lg bg-emerald-900/60 flex items-center justify-center">
+            <div className="flex items-end gap-1 w-full px-2">
+              {[14, 18, 22, 21, 19].map((v, idx) => (
+                <div
+                  key={idx}
+                  className="flex-1 rounded-full bg-amber-300/80"
+                  style={{ height: `${v + 20}px` }}
+                />
+              ))}
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="p-5 bg-gradient-to-br from-emerald-900/90 via-emerald-900/70 to-amber-900/60 border border-emerald-800/70 shadow-sm lg:col-span-2">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-emerald-100/90">{lang === "ar" ? "اتجاه NDVI" : "NDVI trend"}</p>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="text-3xl font-bold text-emerald-50">{ndviDisplay}</span>
+                <span className="text-xs text-emerald-200/80">{lang === "ar" ? "آخر قراءة" : "latest"}</span>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="text-xs text-emerald-200/80">{t[lang].lastReading}</p>
+              <p className="text-sm font-medium text-emerald-50">{lastReadingDisplay}</p>
+            </div>
+          </div>
+          <div className="mt-4 h-40 rounded-xl bg-gradient-to-b from-emerald-800/60 via-emerald-900/70 to-amber-900/60 border border-emerald-700/60 flex items-center justify-center px-2">
+            <svg viewBox="0 0 240 110" className="w-full h-full overflow-visible">
+              <path d={sparklinePath(ndviSeries)} fill="none" stroke="#22c55e" strokeWidth="4" strokeLinecap="round" />
+              {ndviSeries.map((v, idx) => {
+                const width = 200
+                const height = 80
+                const min = Math.min(...ndviSeries)
+                const max = Math.max(...ndviSeries)
+                const range = max - min || 1
+                const x = 20 + (idx / Math.max(ndviSeries.length - 1, 1)) * width
+                const y = 100 - ((v - min) / range) * height
+                return <circle key={idx} cx={x} cy={y} r={4} fill="#bbf7d0" />
+              })}
+            </svg>
+          </div>
+          {timelineEntries.length > 0 ? (
+            <div className="mt-3 grid grid-cols-2 gap-3 text-xs text-emerald-100/80">
+              {timelineEntries.slice(0, 6).map((entry, idx) => (
+                <div key={entry.date} className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-amber-300" />
+                  <div className="flex-1">
+                    <p className="font-medium text-emerald-50">
+                      {timelineLabels[idx] ?? entry.date} · {entry.ndvi ?? entry.chlorophyll ?? "--"}
+                    </p>
+                    {entry.type === "chlorophyll" && (
+                      <p className="text-[11px] text-amber-300">
+                        {lang === "ar" ? "لقطة كلوروفيل" : "Chlorophyll pass"}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-3 text-xs text-amber-300">{t[lang].noTimeline}</p>
           )}
         </Card>
 
-        <Card className="p-4 border-primary/50 bg-gradient-to-br from-primary/20 via-slate-900/20 to-slate-950">
-          <p className="text-sm text-primary-100/90">{lang === "ar" ? "إجراء مقترح" : "Suggested action"}</p>
-          <p className="mt-3 text-base text-primary-50/90 leading-relaxed">{recommendedAction}</p>
-          {latestWeather?.condition && (
-            <p className="mt-2 text-[11px] text-muted-foreground">
+        <Card className="p-5 bg-gradient-to-br from-emerald-900/90 via-emerald-900/70 to-amber-900/60 border border-emerald-800/70 shadow-sm">
+          <p className="text-sm text-emerald-100/90">{t[lang].action}</p>
+          <p className="mt-3 text-base text-emerald-50 leading-relaxed">{recommendedAction}</p>
+          {metrics?.weather?.latest?.condition && (
+            <p className="mt-4 text-[12px] text-amber-200/90">
               {lang === "ar" ? "حالة الطقس الأخيرة: " : "Last weather: "}
-              {latestWeather.condition} · {(latestWeather.temperature ?? "--") as any}°C ·{" "}
-              {latestWeather.humidity ?? "--"}%
+              {metrics.weather.latest.condition} · {(metrics.weather.latest.temperature ?? "--") as any}°C ·{" "}
+              {metrics.weather.latest.humidity ?? "--"}%
             </p>
           )}
         </Card>
       </div>
+
+      <Card className="p-5 bg-white border border-emerald-800/40 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm text-emerald-800 flex items-center gap-2">
+              <Map className="h-4 w-4 text-emerald-600" />
+              {t[lang].rasterHeader}
+            </p>
+            <p className="text-xs text-emerald-700">{lang === "ar" ? "مصادر EOSDA مفعّلة بالكامل" : "Powered by EOSDA imagery"}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant={activeRaster === "ndvi" ? "default" : "outline"}
+              onClick={() => setActiveRaster("ndvi")}
+            >
+              NDVI
+            </Button>
+            <Button
+              size="sm"
+              variant={activeRaster === "chlorophyll" ? "default" : "outline"}
+              onClick={() => setActiveRaster("chlorophyll")}
+            >
+              {lang === "ar" ? "كلوروفيل" : "Chlorophyll"}
+            </Button>
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          {timelineEntries.length > 0 ? (
+            <select
+              className="min-w-[240px] rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm text-emerald-900 shadow-sm"
+              value={selectedDate ?? ""}
+              onChange={(e) => setSelectedDate(e.target.value || null)}
+            >
+              {timelineEntries.map((entry) => (
+                <option key={entry.date} value={entry.date}>
+                  {formatDateTimeLocale(entry.date, lang === "ar" ? "ar-EG" : "en-US", { dateStyle: "full" }, "") ||
+                    entry.date}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <p className="text-xs text-amber-600">{t[lang].noTimeline}</p>
+          )}
+          {selectedEntry?.ndvi && (
+            <span className="text-xs text-emerald-700 font-medium">
+              NDVI {selectedEntry.ndvi?.toFixed?.(2)}
+            </span>
+          )}
+          {selectedEntry?.chlorophyll && (
+            <span className="text-xs text-amber-700 font-medium">
+              {lang === "ar" ? "كلوروفيل" : "Chlorophyll"} {selectedEntry.chlorophyll?.toFixed?.(2)}
+            </span>
+          )}
+        </div>
+
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className="rounded-2xl border border-emerald-800/50 bg-emerald-950/40">
+            <div className="aspect-video overflow-hidden rounded-2xl border border-emerald-800/50 bg-emerald-950/60">
+              <img src={rasterForView} alt={`Satellite ${activeRaster}`} className="h-full w-full object-cover" />
+            </div>
+            <div className="mt-3 flex items-center justify-between px-4 pb-4">
+              <div className="flex items-center gap-3 text-xs text-emerald-100/80">
+                <span>{t[lang].legendLow}</span>
+                <div className={`h-2 w-36 rounded-full bg-gradient-to-r ${legendGradientClass}`} />
+                <span>{t[lang].legendHigh}</span>
+              </div>
+              <div className="text-right">
+                {selectedEntry?.date ? (
+                  <span className="text-xs text-emerald-100/80">
+                    {formatDateTimeLocale(
+                      selectedEntry.date,
+                      lang === "ar" ? "ar-EG" : "en-US",
+                      { dateStyle: "medium" },
+                      selectedEntry.date,
+                    )}
+                  </span>
+                ) : (
+                  <span className="text-xs text-amber-300">
+                    {lang === "ar" ? "طبقة افتراضية مؤقتة" : "Synthetic overlay preview"}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-emerald-800/50 overflow-hidden bg-emerald-950/40">
+            <div className="relative h-[340px]">
+              <SatelliteMap
+                latitude={fieldCenter?.[0]}
+                longitude={fieldCenter?.[1]}
+                lang={lang}
+                zoom={13}
+                height="340px"
+                overlayTileUrl={rasterForView}
+              />
+            </div>
+          </div>
+        </div>
+      </Card>
     </div>
   )
 }

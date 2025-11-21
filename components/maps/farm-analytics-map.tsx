@@ -24,6 +24,9 @@ const MAPBOX_TILE_URL = MAPBOX_TOKEN
   ? `https://api.mapbox.com/styles/v1/mapbox/${MAPBOX_STYLE}/tiles/{z}/{x}/{y}?access_token=${MAPBOX_TOKEN}`
   : undefined
 const MAPBOX_ATTRIBUTION = "Imagery \u00A9 Mapbox"
+const EOSDA_TILE_URL =
+  process.env.NEXT_PUBLIC_EOSDA_TILE_URL?.trim() ||
+  "https://api-connect.eos.com";
 
 function withDefaultSentinelParams(url?: string) {
   if (!url) return url
@@ -69,6 +72,7 @@ const SATELLITE_STYLE: StyleSpecification = {
     worldImagery: {
       type: "raster",
       tiles: [
+        EOSDA_TILE_URL,
         (MAPBOX_TILE_URL as string) || ACTIVE_SENTINEL_TILE_URL || ESRI_TILE_URL,
       ],
       tileSize: MAPBOX_TILE_URL ? 512 : inferTileSize(SENTINEL_TILE_URL),
@@ -76,6 +80,8 @@ const SATELLITE_STYLE: StyleSpecification = {
         ? MAPBOX_ATTRIBUTION
         : ACTIVE_SENTINEL_TILE_URL
           ? SENTINEL_ATTRIBUTION
+          : EOSDA_TILE_URL
+            ? "Imagery \u00A9 EOSDA"
           : ESRI_ATTRIBUTION,
       maxzoom: 20,
     },

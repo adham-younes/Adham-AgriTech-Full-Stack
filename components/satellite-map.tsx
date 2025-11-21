@@ -7,8 +7,8 @@ import "leaflet/dist/leaflet.css"
 import { eosdaPublicConfig } from "@/lib/config/eosda"
 
 type SatelliteProvider = "mapbox" | "eosda" | "esri" | "maptiler" | "sentinel"
-// Prefer Mapbox first, then EOSDA, then Esri; Sentinel يأتي أخيراً لتفادي البلاطات المكسورة
-const PROVIDER_PRIORITY: SatelliteProvider[] = ["mapbox", "eosda", "esri", "maptiler", "sentinel"]
+// Prefer EOSDA first, then Mapbox, then Esri; Sentinel يأتي أخيراً لتفادي البلاطات المكسورة
+const PROVIDER_PRIORITY: SatelliteProvider[] = ["eosda", "mapbox", "esri", "maptiler", "sentinel"]
 
 // Tile URLs
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN?.trim() ?? ""
@@ -75,6 +75,7 @@ interface SatelliteMapProps {
   showGeolocate?: boolean
   allowProviderSwitch?: boolean
   onLocationSelect?: (lat: number, lng: number) => void
+  overlayTileUrl?: string | null
 }
 
 export function SatelliteMap({
@@ -86,6 +87,7 @@ export function SatelliteMap({
   showGeolocate = false,
   allowProviderSwitch = false,
   onLocationSelect,
+  overlayTileUrl = null,
 }: SatelliteMapProps) {
   const initialCenter = useMemo(() => {
     if (typeof latitude === "number" && typeof longitude === "number") {
@@ -217,6 +219,9 @@ export function SatelliteMap({
         } }}>
           <RecenterOnChange center={mapCenter} />
           <TileLayer url={tileUrl} attribution={tileSource?.attribution} />
+          {overlayTileUrl && (
+            <TileLayer url={overlayTileUrl} opacity={0.75} zIndex={3} />
+          )}
           <Marker position={mapCenter}>
             <Popup>
               <div className="text-xs">{lang === "ar" ? "الموقع الحالي" : "Current location"}</div>

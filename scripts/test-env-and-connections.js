@@ -382,7 +382,7 @@ async function testEOSDA() {
   const apiKey = process.env.EOSDA_API_KEY || process.env.NEXT_PUBLIC_EOSDA_API_KEY;
   const apiUrl = process.env.EOSDA_API_URL || process.env.EOSDA_API_BASE_URL || 
                  process.env.NEXT_PUBLIC_EOSDA_API_URL || process.env.NEXT_PUBLIC_EOSDA_API_BASE_URL ||
-                 'https://api.eos.com/api/data';
+                 'https://api-connect.eos.com/api/data';
   
   checkEnvVar('EOSDA_API_KEY', false);
   checkEnvVar('NEXT_PUBLIC_EOSDA_API_KEY', false);
@@ -807,4 +807,3 @@ if (require.main === module) {
 }
 
 module.exports = { runTests };
-

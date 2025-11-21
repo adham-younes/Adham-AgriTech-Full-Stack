@@ -38,7 +38,7 @@ SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhY
 #### المتغيرات:
 ```bash
 EOSDA_API_KEY=apk.cefa9921669b0857be282894813d1213ed88c5e8299e29a5e91db105464aa232
-EOSDA_API_URL=https://api.eosda.com
+EOSDA_API_URL=https://api-connect.eos.com
 ```
 
 #### الحالة:

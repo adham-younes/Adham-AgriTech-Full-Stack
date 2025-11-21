@@ -7,6 +7,8 @@ interface AgricultureResultCardProps {
 }
 
 export const AgricultureResultCard: React.FC<AgricultureResultCardProps> = ({ type, data, language }) => {
+    if (!data) return null;
+
     const getTitle = () => {
         switch (type) {
             case 'disease':

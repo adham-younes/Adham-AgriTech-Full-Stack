@@ -6,7 +6,11 @@ type CommonProps = {
   children: React.ReactNode
 }
 
-export function Tabs({ children, className }: CommonProps & { defaultValue?: string; value?: string }) {
+export function Tabs({ children, className, defaultValue, value, onValueChange }: CommonProps & { 
+  defaultValue?: string; 
+  value?: string;
+  onValueChange?: (value: string) => void;
+}) {
   return (
     <div className={className} style={{ border: "1px solid #ccc", borderRadius: "8px", padding: "10px" }}>
       {children}
@@ -22,11 +26,15 @@ export function TabsList({ children, className }: CommonProps) {
   )
 }
 
-export function TabsTrigger({ children, className }: CommonProps & { value?: string }) {
+export function TabsTrigger({ children, className, value, onClick }: CommonProps & { 
+  value?: string;
+  onClick?: (value: string) => void;
+}) {
   return (
     <button
       className={className}
       style={{ padding: "6px 12px", border: "1px solid #ccc", borderRadius: "6px", cursor: "pointer" }}
+      onClick={() => value && onClick?.(value)}
     >
       {children}
     </button>

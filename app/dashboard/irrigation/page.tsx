@@ -106,9 +106,9 @@ export default function IrrigationPage() {
   const t = {
     ar: {
       title: "أنظمة الري",
-      addSystem: "إضافة نظام جديد",
+      addSystem: "إضافة نظام جديد (معطل)",
       noSystems: "لا توجد أنظمة ري",
-      noSystemsDesc: "ابدأ بإضافة نظام ري جديد",
+      noSystemsDesc: "سيتم اقتراح الجداول تلقائياً عند توفر بيانات القمر الصناعي للحقل.",
       field: "الحقل",
       farm: "المزرعة",
       type: "النوع",
@@ -133,9 +133,9 @@ export default function IrrigationPage() {
     },
     en: {
       title: "Irrigation Systems",
-      addSystem: "Add New System",
+      addSystem: "Add New System (disabled)",
       noSystems: "No Irrigation Systems",
-      noSystemsDesc: "Start by adding a new irrigation system",
+      noSystemsDesc: "Schedules will be suggested automatically when satellite data is available for your field.",
       field: "Field",
       farm: "Farm",
       type: "Type",
@@ -176,12 +176,10 @@ export default function IrrigationPage() {
           >
             {lang === "ar" ? "EN" : "ع"}
           </Button>
-          <Link href="/dashboard/irrigation/new">
-            <Button className="gap-2">
-              <Plus className="h-4 w-4" />
-              {t[lang].addSystem}
-            </Button>
-          </Link>
+          <Button disabled className="gap-2 bg-slate-200 text-slate-500 border border-slate-300">
+            <Plus className="h-4 w-4" />
+            {t[lang].addSystem}
+          </Button>
         </div>
       </div>
 
@@ -197,12 +195,6 @@ export default function IrrigationPage() {
             </div>
             <h3 className="text-xl font-semibold">{t[lang].noSystems}</h3>
             <p className="text-muted-foreground">{t[lang].noSystemsDesc}</p>
-            <Link href="/dashboard/irrigation/new">
-              <Button className="gap-2">
-                <Plus className="h-4 w-4" />
-                {t[lang].addSystem}
-              </Button>
-            </Link>
           </div>
         </Card>
       ) : (

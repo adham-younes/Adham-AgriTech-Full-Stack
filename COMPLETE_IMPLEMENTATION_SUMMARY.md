@@ -133,7 +133,7 @@ node test-env-variables.js
 
 2. **EOSDA** ✅
    - API Key: ✅ موجود
-   - API URL: https://api.eosda.com
+   - API URL: https://api-connect.eos.com
    - الحالة: جاهز للاستخدام
 
 3. **Google AI** ✅

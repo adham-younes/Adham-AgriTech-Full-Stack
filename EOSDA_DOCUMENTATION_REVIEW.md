@@ -10,7 +10,7 @@
 ### 1. EOSDA API Overview
 
 #### Base URLs:
-- **Production:** `https://api.eosda.com`
+- **Production:** `https://api-connect.eos.com`
 - **Connect API:** `https://api-connect.eos.com`
 
 #### Authentication:

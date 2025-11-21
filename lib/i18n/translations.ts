@@ -56,6 +56,7 @@ export const translations = {
     activeFarms: "مزارع نشط",
     managedHectares: "هكتار مُدار",
     productivityIncrease: "زيادة الإنتاجية",
+    aiDiagnostics: "التشخيص الذكي",
   },
   en: {
     // Navigation
@@ -114,6 +115,7 @@ export const translations = {
     activeFarms: "Active Farms",
     managedHectares: "Managed Hectares",
     productivityIncrease: "Productivity Increase",
+    aiDiagnostics: "AI Diagnostics",
   },
 }
 

@@ -28,10 +28,12 @@ const MAPBOX_TILE_URL = MAPBOX_TOKEN
   : null
 const ESRI_TILE_URL =
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+const EOSDA_TILE_URL = process.env.NEXT_PUBLIC_EOSDA_TILE_URL?.trim() || "https://api-connect.eos.com"
 const TRANSPORT_TILE_URL =
   "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}"
 const ESRI_ATTRIBUTION = "Imagery © Esri, Maxar, Earthstar Geographics"
 const SENTINEL_ATTRIBUTION = "Imagery © Sentinel Hub, Copernicus"
+const EOSDA_ATTRIBUTION = "Imagery © EOSDA"
 
 const inferTileSize = (url?: string | null) => (/PopularWebMercator512/i.test(url ?? "") ? 512 : 256)
 
@@ -72,6 +74,12 @@ const buildStyle = (options?: { sentinelTile?: string | null }): StyleSpecificat
   return {
     version: 8,
     sources: {
+      eosda: {
+        type: "raster",
+        tiles: [EOSDA_TILE_URL],
+        tileSize: 256,
+        attribution: EOSDA_ATTRIBUTION,
+      },
       ...(MAPBOX_TILE_URL
         ? {
             mapbox: {
@@ -106,6 +114,16 @@ const buildStyle = (options?: { sentinelTile?: string | null }): StyleSpecificat
       },
     },
     layers: [
+      {
+        id: "eosda-layer",
+        type: "raster",
+        source: "eosda",
+        minzoom: 0,
+        maxzoom: 22,
+        paint: {
+          "raster-opacity": 1,
+        },
+      } as const,
       ...(MAPBOX_TILE_URL
         ? [
             {

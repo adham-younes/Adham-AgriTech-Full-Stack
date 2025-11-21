@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { createBrowserClient } from "@supabase/ssr"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Plus, Loader2, TrendingUp, TrendingDown, Minus } from "lucide-react"
+import { Loader2, TrendingUp, TrendingDown, Minus } from "lucide-react"
 import Link from "next/link"
 import { useTranslation } from "@/lib/i18n/use-language"
 import { formatDateSafe } from "@/lib/utils/date-safe"
@@ -55,10 +55,11 @@ export default function SoilAnalysisPage() {
   const t = {
     ar: {
       title: "تحليل التربة",
-      helper: "هذه الوحدة تعتمد على قيَم مخبرية أو قراءات ميدانية تُدخل يدويًا، وليست بديلًا عن تحليل المعمل. بيانات الأقمار الصناعية تُستخدم في صفحات الذكاء الزراعي وصحة الغطاء النباتي، وليست لقياس NPK مباشرة.",
-      addAnalysis: "إضافة تحليل جديد",
-      noAnalyses: "لا توجد تحليلات",
-      noAnalysesDesc: "ابدأ بإضافة تحليل تربة جديد",
+      helper: "التحاليل تأتي تلقائياً من EOSDA (رطوبة التربة + الغطاء النباتي). افتح أي حقل لعرض الخريطة الحرارية والقيم الزمنية.",
+      ctaFields: "الذهاب إلى الحقول",
+      ctaSatellite: "فتح لوحة الأقمار",
+      noAnalyses: "لا توجد تحليلات محفوظة هنا",
+      noAnalysesDesc: "سيظهر التحليل تلقائياً لكل حقل عند وصول آخر مشهد قمر صناعي.",
       field: "الحقل",
       farm: "المزرعة",
       date: "التاريخ",
@@ -70,10 +71,11 @@ export default function SoilAnalysisPage() {
     },
     en: {
       title: "Soil Analysis",
-      helper: "This module relies on lab or field measurements entered manually; it does not estimate soil nutrients from satellites. Satellite imagery is used in the agronomy insights pages for crop health, not for direct NPK lab replacement.",
-      addAnalysis: "Add New Analysis",
-      noAnalyses: "No Analyses",
-      noAnalysesDesc: "Start by adding a new soil analysis",
+      helper: "Insights are auto-fed from EOSDA (soil moisture + canopy signals). Open any field to view the heatmap and timeline.",
+      ctaFields: "Go to Fields",
+      ctaSatellite: "Open Satellite Console",
+      noAnalyses: "No saved analyses here",
+      noAnalysesDesc: "Analyses will auto-populate for each field when the latest satellite pass arrives.",
       field: "Field",
       farm: "Farm",
       date: "Date",
@@ -100,20 +102,24 @@ export default function SoilAnalysisPage() {
               setLang(next)
               setLanguage(next)
             }}
-            className="glass-card border-white/10 hover:border-green-500/50 hover:shadow-glow transition-all"
+            className="border-slate-200 text-slate-700 hover:border-emerald-400 hover:text-emerald-600"
           >
             {lang === "ar" ? "EN" : "ع"}
           </Button>
-          <Link href="/dashboard/soil-analysis/new">
-            <Button className="gap-2 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 shadow-glow hover:shadow-glow-lg transition-all">
-              <Plus className="h-4 w-4" />
-              {t[lang].addAnalysis}
+          <Link href="/dashboard/fields">
+            <Button className="gap-2 bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-500">
+              {t[lang].ctaFields}
+            </Button>
+          </Link>
+          <Link href="/dashboard/satellite">
+            <Button variant="outline" className="gap-2 border-amber-300 text-amber-700 hover:border-amber-400 hover:text-amber-800 bg-amber-50">
+              {t[lang].ctaSatellite}
             </Button>
           </Link>
         </div>
       </div>
 
-      <Card className="glass-card border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-amber-50 max-w-3xl">
+      <Card className="border border-emerald-700/40 bg-gradient-to-r from-emerald-900/80 via-emerald-900/60 to-amber-900/50 px-4 py-4 text-sm text-emerald-100 max-w-4xl">
         <p>{t[lang].helper}</p>
       </Card>
 
@@ -122,16 +128,24 @@ export default function SoilAnalysisPage() {
           <Loader2 className="h-8 w-8 animate-spin text-green-500" />
         </div>
       ) : analyses.length === 0 ? (
-        <Card className="glass-card p-12 text-center border-white/10 shadow-depth">
+        <Card className="p-12 text-center border border-emerald-700/50 bg-gradient-to-br from-emerald-900/80 via-emerald-900/60 to-amber-900/50 shadow-lg">
           <div className="mx-auto max-w-md space-y-4">
-            <h3 className="text-2xl font-bold text-white">{t[lang].noAnalyses}</h3>
-            <p className="text-gray-400">{t[lang].noAnalysesDesc}</p>
-            <Link href="/dashboard/soil-analysis/new">
-              <Button className="gap-2 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 shadow-glow hover:shadow-glow-lg transition-all">
-                <Plus className="h-4 w-4" />
-                {t[lang].addAnalysis}
-              </Button>
-            </Link>
+            <h3 className="text-2xl font-bold text-emerald-50">{t[lang].noAnalyses}</h3>
+            <p className="text-emerald-100/80">
+              {t[lang].noAnalysesDesc}
+            </p>
+            <div className="flex items-center justify-center gap-3">
+              <Link href="/dashboard/fields">
+                <Button className="bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-500">
+                  {t[lang].ctaFields}
+                </Button>
+              </Link>
+              <Link href="/dashboard/satellite">
+                <Button variant="outline" className="border-amber-300 text-amber-200 hover:border-amber-400 hover:text-amber-100">
+                  {t[lang].ctaSatellite}
+                </Button>
+              </Link>
+            </div>
           </div>
         </Card>
       ) : (
@@ -139,17 +153,17 @@ export default function SoilAnalysisPage() {
           {analyses.map((analysis) => (
             <Card
               key={analysis.id}
-              className="glass-card p-6 border-white/10 hover:border-green-500/50 hover:shadow-glow transition-all group"
+              className="p-6 border border-slate-200 bg-white shadow-sm"
             >
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-lg font-bold text-white group-hover:text-green-400 transition-colors">
+                  <h3 className="text-lg font-bold text-slate-900">
                     {analysis.fields?.name}
                   </h3>
-                  <p className="text-sm text-gray-400">
+                  <p className="text-sm text-slate-600">
                     {t[lang].farm}: {analysis.fields?.farms?.name}
                   </p>
-                  <p className="text-xs text-gray-500 mt-1">
+                  <p className="text-xs text-slate-500 mt-1">
                     {t[lang].date}:{" "}
                     {formatAnalysisDate(analysis.analysis_date, lang)}
                   </p>

@@ -182,17 +182,39 @@ async function buildAgriculturalKnowledge(language: "ar" | "en"): Promise<string
   try {
     const supabase = await createSupabaseServerClient()
 
+    // Optional: user crops to tailor guidance
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    let userCrops: string[] = []
+    if (user) {
+      try {
+        const { data: userFields } = await supabase
+          .from("fields")
+          .select("crop_type")
+          .eq("user_id", user.id)
+          .limit(5)
+        userCrops = (userFields ?? [])
+          .map((f: any) => (f?.crop_type ? String(f.crop_type).trim() : ""))
+          .filter(Boolean)
+      } catch (err) {
+        console.warn("[AYMA Assistant] Could not load user crops", err)
+      }
+    }
+
     // Fetch agricultural knowledge data with more details
     const [
       { data: diseases },
       { data: fertilizers },
       { data: pesticides },
-      { data: soilStandards }
+      { data: soilStandards },
+      { data: crops },
     ] = await Promise.all([
       supabase.from("diseases").select("*").order("severity_level", { ascending: false }).limit(15),
       supabase.from("fertilizer_types").select("*").limit(12),
       supabase.from("pesticide_types").select("*").limit(10),
-      supabase.from("soil_standards").select("*")
+      supabase.from("soil_standards").select("*"),
+      supabase.from("crops").select("*").limit(12),
     ])
 
     const sections: string[] = []
@@ -200,6 +222,10 @@ async function buildAgriculturalKnowledge(language: "ar" | "en"): Promise<string
     if (language === "ar") {
       sections.push("📚 قاعدة المعرفة الزراعية المتقدمة")
       sections.push("=" + "=".repeat(50))
+
+      if (userCrops.length > 0) {
+        sections.push(`\n🌾 المحاصيل النشطة لديك: ${userCrops.join("، ")}`)
+      }
 
       if (diseases && diseases.length > 0) {
         sections.push(`\n🦠 **الأمراض (${diseases.length} مرض):**`)
@@ -264,14 +290,37 @@ async function buildAgriculturalKnowledge(language: "ar" | "en"): Promise<string
         }).join(" • "))
       }
 
+      if (crops && crops.length > 0) {
+        const relevant = userCrops.length
+          ? crops.filter((c: any) => userCrops.includes(c.name_ar) || userCrops.includes(c.name_en))
+          : crops.slice(0, 6)
+        if (relevant.length > 0) {
+          sections.push("\n🌿 **إرشادات المحصول:**")
+          relevant.forEach((c: any) => {
+            const soil = c.soil_type_ar || c.soil_type || c.soil_type_en
+            const irrigation = c.irrigation_notes_ar || c.irrigation_notes || c.irrigation_schedule
+            const fert = c.fertilization_notes_ar || c.fertilization_notes
+            const pests = c.pest_risk_ar || c.pest_risk
+            sections.push(
+              `   - ${c.name_ar || c.name_en}: تربة ${soil || "—"} | ري: ${irrigation || "—"} | تسميد: ${fert || "—"} | آفات محتملة: ${pests || "—"}`,
+            )
+          })
+        }
+      }
+
       sections.push("\n💡 **كيف أستطيع مساعدتك:**")
       sections.push("   • اسألني عن أي مرض بالاسم أو صِف الأعراض وسأشخصه")
       sections.push("   • أخبرني بقراءات تربتك وسأقارنها بالمعايير")
       sections.push("   • اطلب توصية سماد أو مبيد لمحصول معين")
       sections.push("   • صِف مشكلة نباتك وسأقترح الحل الأمثل")
+      sections.push("   • اطلب جدول عمل 7 أيام (ري، تسميد، مكافحة) حسب المحصول والطقس.")
     } else {
       sections.push("📚 Advanced Agricultural Knowledge Base")
       sections.push("=" + "=".repeat(50))
+
+      if (userCrops.length > 0) {
+        sections.push(`\n🌾 Active crops: ${userCrops.join(", ")}`)
+      }
 
       if (diseases && diseases.length > 0) {
         sections.push(`\n🦠 **Diseases (${diseases.length} available):**`)
@@ -328,11 +377,30 @@ async function buildAgriculturalKnowledge(language: "ar" | "en"): Promise<string
         }).join(" • "))
       }
 
+      if (crops && crops.length > 0) {
+        const relevant = userCrops.length
+          ? crops.filter((c: any) => userCrops.includes(c.name_en) || userCrops.includes(c.name_ar))
+          : crops.slice(0, 6)
+        if (relevant.length > 0) {
+          sections.push("\n🌿 **Crop-specific guidance:**")
+          relevant.forEach((c: any) => {
+            const soil = c.soil_type_en || c.soil_type || c.soil_type_ar
+            const irrigation = c.irrigation_notes || c.irrigation_schedule || c.irrigation_notes_ar
+            const fert = c.fertilization_notes || c.fertilization_notes_ar
+            const pests = c.pest_risk || c.pest_risk_ar
+            sections.push(
+              `   - ${c.name_en || c.name_ar}: Soil ${soil || "—"} | Irrigation: ${irrigation || "—"} | Fert: ${fert || "—"} | Pests: ${pests || "—"}`,
+            )
+          })
+        }
+      }
+
       sections.push("\n💡 **How I can help:**")
       sections.push("   • Ask about any disease by name or describe symptoms for diagnosis")
       sections.push("   • Share your soil readings and I'll compare them to standards")
       sections.push("   • Request fertilizer or pesticide recommendations for specific crops")
       sections.push("   • Describe your plant problem and I'll suggest the best solution")
+      sections.push("   • Ask for a 7-day action plan (irrigation, fertilization, scouting) tailored to your crop and weather.")
     }
 
     return sections.join("\n")

@@ -74,12 +74,12 @@ function detectLanguage(): Lang {
     const jar = cookies()
     const stored = jar.get("adham-agritech-language")?.value
     if (stored === "en" || stored === "ar") return stored
-  } catch {}
+  } catch { }
   try {
     const h = headers()
     const al = h.get("accept-language")?.toLowerCase() || ""
     if (al.startsWith("en")) return "en"
-  } catch {}
+  } catch { }
   return "ar"
 }
 
@@ -333,13 +333,14 @@ export default async function DashboardPage() {
   if (activeUserId) {
     notificationsQuery = notificationsQuery.eq("user_id", activeUserId)
   }
-  const { data: notifications } = await notificationsQuery.order("created_at", { ascending: false }).limit(5)
+  const { data: notificationsData } = await notificationsQuery.order("created_at", { ascending: false }).limit(5)
+  const notifications = notificationsData || []
 
   const healthSnapshot = await getPlatformHealth({ supabase })
 
   let fieldRows: FieldRow[] = []
   if (ownedFarmIds.length > 0) {
-    const { data, error } = await supabase
+    const { data: fieldsData, error } = await supabase
       .from("fields")
       .select(
         "id, name, crop_type, area, boundary_coordinates, ndvi_score, moisture_index, yield_potential, updated_at, latitude, longitude, last_ndvi, last_moisture, last_temperature, last_reading_at, farms(latitude, longitude)",
@@ -351,7 +352,7 @@ export default async function DashboardPage() {
     if (error) {
       console.error("[dashboard] Failed to load fields", error)
     } else {
-      fieldRows = data ?? []
+      fieldRows = fieldsData ?? []
     }
   }
 
@@ -541,13 +542,12 @@ export default async function DashboardPage() {
                 notifications.map((notification) => (
                   <div key={notification.id} className="flex items-start gap-3 rounded-lg border p-3">
                     <div
-                      className={`mt-0.5 h-2 w-2 rounded-full ${
-                        notification.type === "alert"
+                      className={`mt-0.5 h-2 w-2 rounded-full ${notification.type === "alert"
                           ? "bg-destructive"
                           : notification.type === "warning"
                             ? "bg-yellow-500"
                             : "bg-primary"
-                      }`}
+                        }`}
                     />
                     <div className="flex-1">
                       <p className="text-sm font-medium">{notification.title_ar || notification.title}</p>
@@ -629,15 +629,15 @@ function StatsCard({
   trendPositive?: boolean
 }) {
   return (
-    <Card className="glass-card border-primary/20 shadow-3d hover:shadow-3d-lg transition-all duration-300 hover:scale-105">
-      <CardContent className="p-6">
+    <Card className="bg-white border border-slate-200 shadow-sm hover:shadow-md transition-all duration-200">
+      <CardContent className="p-5">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm font-medium text-gray-400">{title}</p>
-            <p className="text-3xl font-bold mt-2 text-white">{value}</p>
-            {trend && <p className={`text-xs mt-1 ${trendPositive ? "text-primary" : "text-gray-400"}`}>{trend}</p>}
+            <p className="text-sm font-medium text-slate-600">{title}</p>
+            <p className="text-3xl font-bold mt-2 text-slate-900">{value}</p>
+            {trend && <p className={`text-xs mt-1 ${trendPositive ? "text-emerald-600" : "text-slate-500"}`}>{trend}</p>}
           </div>
-          <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary/20 text-primary shadow-inner group-hover:shadow-glow transition-all duration-300">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100">
             {icon}
           </div>
         </div>
@@ -658,10 +658,10 @@ function QuickActionButton({
   return (
     <a
       href={href}
-      className="glass-card flex items-center justify-center gap-3 rounded-xl border-primary/30 p-6 text-center transition-all duration-300 hover:border-primary hover:scale-105 hover:shadow-glow"
+      className="flex items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white p-5 text-center transition-all duration-200 hover:shadow-md"
     >
-      {icon && <span className="text-primary/80">{icon}</span>}
-      <span className="text-sm font-medium text-white">{title}</span>
+      {icon && <span className="text-emerald-600">{icon}</span>}
+      <span className="text-sm font-medium text-slate-800">{title}</span>
     </a>
   )
 }
@@ -696,23 +696,23 @@ function ServiceHealthCard({ services, language }: { services: ServiceHealthSnap
 
   const servicesView = services.map(localiseService)
   return (
-    <Card className="glass-card border-primary/20 shadow-3d">
+    <Card className="bg-white border border-slate-200 shadow-sm">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5 text-emerald-400" />
+        <CardTitle className="flex items-center gap-2 text-slate-900">
+          <ShieldCheck className="h-5 w-5 text-emerald-500" />
           {t.health_title}
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="space-y-4">
+        <div className="space-y-3">
           {servicesView.map((service) => (
             <div
               key={service.id}
-              className="flex flex-col gap-3 rounded-xl border border-white/10 bg-background/40 p-4 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex-1">
-                <p className="text-sm font-semibold text-white">{service.label}</p>
-                {service.details && <p className="mt-1 text-xs text-muted-foreground">{service.details}</p>}
+                <p className="text-sm font-semibold text-slate-900">{service.label}</p>
+                {service.details && <p className="mt-1 text-xs text-slate-600">{service.details}</p>}
               </div>
               <span className={`inline-flex items-center justify-center rounded-full px-3 py-1 text-xs font-semibold ${statusClasses(service.status)}`}>
                 {statusLabel(service.status, language)}
@@ -728,12 +728,12 @@ function ServiceHealthCard({ services, language }: { services: ServiceHealthSnap
 function statusClasses(status: ServiceHealthStatus) {
   switch (status) {
     case "operational":
-      return "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+      return "bg-emerald-100 text-emerald-700 border border-emerald-200"
     case "degraded":
-      return "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+      return "bg-amber-100 text-amber-700 border border-amber-200"
     case "down":
     default:
-      return "bg-rose-500/15 text-rose-300 border border-rose-500/30"
+      return "bg-rose-100 text-rose-700 border border-rose-200"
   }
 }
 
@@ -763,89 +763,89 @@ function statusLabel(status: ServiceHealthStatus, language: Lang) {
 function KnowledgeCard({ language }: { language: Lang }) {
   const sections = language === "en"
     ? [
-        {
-          title: "How your farm connects to Adham AgriTech",
-          description:
-            "Adham AgriTech turns field boundaries, soil tests, sensors, and satellite feeds into a single, live map of your farm.",
-          bullets: [
-            "Draw or import your fields once; we store the geometry securely in your private workspace.",
-            "Link weather, satellite imagery and soil analysis to every field automatically.",
-            "Use the same account from mobile or desktop so your decisions travel with you.",
-          ],
-        },
-        {
-          title: "From raw data to agronomic decisions",
-          description:
-            "Each data point passes through a pipeline of quality checks, analytics, and AI models before it appears as a simple indicator or alert.",
-          bullets: [
-            "Normalise NDVI, chlorophyll and moisture indices per crop and growth stage.",
-            "Combine satellite trends with local weather and soil profiles for context.",
-            "Translate complex analytics into clear recommendations you can act on today.",
-          ],
-        },
-        {
-          title: "Irrigation, health and soil insights in one view",
-          description:
-            "The 3D field view shows vegetation strength, soil moisture saturation and risk zones so you can plan irrigation, spraying and scouting with confidence.",
-          bullets: [
-            "Follow NDVI and chlorophyll curves over time to spot yield-impacting trends early.",
-            "Use moisture saturation bands to know which blocks really need water.",
-            "Log soil analyses once and reuse them across seasons and AI reports.",
-          ],
-        },
-        {
-          title: "Data ownership and privacy",
-          description:
-            "You remain the owner of your farm data. Adham AgriTech uses it only to analyse your fields and generate actionable insights, with export options whenever you need them.",
-          bullets: [
-            "All field geometries, measurements and alerts are stored in your private workspace.",
-            "Integration keys for external services stay on the server side only.",
-            "You can export reports or raw tables if you want to run your own analysis.",
-          ],
-        },
-      ]
+      {
+        title: "How your farm connects to Adham AgriTech",
+        description:
+          "Adham AgriTech turns field boundaries, soil tests, sensors, and satellite feeds into a single, live map of your farm.",
+        bullets: [
+          "Draw or import your fields once; we store the geometry securely in your private workspace.",
+          "Link weather, satellite imagery and soil analysis to every field automatically.",
+          "Use the same account from mobile or desktop so your decisions travel with you.",
+        ],
+      },
+      {
+        title: "From raw data to agronomic decisions",
+        description:
+          "Each data point passes through a pipeline of quality checks, analytics, and AI models before it appears as a simple indicator or alert.",
+        bullets: [
+          "Normalise NDVI, chlorophyll and moisture indices per crop and growth stage.",
+          "Combine satellite trends with local weather and soil profiles for context.",
+          "Translate complex analytics into clear recommendations you can act on today.",
+        ],
+      },
+      {
+        title: "Irrigation, health and soil insights in one view",
+        description:
+          "The 3D field view shows vegetation strength, soil moisture saturation and risk zones so you can plan irrigation, spraying and scouting with confidence.",
+        bullets: [
+          "Follow NDVI and chlorophyll curves over time to spot yield-impacting trends early.",
+          "Use moisture saturation bands to know which blocks really need water.",
+          "Log soil analyses once and reuse them across seasons and AI reports.",
+        ],
+      },
+      {
+        title: "Data ownership and privacy",
+        description:
+          "You remain the owner of your farm data. Adham AgriTech uses it only to analyse your fields and generate actionable insights, with export options whenever you need them.",
+        bullets: [
+          "All field geometries, measurements and alerts are stored in your private workspace.",
+          "Integration keys for external services stay on the server side only.",
+          "You can export reports or raw tables if you want to run your own analysis.",
+        ],
+      },
+    ]
     : [
-        {
-          title: "كيف ترتبط مزرعتك بمنصة Adham AgriTech",
-          description:
-            "تجمع المنصة حدود الحقول، ونتائج تحاليل التربة، وقراءات الحساسات، وبيانات الأقمار الصناعية في خريطة حية واحدة لمزرعتك.",
-          bullets: [
-            "ترسم حدود الحقول مرة واحدة فقط، ونحفظها بأمان في مساحة بيانات خاصة بحسابك.",
-            "نربط الطقس وصور الأقمار الصناعية وتحليل التربة بكل حقل بشكل آلي.",
-            "تستخدم نفس الحساب من الهاتف أو الكمبيوتر، فتنتقل قراراتك معك في أي مكان.",
-          ],
-        },
-        {
-          title: "من البيانات الخام إلى قرار زراعي واضح",
-          description:
-            "تمر كل قراءة عبر سلسلة من فحوصات الجودة والتحليلات ونماذج الذكاء الاصطناعي قبل أن تظهر لك كمؤشر بسيط أو تنبيه مفهوم.",
-          bullets: [
-            "تطبيع مؤشرات NDVI والكلوروفيل والرطوبة لكل محصول ومرحلة نمو.",
-            "دمج اتجاهات الأقمار الصناعية مع الطقس المحلي وخصائص التربة لفهم أعمق.",
-            "تحويل التحليلات المعقدة إلى توصيات عملية يمكنك تنفيذها في نفس اليوم.",
-          ],
-        },
-        {
-          title: "الري وصحة النبات والتربة في واجهة واحدة",
-          description:
-            "يُظهر العرض ثلاثي الأبعاد قوة الغطاء النباتي وتشبع التربة بالماء ومناطق الخطر، لتخطط للري والرش والمتابعة الميدانية بثقة.",
-          bullets: [
-            "متابعة منحنيات NDVI والكلوروفيل عبر الزمن لاكتشاف المشكلات قبل أن تضرب الغلة.",
-            "استخدام نطاقات تشبع الرطوبة لمعرفة أي القطع تحتاج إلى الري فعلاً.",
-            "تسجيل تحاليل التربة مرة واحدة وإعادة استخدامها في المواسم والتقارير الذكية.",
-          ],
-        },
-        {
-          title: "ملكية البيانات وخصوصيتها",
-          description:
-            "أنت مالك بيانات مزرعتك. تستخدم Adham AgriTech هذه البيانات فقط لتحليل حقولك وإنتاج رؤى قابلة للتنفيذ، مع إمكانية تصديرها في أي وقت.",
-          bullets: [
-            "تُخزَّن حدود الحقول والقراءات والتنبيهات في مساحة خاصة بحسابك.",
-            "تتم إدارة اتصال المنصة بالخدمات الخارجية بصورة آمنة دون تعقيد على المزارع.",
-            "يمكنك تصدير الجداول أو التقارير إذا أردت تشغيل تحليلاتك الخاصة.",
-          ],
-        },
-      ]
+      {
+        title: "كيف ترتبط مزرعتك بمنصة Adham AgriTech",
+        description:
+          "تجمع المنصة حدود الحقول، ونتائج تحاليل التربة، وقراءات الحساسات، وبيانات الأقمار الصناعية في خريطة حية واحدة لمزرعتك.",
+        bullets: [
+          "ترسم حدود الحقول مرة واحدة فقط، ونحفظها بأمان في مساحة بيانات خاصة بحسابك.",
+          "نربط الطقس وصور الأقمار الصناعية وتحليل التربة بكل حقل بشكل آلي.",
+          "تستخدم نفس الحساب من الهاتف أو الكمبيوتر، فتنتقل قراراتك معك في أي مكان.",
+        ],
+      },
+      {
+        title: "من البيانات الخام إلى قرار زراعي واضح",
+        description:
+          "تمر كل قراءة عبر سلسلة من فحوصات الجودة والتحليلات ونماذج الذكاء الاصطناعي قبل أن تظهر لك كمؤشر بسيط أو تنبيه مفهوم.",
+        bullets: [
+          "تطبيع مؤشرات NDVI والكلوروفيل والرطوبة لكل محصول ومرحلة نمو.",
+          "دمج اتجاهات الأقمار الصناعية مع الطقس المحلي وخصائص التربة لفهم أعمق.",
+          "تحويل التحليلات المعقدة إلى توصيات عملية يمكنك تنفيذها في نفس اليوم.",
+        ],
+      },
+      {
+        title: "الري وصحة النبات والتربة في واجهة واحدة",
+        description:
+          "يُظهر العرض ثلاثي الأبعاد قوة الغطاء النباتي وتشبع التربة بالماء ومناطق الخطر، لتخطط للري والرش والمتابعة الميدانية بثقة.",
+        bullets: [
+          "متابعة منحنيات NDVI والكلوروفيل عبر الزمن لاكتشاف المشكلات قبل أن تضرب الغلة.",
+          "استخدام نطاقات تشبع الرطوبة لمعرفة أي القطع تحتاج إلى الري فعلاً.",
+          "تسجيل تحاليل التربة مرة واحدة وإعادة استخدامها في المواسم والتقارير الذكية.",
+        ],
+      },
+      {
+        title: "ملكية البيانات وخصوصيتها",
+        description:
+          "أنت مالك بيانات مزرعتك. تستخدم Adham AgriTech هذه البيانات فقط لتحليل حقولك وإنتاج رؤى قابلة للتنفيذ، مع إمكانية تصديرها في أي وقت.",
+        bullets: [
+          "تُخزَّن حدود الحقول والقراءات والتنبيهات في مساحة خاصة بحسابك.",
+          "تتم إدارة اتصال المنصة بالخدمات الخارجية بصورة آمنة دون تعقيد على المزارع.",
+          "يمكنك تصدير الجداول أو التقارير إذا أردت تشغيل تحليلاتك الخاصة.",
+        ],
+      },
+    ]
 
   return (
     <Card className="glass-card border-emerald-500/25 shadow-3d">

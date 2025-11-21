@@ -211,8 +211,8 @@ export default function SatellitePage() {
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [requiresLogin, setRequiresLogin] = useState(false)
-  // Default to auto (prefer EOSDA if available) instead of Sentinel to avoid broken tiles/tokens.
-  const [provider, setProvider] = useState<"sentinel" | "eosda" | "copernicus" | "auto">("auto")
+  // Default to EOSDA first, then auto fallback to other providers
+  const [provider, setProvider] = useState<"sentinel" | "eosda" | "copernicus" | "auto">("eosda")
   const [ndviHistory, setNdviHistory] = useState<NdviHistoryPoint[]>([])
   const [moistureHistory, setMoistureHistory] = useState<NdviHistoryPoint[]>([])
   const [diseaseRisk, setDiseaseRisk] = useState<{ level: "low" | "medium" | "high"; score: number } | null>(null)

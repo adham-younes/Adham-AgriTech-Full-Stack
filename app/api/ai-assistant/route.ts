@@ -218,6 +218,86 @@ async function fetchWeatherSummary(lat: number, lng: number, language: string) {
   }
 }
 
+async function buildAgronomicKnowledge(language: string = "ar") {
+  try {
+    const supabase = await createSupabaseServerClient()
+    const [{ data: diseases }, { data: fertilizers }, { data: pesticides }, { data: soilStandards }, { data: crops }] =
+      await Promise.all([
+        supabase.from("diseases").select("*").order("severity_level", { ascending: false }).limit(12),
+        supabase.from("fertilizer_types").select("*").limit(12),
+        supabase.from("pesticide_types").select("*").limit(10),
+        supabase.from("soil_standards").select("*").limit(15),
+        supabase.from("crops").select("name_ar,name_en,soil_type_ar,soil_type_en,irrigation_notes,irrigation_notes_ar").limit(8),
+      ])
+
+    const sections: string[] = []
+    if (language === "ar") {
+      if (diseases?.length) {
+        const critical = diseases.filter((d: any) => d.severity_level >= 4).map((d: any) => d.name_ar).join("، ")
+        sections.push("🦠 الأمراض الحرجة:", critical || "—")
+      }
+      if (fertilizers?.length) {
+        const chem = fertilizers.filter((f: any) => f.category === "chemical").slice(0, 5).map((f: any) => f.name_ar).join("، ")
+        const org = fertilizers.filter((f: any) => f.category === "organic").slice(0, 3).map((f: any) => f.name_ar).join("، ")
+        sections.push("🌱 أسمدة كيميائية:", chem || "—")
+        sections.push("🌿 أسمدة عضوية:", org || "—")
+      }
+      if (pesticides?.length) {
+        const fung = pesticides.filter((p: any) => p.category === "fungicide").slice(0, 3).map((p: any) => p.name_ar).join("، ")
+        const insect = pesticides.filter((p: any) => p.category === "insecticide").slice(0, 3).map((p: any) => p.name_ar).join("، ")
+        sections.push("🛡️ مبيدات فطرية:", fung || "—")
+        sections.push("🪲 مبيدات حشرية:", insect || "—")
+      }
+      if (soilStandards?.length) {
+        const ph = soilStandards.find((s: any) => (s.parameter ?? "").toLowerCase().includes("ph"))
+        if (ph) sections.push(`🔬 pH مثالي: ${ph.optimal_min ?? "--"} - ${ph.optimal_max ?? "--"} ${ph.unit ?? ""}`)
+      }
+      if (crops?.length) {
+        const cropLines = crops.slice(0, 4).map((c: any) => {
+          const soil = c.soil_type_ar || "تربة جيدة الصرف"
+          const irrigation = c.irrigation_notes_ar || c.irrigation_notes || "ري منتظم بدون تغريق"
+          return `- ${c.name_ar ?? c.name_en}: تربة ${soil} | ري: ${irrigation}`
+        })
+        sections.push("🌾 إرشادات المحاصيل:", ...cropLines)
+      }
+    } else {
+      if (diseases?.length) {
+        const critical = diseases.filter((d: any) => d.severity_level >= 4).map((d: any) => d.name_en || d.name_ar).join(", ")
+        sections.push("🦠 Critical diseases:", critical || "—")
+      }
+      if (fertilizers?.length) {
+        const chem = fertilizers.filter((f: any) => f.category === "chemical").slice(0, 5).map((f: any) => f.name_en || f.name_ar).join(", ")
+        const org = fertilizers.filter((f: any) => f.category === "organic").slice(0, 3).map((f: any) => f.name_en || f.name_ar).join(", ")
+        sections.push("🌱 Chemical fertilizers:", chem || "—")
+        sections.push("🌿 Organic fertilizers:", org || "—")
+      }
+      if (pesticides?.length) {
+        const fung = pesticides.filter((p: any) => p.category === "fungicide").slice(0, 3).map((p: any) => p.name_en || p.name_ar).join(", ")
+        const insect = pesticides.filter((p: any) => p.category === "insecticide").slice(0, 3).map((p: any) => p.name_en || p.name_ar).join(", ")
+        sections.push("🛡️ Fungicides:", fung || "—")
+        sections.push("🪲 Insecticides:", insect || "—")
+      }
+      if (soilStandards?.length) {
+        const ph = soilStandards.find((s: any) => (s.parameter ?? "").toLowerCase().includes("ph"))
+        if (ph) sections.push(`🔬 Ideal pH: ${ph.optimal_min ?? "--"} - ${ph.optimal_max ?? "--"} ${ph.unit ?? ""}`)
+      }
+      if (crops?.length) {
+        const cropLines = crops.slice(0, 4).map((c: any) => {
+          const soil = c.soil_type_en || c.soil_type_ar || "Well-drained soil"
+          const irrigation = c.irrigation_notes || c.irrigation_notes_ar || "Regular irrigation, avoid waterlogging"
+          return `- ${c.name_en ?? c.name_ar}: Soil ${soil} | Irrigation: ${irrigation}`
+        })
+        sections.push("🌾 Crop guidance:", ...cropLines)
+      }
+    }
+
+    return sections.length ? sections.join("\n") : null
+  } catch (error) {
+    console.warn("[AI Assistant] Agronomic knowledge failed:", error)
+    return null
+  }
+}
+
 async function buildFieldInsightBlock(fieldId?: string, language: string = "ar") {
   if (!fieldId) return null
   try {
@@ -521,6 +601,8 @@ async function loadContext({
   if (sat) blocks.push(sat)
   const fieldInsights = await buildFieldInsightBlock(fieldId, language)
   if (fieldInsights) blocks.push(fieldInsights)
+  const knowledge = await buildAgronomicKnowledge(language)
+  if (knowledge) blocks.push(knowledge)
   return { blocks, plantReport }
 }
 

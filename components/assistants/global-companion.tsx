@@ -205,7 +205,7 @@ export function GlobalCompanion() {
     let isMounted = true
     async function checkAvailability() {
       try {
-        const res = await fetch('/api/grok-assistant', { cache: 'no-store' })
+        const res = await fetch('/api/ai-assistant/providers', { cache: 'no-store' })
         if (!isMounted) return
         if (!res.ok) {
           setAvailability('error')
@@ -321,7 +321,7 @@ export function GlobalCompanion() {
         .filter((message) => message.kind !== 'welcome')
         .map(({ role, content }) => ({ role, content }))
 
-      const response = await fetch('/api/grok-assistant', {
+      const response = await fetch('/api/ai-assistant', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
