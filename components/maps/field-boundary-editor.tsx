@@ -336,6 +336,65 @@ export function FieldBoundaryEditor({
     quadPointsRef.current = [...quadPointsRef.current, [lng, lat]]
   }, [locked])
 
+  const updateQuadLayers = useCallback(() => {
+    if (!mapRef.current) return
+    const points = quadPointsRef.current
+    const lineCoords = points
+    const polygonCoords = points.length >= 3 ? [...points, points[0]] : []
+
+    const lineFc: FeatureCollection = {
+      type: "FeatureCollection",
+      features: lineCoords.length >= 2
+        ? [{ type: "Feature", geometry: { type: "LineString", coordinates: lineCoords as any }, properties: {} }]
+        : [],
+    }
+
+    const polyFc: FeatureCollection = {
+      type: "FeatureCollection",
+      features: polygonCoords.length >= 4
+        ? [{ type: "Feature", geometry: { type: "Polygon", coordinates: [polygonCoords as any] }, properties: {} }]
+        : [],
+    }
+
+    const ptsFc: FeatureCollection = {
+      type: "FeatureCollection",
+      features: points.map((p, idx) => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: p as any },
+        properties: { index: idx },
+      })),
+    }
+
+    const map = mapRef.current
+    if (map.getSource("quad-line")) {
+      ;(map.getSource("quad-line") as maplibregl.GeoJSONSource).setData(lineFc)
+    }
+    if (map.getSource("quad-polygon")) {
+      ;(map.getSource("quad-polygon") as maplibregl.GeoJSONSource).setData(polyFc)
+    }
+    if (map.getSource("quad-points")) {
+      ;(map.getSource("quad-points") as maplibregl.GeoJSONSource).setData(ptsFc)
+    }
+  }, [])
+
+  const finalizeQuad = useCallback(() => {
+    if (quadPointsRef.current.length !== 4) return
+    const ring = [...quadPointsRef.current, quadPointsRef.current[0]]
+    const polygon: GeoJSON.Polygon = { type: "Polygon", coordinates: [ring] as any }
+    const fc = { type: "Feature", geometry: polygon, properties: {} } as any
+    const polygonArea = area(fc)
+    lastPolygonRef.current = polygon
+    setCurrentArea(polygonArea)
+    setHasGeometry(true)
+    setLocked(true)
+    onChangeRef.current?.(polygon)
+    onAreaChangeRef.current?.(polygonArea)
+    // fit bounds
+    const bounds = new maplibregl.LngLatBounds()
+    ring.forEach((c) => bounds.extend(c as [number, number]))
+    if (!bounds.isEmpty()) mapRef.current?.fitBounds(bounds, { padding: 40, duration: 400 })
+  }, [locked])
+
   const onChangeRef = useRef(onChange)
   const onAreaChangeRef = useRef(onAreaChange)
   const lastPolygonRef = useRef<Geometry>(value ?? null)
@@ -431,11 +490,6 @@ export function FieldBoundaryEditor({
       map.on("error", handleImageryError)
     } else {
       setImageryProvider("esri")
-    }
-
-    const addQuadPoint = (lng: number, lat: number) => {
-      if (quadPointsRef.current.length >= 4) return
-      quadPointsRef.current.push([lng, lat])
     }
 
     const updateQuadLayers = () => {

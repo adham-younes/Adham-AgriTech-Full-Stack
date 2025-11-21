@@ -227,7 +227,7 @@ export function DashboardClient({ fieldsCount, farmsCount, notifications, servic
         />
       </div>
 
-      <QuickActions title={t("dashboard_main.quick_actions.title")} actions={quickActions} preferredLanguage={preferredLanguage} />
+      <QuickActions title={t("dashboard_main.quick_actions.title")} actions={quickActions} />
       <KnowledgeCard title={t("dashboard_main.knowledge.title")} sections={knowledgeSections} preferredLanguage={preferredLanguage} />
 
       <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
@@ -291,7 +291,7 @@ function ServiceHealthCard({ services, preferredLanguage }: { services: ServiceH
       </CardHeader>
       <CardContent className="space-y-4">
         {services.map((service) => {
-          const label = service.label || service.service || service.id;
+          const label = service.label || service.id;
           const detail = resolveServiceDetail(service, preferredLanguage, t)
           const checkedAt = service.checkedAt ? formatServiceCheckedAt(service.checkedAt, locale) : null
 

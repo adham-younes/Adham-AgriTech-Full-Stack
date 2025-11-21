@@ -269,7 +269,7 @@ export function ProfessionalFieldCard({
   }
 
   return (
-    <Card className={`overflow-hidden hover:shadow-xl transition-all duration-300 border-2 ${healthStatus.borderColor} bg-gray-900`}>
+    <Card className={`overflow-hidden hover:shadow-xl transition-all duration-300 border-2 ${healthStatus.borderColor} bg-white/95 backdrop-blur-sm`}>
       {/* Health Status Header */}
       <div className={`h-3 ${healthStatus.color}`} />
       
@@ -277,8 +277,8 @@ export function ProfessionalFieldCard({
         {/* Field Header */}
         <div className="flex items-start justify-between mb-4">
           <div className="flex-1">
-            <h3 className="text-xl font-bold text-green-400 mb-2">{field.name}</h3>
-            <div className="flex flex-wrap items-center gap-2 text-sm text-green-300/70">
+            <h3 className="text-xl font-bold text-gray-900 mb-2">{field.name}</h3>
+            <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
               {field.area && (
                 <span className="flex items-center gap-1">
                   <MapPin className="h-4 w-4" />
@@ -304,15 +304,15 @@ export function ProfessionalFieldCard({
           <div className="text-center">
             <div className={`relative w-16 h-16 rounded-full ${healthStatus.color} flex items-center justify-center`}>
               <span className="text-xl font-bold text-white">{Math.round(healthScore)}</span>
-              <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-gray-800 rounded-full border-2 border-gray-600 flex items-center justify-center">
+              <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-white rounded-full border-2 border-gray-200 flex items-center justify-center">
                 {alertCount > 0 ? (
-                  <AlertTriangle className="h-3 w-3 text-red-400" />
+                  <AlertTriangle className="h-3 w-3 text-red-500" />
                 ) : (
-                  <CheckCircle className="h-3 w-3 text-green-400" />
+                  <CheckCircle className="h-3 w-3 text-green-500" />
                 )}
               </div>
             </div>
-            <div className="text-xs text-gray-400 mt-1">{t[healthStatus.status as keyof typeof t]}</div>
+            <div className="text-xs text-gray-600 mt-1">{t[healthStatus.status as keyof typeof t]}</div>
           </div>
         </div>
 
@@ -329,7 +329,7 @@ export function ProfessionalFieldCard({
                 {getIndexIcon(key)}
               </div>
               <div className="text-xs font-medium text-gray-700">{getIndexLabel(key)}</div>
-              <div className="text-sm font-bold">
+              <div className="text-sm font-bold text-gray-900">
                 {value !== null && value !== undefined
                   ? key === "moisture" ? `${value.toFixed(1)}%` : value.toFixed(2)
                   : "--"
@@ -352,8 +352,8 @@ export function ProfessionalFieldCard({
               { key: "chlorophyll", value: displayMetrics.chlorophyll }
             ].map(({ key, value }) => (
               <div key={key} className={`text-center p-2 rounded border ${getIndexColor(key)}`}>
-                <div className="text-xs text-green-300/70">{getIndexLabel(key)}</div>
-                <div className="text-sm font-bold">
+                <div className="text-xs text-gray-700">{getIndexLabel(key)}</div>
+                <div className="text-sm font-bold text-gray-900">
                   {value !== null && value !== undefined ? value.toFixed(2) : "--"}
                 </div>
               </div>
@@ -372,14 +372,14 @@ export function ProfessionalFieldCard({
 
         {/* Weather Info */}
         {metrics?.weather?.latest && (
-          <div className="flex items-center justify-between p-3 bg-gradient-to-r from-blue-900/30 to-cyan-900/30 rounded-lg mb-4 border border-blue-500/30">
+          <div className="flex items-center justify-between p-3 bg-gradient-to-r from-blue-50 to-cyan-50 rounded-lg mb-4 border border-blue-200">
             <div className="flex items-center gap-2">
               <CloudRain className="h-4 w-4 text-blue-600" />
               <span className="text-sm text-gray-700">
                 {metrics.weather.latest.condition || "--"}
               </span>
             </div>
-            <div className="flex items-center gap-3 text-sm text-green-300/70">
+            <div className="flex items-center gap-3 text-sm text-gray-600">
               {metrics.weather.latest.temperature && (
                 <span className="flex items-center gap-1">
                   <Thermometer className="h-3 w-3" />
@@ -398,9 +398,9 @@ export function ProfessionalFieldCard({
 
         {/* Professional Alerts */}
         {alertCount > 0 && (
-          <Alert className="mb-4 border-orange-500/30 bg-gray-900 text-orange-400">
-            <AlertTriangle className="h-4 w-4 text-orange-500" />
-            <AlertDescription className="text-sm text-orange-300">
+          <Alert className="mb-4 border-orange-200 bg-orange-50">
+            <AlertTriangle className="h-4 w-4 text-orange-600" />
+            <AlertDescription className="text-sm text-orange-800">
               {lang === "ar" 
                 ? `${alertCount} مؤشرات حرجة تتطلب تدخل فوري`
                 : `${alertCount} critical indicators require immediate attention`
