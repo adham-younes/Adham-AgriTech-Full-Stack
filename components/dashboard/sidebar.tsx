@@ -142,10 +142,13 @@ export function DashboardSidebar({ user, profile }: SidebarProps) {
                             <span
                               className={cn(
                                 "rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase",
-                                navStatusTokens[(item as any).status].className,
+                                navStatusTokens[(item as any).status as keyof typeof navStatusTokens]?.className,
                               )}
                             >
-                              {language === "ar" ? navStatusTokens[(item as any).status].ar : navStatusTokens[(item as any).status].en}
+                              {language === "ar" 
+                                ? navStatusTokens[(item as any).status as keyof typeof navStatusTokens]?.ar 
+                                : navStatusTokens[(item as any).status as keyof typeof navStatusTokens]?.en
+                              }
                             </span>
                           )}
                         </span>

@@ -41,6 +41,7 @@ export default function FarmsPage() {
         return
       }
 
+      // First get farm ownership
       const { data: ownershipRows, error: ownershipError } = await supabase
         .from("farm_owners")
         .select("farm_id")
@@ -57,16 +58,29 @@ export default function FarmsPage() {
         return
       }
 
+      // Then get farms with their fields
       const { data, error } = await supabase
         .from("farms")
-        .select("*")
+        .select(`
+          *,
+          fields (
+            id,
+            name,
+            area,
+            crop_type,
+            last_ndvi,
+            ndvi_score,
+            last_moisture,
+            moisture_index
+          )
+        `)
         .in("id", farmIds)
         .order("created_at", { ascending: false })
 
       if (error) throw error
       setFarms(data || [])
     } catch (error) {
-      console.error("[v0] Error fetching farms:", error)
+      console.error("[Farms] Error fetching farms:", error)
       setFarms([])
     } finally {
       setLoading(false)
@@ -165,24 +179,32 @@ export default function FarmsPage() {
                     <div>
                       <h3 className="text-xl font-bold text-white mb-2 group-hover:text-green-400 transition-colors">
                         {farm.name}
-                    </h3>
-                    <p className="text-sm text-gray-400 line-clamp-2">{farm.description}</p>
-                  </div>
-                  <div className="flex items-center gap-4 text-sm">
-                    <div className="flex items-center gap-1 text-gray-400">
-                      <MapPin className="h-4 w-4" />
-                      <span>{farm.location}</span>
+                      </h3>
+                      <p className="text-sm text-gray-400 line-clamp-2">{farm.description}</p>
                     </div>
+                    <div className="flex items-center gap-4 text-sm">
+                      <div className="flex items-center gap-1 text-gray-400">
+                        <MapPin className="h-4 w-4" />
+                        <span>{farm.location}</span>
+                      </div>
+                    </div>
+                    <div className="pt-4 border-t border-white/10 flex items-center justify-between text-sm">
+                      <span className="text-gray-400">{t[lang].area}</span>
+                      <span className="font-bold text-green-400">
+                        {displayArea} {lang === "ar" ? "فدان" : "feddans"}
+                      </span>
+                    </div>
+                    {farm.fields && farm.fields.length > 0 && (
+                      <div className="pt-2 border-t border-white/10 flex items-center justify-between text-sm">
+                        <span className="text-gray-400">{t[lang].fields}</span>
+                        <span className="font-semibold text-green-400">
+                          {farm.fields.length}
+                        </span>
+                      </div>
+                    )}
                   </div>
-                  <div className="pt-4 border-t border-white/10 flex items-center justify-between text-sm">
-                    <span className="text-gray-400">{t[lang].area}</span>
-                    <span className="font-bold text-green-400">
-                      {displayArea} {lang === "ar" ? "فدان" : "feddans"}
-                    </span>
-                  </div>
-                </div>
-              </Card>
-            </Link>
+                </Card>
+              </Link>
             )
           })}
         </div>

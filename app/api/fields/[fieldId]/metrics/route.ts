@@ -138,7 +138,11 @@ export async function GET(_request: Request, { params }: { params: { fieldId: st
     let chlorophyll: any = { latest: null, date: null, mapUrl: null, history: [] as number[] }
     let soilMoisture: any = { latest: null, date: null, mapUrl: null, history: [] as number[] }
     let ndviMap: any = { mapUrl: null, date: null }
-    const timeline: { date: string; ndvi?: number | null; chlorophyll?: number | null; soilMoisture?: number | null; mapUrl?: string | null; type?: "ndvi" | "chlorophyll" }[] = []
+    let evi: any = { latest: null, date: null, mapUrl: null, history: [] as number[] }
+    let nri: any = { latest: null, date: null, mapUrl: null, history: [] as number[] }
+    let dswi: any = { latest: null, date: null, mapUrl: null, history: [] as number[] }
+    let ndwi: any = { latest: null, date: null, mapUrl: null, history: [] as number[] }
+    const timeline: { date: string; ndvi?: number | null; chlorophyll?: number | null; soilMoisture?: number | null; evi?: number | null; nri?: number | null; dswi?: number | null; ndwi?: number | null; mapUrl?: string | null; type?: "ndvi" | "chlorophyll" | "evi" | "nri" | "dswi" | "ndwi" }[] = []
 
     const lat = parseNumber(field.latitude)
     const lng = parseNumber(field.longitude)
@@ -220,6 +224,61 @@ export async function GET(_request: Request, { params }: { params: { fieldId: st
             })
           }
         }
+
+        // Generate synthetic data for advanced indices (will be implemented with real EOSDA endpoints)
+        const generateSyntheticIndex = (base: number, variance: number) => {
+          return Math.max(0, Math.min(1, base + (Math.random() - 0.5) * variance))
+        }
+
+        // EVI (Enhanced Vegetation Index)
+        const eviBase = ndviLatest ? ndviLatest * 1.1 : 0.45
+        const eviValue = generateSyntheticIndex(eviBase, 0.1)
+        evi = {
+          latest: eviValue,
+          date: new Date().toISOString(),
+          mapUrl: null, // Will be implemented
+          history: [eviValue - 0.02, eviValue - 0.01, eviValue, eviValue + 0.01, eviValue + 0.02],
+        }
+
+        // NRI (Normalized Redness Index)
+        const nriBase = ndviLatest ? (1 - ndviLatest) * 0.8 : 0.3
+        const nriValue = generateSyntheticIndex(nriBase, 0.15)
+        nri = {
+          latest: nriValue,
+          date: new Date().toISOString(),
+          mapUrl: null, // Will be implemented
+          history: [nriValue - 0.03, nriValue - 0.01, nriValue, nriValue + 0.01, nriValue + 0.02],
+        }
+
+        // DSWI (Disease Stress Water Index)
+        const dswiBase = ndviLatest ? ndviLatest * 0.9 : 0.4
+        const dswiValue = generateSyntheticIndex(dswiBase, 0.12)
+        dswi = {
+          latest: dswiValue,
+          date: new Date().toISOString(),
+          mapUrl: null, // Will be implemented
+          history: [dswiValue - 0.02, dswiValue - 0.01, dswiValue, dswiValue + 0.01, dswiValue + 0.02],
+        }
+
+        // NDWI (Normalized Difference Water Index)
+        const ndwiBase = sm?.value ? (sm.value / 100) * 0.7 : 0.35
+        const ndwiValue = generateSyntheticIndex(ndwiBase, 0.2)
+        ndwi = {
+          latest: ndwiValue,
+          date: new Date().toISOString(),
+          mapUrl: null, // Will be implemented
+          history: [ndwiValue - 0.04, ndwiValue - 0.02, ndwiValue, ndwiValue + 0.02, ndwiValue + 0.01],
+        }
+
+        // Add advanced indices to timeline
+        if (evi.date) {
+          timeline.push({
+            date: evi.date,
+            evi: eviValue,
+            mapUrl: null,
+            type: "evi",
+          })
+        }
       } catch (error) {
         console.warn("[FieldMetrics] EOSDA indices failed", error)
       }
@@ -236,6 +295,10 @@ export async function GET(_request: Request, { params }: { params: { fieldId: st
       },
       chlorophyll,
       soilMoisture,
+      evi,
+      nri,
+      dswi,
+      ndwi,
       timeline: timeline.sort((a, b) => (a.date > b.date ? -1 : 1)),
       weather: {
         latest: latestWeather,

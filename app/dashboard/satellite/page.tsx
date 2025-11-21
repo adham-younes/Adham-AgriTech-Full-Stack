@@ -239,6 +239,7 @@ export default function SatellitePage() {
     let cancelled = false
 
     async function trackView() {
+      if (!supabase) return
       try {
         const {
           data: { user },
@@ -273,6 +274,7 @@ export default function SatellitePage() {
     let cancelled = false
 
     async function loadFields() {
+      if (!supabase) return
       setIsLoading(true)
       setErrorMessage(null)
       try {
@@ -337,7 +339,7 @@ export default function SatellitePage() {
         }
 
         const fieldIds = (data ?? []).map((row) => row?.id).filter((id): id is string => Boolean(id))
-        if (fieldIds.length > 0) {
+        if (fieldIds.length > 0 && supabase) {
           const { data: monitoringRows, error: monitoringError } = await supabase
             .from("crop_monitoring")
             .select("field_id, monitoring_date, ndvi_value")
@@ -363,11 +365,12 @@ export default function SatellitePage() {
         const normalised =
           data
             ?.map((row) => {
-              const fieldId = (row as SupabaseFieldRow).id
-              const snapshot = fieldId ? monitoringSnapshots.get(fieldId) : null
+              const fieldId = (row as SupabaseFieldRow)?.id
+              if (!fieldId) return null
+              const snapshot = monitoringSnapshots.get(fieldId)
               return normaliseField(row as SupabaseFieldRow, snapshot)
             })
-            .filter(Boolean) ?? []
+            .filter((field): field is FarmAnalyticsFeature => Boolean(field)) ?? []
 
         setFields(normalised)
 
@@ -428,7 +431,7 @@ export default function SatellitePage() {
       setSatelliteInsightLoading(true)
       setSatelliteInsightError(null)
       try {
-        const payload = await fetchSatelliteInsights(selectedFieldId, language === "en" ? "en" : "ar")
+        const payload = await fetchSatelliteInsights(selectedFieldId || "", language === "en" ? "en" : "ar")
         if (!cancelled) {
           if (!payload) throw new Error("Satellite snapshot unavailable")
           setSatelliteInsight(payload)
@@ -468,6 +471,7 @@ export default function SatellitePage() {
     let cancelled = false
 
     async function loadHistory() {
+      if (!supabase) return
       try {
         const { data, error } = await supabase
           .from("crop_monitoring")

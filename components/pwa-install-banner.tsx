@@ -29,8 +29,9 @@ export function PwaInstallBanner() {
     if (typeof window === 'undefined') return
 
     const handler = (event: Event) => {
-      event.preventDefault()
+      // Only prevent default if we haven't seen the banner yet
       if (!hasSeen) {
+        event.preventDefault()
         setDeferredPrompt(event as BeforeInstallPromptEvent)
       }
     }

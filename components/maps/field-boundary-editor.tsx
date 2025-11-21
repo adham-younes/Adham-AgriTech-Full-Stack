@@ -433,6 +433,11 @@ export function FieldBoundaryEditor({
       setImageryProvider("esri")
     }
 
+    const addQuadPoint = (lng: number, lat: number) => {
+      if (quadPointsRef.current.length >= 4) return
+      quadPointsRef.current.push([lng, lat])
+    }
+
     const updateQuadLayers = () => {
       if (!mapRef.current) return
       const points = quadPointsRef.current
@@ -538,14 +543,6 @@ export function FieldBoundaryEditor({
 
     const initializeDraw = async () => {
       try {
-        // Quad-specific functions (placeholders for now)
-    const updateQuadLayers = () => {
-      // Placeholder implementation
-    }
-    const finalizeQuad = () => {
-      // Placeholder implementation
-    }
-
     if (enforceFourPoints) {
           // custom 4-point capture mode (no Mapbox Draw)
           setDrawReady(true)

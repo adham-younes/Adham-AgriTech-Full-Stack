@@ -23,6 +23,7 @@ const MAPTILER_TILE_URL =
   process.env.NEXT_PUBLIC_MAPTILER_TILE_URL?.trim() ||
   (MAPTILER_KEY ? `https://api.maptiler.com/tiles/satellite/{z}/{x}/{y}.jpg?key=${MAPTILER_KEY}` : "")
 const ESRI_TILE_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+const ESRI_ATTRIBUTION = "Imagery &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community"
 
 const DEFAULT_CENTER: [number, number] = [eosdaPublicConfig.center.lat, eosdaPublicConfig.center.lng]
 const DEFAULT_ZOOM = eosdaPublicConfig.zoom.default || 3

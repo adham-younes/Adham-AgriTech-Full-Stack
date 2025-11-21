@@ -1,12 +1,13 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState, useEffect } from "react"
 import { createBrowserClient } from "@supabase/ssr"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Plus, Loader2 } from "lucide-react"
+import { Plus, Loader2, MapPin } from "lucide-react"
 import Link from "next/link"
 import { useTranslation } from "@/lib/i18n/use-language"
+import { ProfessionalFieldCard } from "@/components/ui/professional-field-card"
 import { formatDateTimeLocale } from "@/lib/utils/date"
 
 export default function FieldsPage() {
@@ -15,6 +16,7 @@ export default function FieldsPage() {
   const [loading, setLoading] = useState(true)
   const [lang, setLang] = useState<"ar" | "en">(language === "en" ? "en" : "ar")
   const [filterCritical, setFilterCritical] = useState(false)
+  const [fieldMetrics, setFieldMetrics] = useState<Record<string, any>>({})
 
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -30,6 +32,19 @@ export default function FieldsPage() {
   useEffect(() => {
     fetchFields()
   }, [])
+
+  const fetchFieldMetrics = async (fieldId: string) => {
+    try {
+      const response = await fetch(`/api/fields/${fieldId}/metrics`)
+      if (response.ok) {
+        const data = await response.json()
+        return data
+      }
+    } catch (error) {
+      console.error(`[Fields] Error fetching metrics for field ${fieldId}:`, error)
+    }
+    return null
+  }
 
   async function fetchFields() {
     try {
@@ -51,7 +66,22 @@ export default function FieldsPage() {
       }
 
       const data = await response.json()
-      setFields(data.fields || [])
+      const fieldsData = data.fields || []
+      setFields(fieldsData)
+      
+      // Fetch metrics for each field
+      const metricsPromises = fieldsData.map(async (field: any) => {
+        const metrics = await fetchFieldMetrics(field.id)
+        return { fieldId: field.id, metrics }
+      })
+      
+      const metricsResults = await Promise.all(metricsPromises)
+      const metricsMap = metricsResults.reduce((acc, { fieldId, metrics }) => {
+        if (metrics) acc[fieldId] = metrics
+        return acc
+      }, {} as Record<string, any>)
+      
+      setFieldMetrics(metricsMap)
     } catch (error) {
       console.error("[Fields] Error fetching fields:", error)
       setFields([])
@@ -63,29 +93,31 @@ export default function FieldsPage() {
   const t = {
     ar: {
       title: "الحقول",
+      subtitle: "إدارة ومراقبة جميع حقولك مع بيانات الأقمار الصناعية والمؤشرات الصحية.",
       addField: "إضافة حقل جديد",
       noFields: "لا توجد حقول",
-      noFieldsDesc: "ابدأ بإضافة حقل جديد",
+      noFieldsDesc: "ابدأ بإضافة حقل جديد لبدء المراقبة الزراعية",
       area: "المساحة",
       farm: "المزرعة",
       cropType: "نوع المحصول",
       ndvi: "مؤشر NDVI",
       moisture: "رطوبة المحصول",
       lastReading: "آخر قراءة",
-      criticalOnly: "الحالات الحرجة",
+      criticalOnly: "الحقول الحرجة فقط",
     },
     en: {
       title: "Fields",
+      subtitle: "Manage and monitor all your fields with satellite data and health indicators.",
       addField: "Add New Field",
       noFields: "No Fields",
-      noFieldsDesc: "Start by adding a new field",
+      noFieldsDesc: "Start by adding a new field to begin agricultural monitoring",
       area: "Area",
       farm: "Farm",
       cropType: "Crop Type",
       ndvi: "NDVI",
       moisture: "Crop moisture",
       lastReading: "Last reading",
-      criticalOnly: "Critical only",
+      criticalOnly: "Critical Fields Only",
     },
   } as const
 
@@ -102,34 +134,28 @@ export default function FieldsPage() {
     const heat = parseMaybeNumber((field as any).last_temperature ?? (field as any).temperature_c)
     const critical =
       (ndvi != null && ndvi < 0.3) || (moisture != null && moisture < 25) || (heat != null && heat > 36)
-    const badgeColor =
-      ndvi == null
-        ? "bg-slate-600"
-        : ndvi < 0.3
-          ? "bg-red-600"
-          : ndvi < 0.4
-            ? "bg-amber-500"
-            : "bg-emerald-600"
+    const badgeColor = (() => {
+      if (critical) return "bg-orange-600"
+      if (ndvi != null && ndvi < 0.2) return "bg-amber-600"
+      if (ndvi != null && ndvi < 0.4) return "bg-yellow-600"
+      return "bg-emerald-600"
+    })()
     return { ...field, ndvi, moisture, heat, critical, badgeColor }
   })
 
   const visibleFields = filterCritical ? decoratedFields.filter((f) => f.critical) : decoratedFields
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold">{t[lang].title}</h1>
+    <div className="space-y-8 p-6 sm:p-8 bg-gray-950 min-h-screen">
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <h1 className="text-3xl font-bold sm:text-4xl text-green-400">{t[lang].title}</h1>
+          <p className="text-green-300/80">{t[lang].subtitle}</p>
+        </div>
         <div className="flex items-center gap-2">
           <Button
-            variant={filterCritical ? "default" : "outline"}
-            size="sm"
-            onClick={() => setFilterCritical((v) => !v)}
-          >
-            {t[lang].criticalOnly}
-          </Button>
-          <Button
             variant="outline"
-            size="sm"
+            className="gap-2 border-green-500/30 text-green-400 hover:bg-green-500/10 hover:border-green-500/50"
             onClick={() => {
               const next = lang === "ar" ? "en" : "ar"
               setLang(next)
@@ -139,25 +165,28 @@ export default function FieldsPage() {
             {lang === "ar" ? "EN" : "ع"}
           </Button>
           <Link href="/dashboard/fields/new">
-            <Button className="gap-2">
+            <Button className="gap-2 bg-green-600 hover:bg-green-700 text-white border-green-500">
               <Plus className="h-4 w-4" />
               {t[lang].addField}
             </Button>
           </Link>
         </div>
-      </div>
+      </header>
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <Loader2 className="h-8 w-8 animate-spin text-green-500" />
         </div>
       ) : visibleFields.length === 0 ? (
-        <Card className="p-12 text-center">
+        <Card className="p-12 text-center bg-gray-900 border-green-500/20">
           <div className="mx-auto max-w-md space-y-4">
-            <h3 className="text-xl font-semibold">{t[lang].noFields}</h3>
-            <p className="text-muted-foreground">{t[lang].noFieldsDesc}</p>
+            <div className="mx-auto h-16 w-16 rounded-full bg-green-500/10 flex items-center justify-center border border-green-500/30">
+              <MapPin className="h-8 w-8 text-green-400" />
+            </div>
+            <h3 className="text-2xl font-bold text-green-400">{t[lang].noFields}</h3>
+            <p className="text-green-300/70">{t[lang].noFieldsDesc}</p>
             <Link href="/dashboard/fields/new">
-              <Button className="gap-2">
+              <Button className="gap-2 bg-green-600 hover:bg-green-700 text-white border-green-500">
                 <Plus className="h-4 w-4" />
                 {t[lang].addField}
               </Button>
@@ -165,80 +194,18 @@ export default function FieldsPage() {
           </div>
         </Card>
       ) : (
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {visibleFields.map((field) => {
-            const displayArea = (() => {
-              const feddan = parseMaybeNumber(field.area)
-              return feddan != null ? feddan.toFixed(2) : "--"
-            })()
-
-            const displayNdvi = (() => {
-              const ndvi = field.ndvi
-              return ndvi != null ? ndvi.toFixed(2) : "--"
-            })()
-
-            const displayMoisture = (() => {
-              const moisture = field.moisture
-              return moisture != null ? `${moisture.toFixed(1)}%` : "--"
-            })()
-
-            const displayLastReading = (() => {
-              const ts = (field as any).last_reading_at
-              if (!ts) return "--"
-              const formatted = formatDateTimeLocale(
-                ts,
-                lang === "ar" ? "ar-EG" : "en-US",
-                { dateStyle: "short", timeStyle: "short" },
-                "--",
-              )
-              return formatted || "--"
-            })()
-
-            return (
-              <Link key={field.id} href={`/dashboard/fields/${field.id}`}>
-                <Card className="relative p-6 hover:border-primary transition-colors cursor-pointer">
-                  <span
-                    className={`absolute right-4 top-4 h-2 w-2 rounded-full ${field.badgeColor}`}
-                    title={field.ndvi != null ? `NDVI ${field.ndvi.toFixed(2)}` : "NDVI --"}
-                  />
-                  <div className="space-y-4">
-                    <div>
-                      <h3 className="text-xl font-semibold mb-1">{field.name}</h3>
-                      <p className="text-sm text-muted-foreground">
-                        {t[lang].farm}: {field.farms?.name}
-                      </p>
-                    </div>
-                    <div className="space-y-2 text-sm">
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">{t[lang].area}:</span>
-                        <span className="font-semibold">
-                          {displayArea} {lang === "ar" ? "فدان" : "feddans"}
-                        </span>
-                      </div>
-                      {field.crop_type && (
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">{t[lang].cropType}:</span>
-                          <span>{field.crop_type}</span>
-                        </div>
-                      )}
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">{t[lang].ndvi}:</span>
-                        <span className="font-semibold">{displayNdvi}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">{t[lang].moisture}:</span>
-                        <span className="font-semibold">{displayMoisture}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">{t[lang].lastReading}:</span>
-                        <span className="font-normal text-xs">{displayLastReading}</span>
-                      </div>
-                    </div>
-                  </div>
-                </Card>
-              </Link>
-            )
-          })}
+        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+          {visibleFields.map((field) => (
+            <ProfessionalFieldCard
+              key={field.id || `field-${Math.random()}`}
+              field={field}
+              metrics={fieldMetrics[field.id] || null}
+              onClick={() => {
+                window.location.href = `/dashboard/fields/${field.id}`
+              }}
+              lang={lang}
+            />
+          ))}
         </div>
       )}
     </div>

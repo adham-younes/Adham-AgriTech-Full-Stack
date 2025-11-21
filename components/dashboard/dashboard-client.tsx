@@ -28,7 +28,7 @@ import { trackUsageEvent } from "@/lib/analytics"
 import { createClient as createSupabaseBrowserClient } from "@/lib/supabase/client"
 
 const SatelliteImageryCard = dynamic(
-  () => import('@/components/dashboard/satellite-imagery-card').then((mod) => mod.SatelliteImageryCard),
+  () => import('@/components/ui/satellite-imagery-card').then((mod) => mod.SatelliteImageryCard),
   {
     ssr: false,
     loading: () => <SatelliteLoading />,
@@ -214,27 +214,28 @@ export function DashboardClient({ fieldsCount, farmsCount, notifications, servic
         </div>
       )}
 
-      <ServiceHealthCard services={services} />
+      <ServiceHealthCard services={services} preferredLanguage={preferredLanguage} />
       <SatelliteImageryCard />
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <WeatherCard />
+        <WeatherCard preferredLanguage={preferredLanguage} />
         <AlertsCard
           notifications={notifications}
           title={t("dashboard_main.alerts.title")}
           emptyLabel={t("dashboard_main.alerts.empty")}
+          preferredLanguage={preferredLanguage}
         />
       </div>
 
-      <QuickActions title={t("dashboard_main.quick_actions.title")} actions={quickActions} />
-      <KnowledgeCard title={t("dashboard_main.knowledge.title")} sections={knowledgeSections} />
+      <QuickActions title={t("dashboard_main.quick_actions.title")} actions={quickActions} preferredLanguage={preferredLanguage} />
+      <KnowledgeCard title={t("dashboard_main.knowledge.title")} sections={knowledgeSections} preferredLanguage={preferredLanguage} />
 
       <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
         <div className="space-y-4">
           <h3 className="text-lg font-semibold text-white/80">{t("dashboard_main.workgroups.title")}</h3>
           <div className="grid gap-4 md:grid-cols-2">
             {demoWorkgroups.map((workgroup) => (
-              <WorkgroupChannelCard key={workgroup.id} channel={workgroup} snapshot={workgroup} />
+              <WorkgroupChannelCard key={workgroup.id} workgroup={workgroup} />
             ))}
           </div>
         </div>
@@ -290,7 +291,7 @@ function ServiceHealthCard({ services, preferredLanguage }: { services: ServiceH
       </CardHeader>
       <CardContent className="space-y-4">
         {services.map((service) => {
-          const label = service.label || service.name;
+          const label = service.label || service.service || service.id;
           const detail = resolveServiceDetail(service, preferredLanguage, t)
           const checkedAt = service.checkedAt ? formatServiceCheckedAt(service.checkedAt, locale) : null
 
@@ -320,8 +321,8 @@ function resolveServiceDetail(
   preferredLanguage: SupportedLanguage,
   t: (key: string, options?: { values?: Record<string, string | number> }) => string,
 ) {
-  if (service.details?.[preferredLanguage]) {
-    return service.details[preferredLanguage] as string
+  if (typeof service.details === 'object' && service.details && preferredLanguage in service.details) {
+    return (service.details as any)[preferredLanguage] as string
   }
 
   const providers = Array.isArray(service.metadata?.providers) ? (service.metadata!.providers as string[]) : []

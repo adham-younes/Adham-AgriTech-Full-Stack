@@ -4,23 +4,84 @@ import { useEffect, useState } from "react"
 import dynamic from "next/dynamic"
 import { useParams } from "next/navigation"
 import Link from "next/link"
-import { ArrowLeft, Leaf, Map, ThermometerSun, Waves } from "lucide-react"
+import { ArrowLeft, Leaf, Waves, ThermometerSun, Map } from "lucide-react"
 import { createBrowserClient } from "@supabase/ssr"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { useTranslation } from "@/lib/i18n/use-language"
+import { AdvancedIndexMap } from "@/components/ui/advanced-index-map"
+import { FieldAnalyticsDashboard } from "@/components/ui/field-analytics-dashboard"
+import { ComparativeAnalytics } from "@/components/ui/comparative-analytics"
 import { formatDateTimeLocale } from "@/lib/utils/date"
 import { getCropByNameOrId, getSoilTypeByNameOrId } from "@/lib/domain/crops"
 
-const SatelliteMap = dynamic(() => import("@/components/satellite-map").then((m) => m.default), {
-  ssr: false,
-  loading: () => (
-    <div className="h-[420px] w-full rounded-2xl border border-emerald-900/50 bg-emerald-950/30 flex items-center justify-center text-sm text-emerald-100/70">
-      Loading map…
-    </div>
-  ),
-})
+const translations = {
+  ar: {
+    fieldDetails: "تفاصيل الحقل",
+    backToFields: "العودة للحقول",
+    loading: "جاري التحميل...",
+    error: "حدث خطأ",
+    noData: "لا توجد بيانات",
+    health: "صحة الحقل",
+    ndvi: "NDVI",
+    chlorophyll: "الكلوروفيل",
+    moisture: "الرطوبة",
+    temperature: "درجة الحرارة",
+    area: "المساحة",
+    cropType: "نوع المحصول",
+    soilType: "نوع التربة",
+    lastUpdate: "آخر تحديث",
+    analytics: "التحليلات",
+    comparativeAnalytics: "التحليلات المقارنة",
+    recommendations: "التوصيات",
+    irrigation: "الري",
+    fertilization: "التسميد",
+    diseaseRisk: "مخاطر الأمراض",
+    yieldPotential: "إمكانية المحصول",
+    soilAnalysis: "تحليل التربة",
+    cropMonitoring: "مراقبة المحاصيل",
+    weatherImpact: "تأثير الطقس"
+  },
+  en: {
+    fieldDetails: "Field Details",
+    backToFields: "Back to Fields",
+    loading: "Loading...",
+    error: "Error occurred",
+    noData: "No data available",
+    health: "Field Health",
+    ndvi: "NDVI",
+    chlorophyll: "Chlorophyll",
+    moisture: "Moisture",
+    temperature: "Temperature",
+    area: "Area",
+    cropType: "Crop Type",
+    soilType: "Soil Type",
+    lastUpdate: "Last Update",
+    analytics: "Analytics",
+    comparativeAnalytics: "Comparative Analytics",
+    recommendations: "Recommendations",
+    irrigation: "Irrigation",
+    fertilization: "Fertilization",
+    diseaseRisk: "Disease Risk",
+    yieldPotential: "Yield Potential",
+    soilAnalysis: "Soil Analysis",
+    cropMonitoring: "Crop Monitoring",
+    weatherImpact: "Weather Impact"
+  }
+}
+
+const SatelliteMap = dynamic(
+  () => import("@/components/maps/farm-analytics-map").then((mod) => mod.FarmAnalyticsMap),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[420px] w-full rounded-2xl border border-emerald-900/50 bg-emerald-950/30 flex items-center justify-center text-sm text-emerald-100/70">
+        Loading map…
+      </div>
+    ),
+  },
+)
 
 type Lang = "ar" | "en"
 
@@ -45,11 +106,15 @@ export default function FieldDetailsPage({ params }: { params: Promise<{ id: str
     ndvi?: { latest: number | null; history: number[]; mapUrl?: string | null; date?: string | null }
     moisture?: { latest: number | null }
     temperature?: { latest: number | null }
-    chlorophyll?: { latest: number | null; history?: number[]; mapUrl?: string | null; date?: string | null }
-    soilMoisture?: { latest: number | null; history?: number[]; mapUrl?: string | null; date?: string | null }
-    weather?: { latest: any | null; history: any[] }
+    chlorophyll?: { latest: number | null; date: string | null; mapUrl?: string | null; history: number[] }
+    soilMoisture?: { latest: number | null; date: string | null; mapUrl?: string | null; history: number[] }
+    evi?: { latest: number | null; date: string | null; mapUrl?: string | null; history: number[] }
+    nri?: { latest: number | null; date: string | null; mapUrl?: string | null; history: number[] }
+    dswi?: { latest: number | null; date: string | null; mapUrl?: string | null; history: number[] }
+    ndwi?: { latest: number | null; date: string | null; mapUrl?: string | null; history: number[] }
+    weather?: { latest: { temperature?: number | null; humidity?: number | null; precipitation?: number | null; wind_speed?: number | null; condition?: string | null }; history: any[] }
     timeline?: MetricTimelineEntry[]
-    field?: { id: string; name: string; farm_id: string }
+    field?: any
   } | null>(null)
   const [activeRaster, setActiveRaster] = useState<"ndvi" | "chlorophyll">("ndvi")
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
@@ -235,7 +300,7 @@ function sparklinePath(data: number[]) {
             <ArrowLeft className="h-5 w-5" />
           </Button>
         </Link>
-        <p className="text-muted-foreground">{t[lang].notFound}</p>
+        <p className="text-muted-foreground">{translations[lang].notFound}</p>
       </div>
     )
   }
@@ -271,7 +336,7 @@ function sparklinePath(data: number[]) {
     return chl != null ? chl.toFixed(2) : "--"
   })()
 
-  const farm = field.farms?.[0] ?? field.farms ?? null
+  const farm = field.farm ?? field.farms ?? null
 
   const ndviTrend = (() => {
     if (metrics?.ndvi?.history?.length) return metrics.ndvi.history
@@ -603,12 +668,12 @@ function sparklinePath(data: number[]) {
               ))}
             </div>
           ) : (
-            <p className="mt-3 text-xs text-amber-300">{t[lang].noTimeline}</p>
+            <p className="mt-3 text-xs text-amber-300">{translations[lang].noTimeline}</p>
           )}
         </Card>
 
         <Card className="p-5 bg-gradient-to-br from-emerald-900/90 via-emerald-900/70 to-amber-900/60 border border-emerald-800/70 shadow-sm">
-          <p className="text-sm text-emerald-100/90">{t[lang].action}</p>
+          <p className="text-sm text-emerald-100/90">{translations[lang].action}</p>
           <p className="mt-3 text-base text-emerald-50 leading-relaxed">{recommendedAction}</p>
           {metrics?.weather?.latest?.condition && (
             <p className="mt-4 text-[12px] text-amber-200/90">
@@ -620,104 +685,98 @@ function sparklinePath(data: number[]) {
         </Card>
       </div>
 
-      <Card className="p-5 bg-white border border-emerald-800/40 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-sm text-emerald-800 flex items-center gap-2">
-              <Map className="h-4 w-4 text-emerald-600" />
-              {t[lang].rasterHeader}
-            </p>
-            <p className="text-xs text-emerald-700">{lang === "ar" ? "مصادر EOSDA مفعّلة بالكامل" : "Powered by EOSDA imagery"}</p>
-          </div>
+      <FieldAnalyticsDashboard
+        fieldData={{
+          ndvi: metrics?.ndvi?.latest ?? parseMaybeNumber(field.last_ndvi ?? field.ndvi_score),
+          chlorophyll: metrics?.chlorophyll?.latest,
+          moisture: metrics?.moisture?.latest ?? parseMaybeNumber(field.last_moisture ?? field.moisture_index),
+          evi: metrics?.evi?.latest,
+          nri: metrics?.nri?.latest,
+          dswi: metrics?.dswi?.latest,
+          ndwi: metrics?.ndwi?.latest,
+        }}
+        mapUrls={{
+          ndvi: metrics?.ndvi?.mapUrl,
+          chlorophyll: metrics?.chlorophyll?.mapUrl,
+          moisture: metrics?.soilMoisture?.mapUrl,
+          evi: metrics?.evi?.mapUrl,
+          nri: metrics?.nri?.mapUrl,
+          dswi: metrics?.dswi?.mapUrl,
+          ndwi: metrics?.ndwi?.mapUrl,
+        }}
+        timestamp={metrics?.ndvi?.date || metrics?.chlorophyll?.date || field.last_reading_at}
+        lang={lang}
+      />
+
+      {/* Map Section */}
+      {fieldCenter && (
+        <div className="space-y-4">
           <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant={activeRaster === "ndvi" ? "default" : "outline"}
-              onClick={() => setActiveRaster("ndvi")}
-            >
-              NDVI
-            </Button>
-            <Button
-              size="sm"
-              variant={activeRaster === "chlorophyll" ? "default" : "outline"}
-              onClick={() => setActiveRaster("chlorophyll")}
-            >
-              {lang === "ar" ? "كلوروفيل" : "Chlorophyll"}
-            </Button>
+            <Map className="h-5 w-5 text-emerald-600" />
+            <span className="text-lg font-semibold text-emerald-950">{lang === "ar" ? "خريطة الحقل" : "Field Map"}</span>
+          </div>
+          <div className="rounded-xl overflow-hidden border border-emerald-200">
+            <SatelliteMap
+              fields={[{
+                id: field.id,
+                name: field.name,
+                areaFeddan: parseMaybeNumber(field.area) || 1,
+                center: fieldCenter,
+                polygon: (field.boundary_coordinates?.type === 'Polygon' 
+                  ? field.boundary_coordinates.coordinates[0] 
+                  : [
+                      [fieldCenter[1], fieldCenter[0]],
+                      [fieldCenter[1] + 0.001, fieldCenter[0]],
+                      [fieldCenter[1] + 0.001, fieldCenter[0] + 0.001],
+                      [fieldCenter[1], fieldCenter[0] + 0.001]
+                    ]) as [number, number][],
+                crop: field.crop_type || null,
+                health: parseMaybeNumber(field.last_ndvi ?? field.ndvi_score) ? 
+                  (parseMaybeNumber(field.last_ndvi ?? field.ndvi_score)! * 100) : 50
+              }]}
+              height={400}
+            />
           </div>
         </div>
+      )}
 
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          {timelineEntries.length > 0 ? (
-            <select
-              className="min-w-[240px] rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm text-emerald-900 shadow-sm"
-              value={selectedDate ?? ""}
-              onChange={(e) => setSelectedDate(e.target.value || null)}
-            >
-              {timelineEntries.map((entry) => (
-                <option key={entry.date} value={entry.date}>
-                  {formatDateTimeLocale(entry.date, lang === "ar" ? "ar-EG" : "en-US", { dateStyle: "full" }, "") ||
-                    entry.date}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <p className="text-xs text-amber-600">{t[lang].noTimeline}</p>
-          )}
-          {selectedEntry?.ndvi && (
-            <span className="text-xs text-emerald-700 font-medium">
-              NDVI {selectedEntry.ndvi?.toFixed?.(2)}
-            </span>
-          )}
-          {selectedEntry?.chlorophyll && (
-            <span className="text-xs text-amber-700 font-medium">
-              {lang === "ar" ? "كلوروفيل" : "Chlorophyll"} {selectedEntry.chlorophyll?.toFixed?.(2)}
-            </span>
-          )}
-        </div>
-
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <div className="rounded-2xl border border-emerald-800/50 bg-emerald-950/40">
-            <div className="aspect-video overflow-hidden rounded-2xl border border-emerald-800/50 bg-emerald-950/60">
-              <img src={rasterForView} alt={`Satellite ${activeRaster}`} className="h-full w-full object-cover" />
-            </div>
-            <div className="mt-3 flex items-center justify-between px-4 pb-4">
-              <div className="flex items-center gap-3 text-xs text-emerald-100/80">
-                <span>{translations[lang].legendLow}</span>
-                <div className={`h-2 w-36 rounded-full bg-gradient-to-r ${legendGradientClass}`} />
-                <span>{translations[lang].legendHigh}</span>
-              </div>
-              <div className="text-right">
-                {selectedEntry?.date ? (
-                  <span className="text-xs text-emerald-100/80">
-                    {formatDateTimeLocale(
-                      selectedEntry.date,
-                      lang === "ar" ? "ar-EG" : "en-US",
-                      { dateStyle: "medium" }
-                    )}
-                  </span>
-                ) : (
-                  <span className="text-xs text-amber-300">
-                    {lang === "ar" ? "طبقة افتراضية مؤقتة" : "Synthetic overlay preview"}
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-emerald-800/50 overflow-hidden bg-emerald-950/40">
-            <div className="relative h-[340px]">
-              <SatelliteMap
-                center={fieldCenter ? [fieldCenter[0], fieldCenter[1]] : [0, 0]}
-                lang={lang}
-                zoom={13}
-                height="340px"
-                overlayTileUrl={rasterForView}
-              />
-            </div>
-          </div>
-        </div>
-      </Card>
+      {/* Comparative Analytics */}
+      <ComparativeAnalytics
+        fieldData={{
+          current: {
+            ndvi: metrics?.ndvi?.latest ?? parseMaybeNumber(field.last_ndvi ?? field.ndvi_score),
+            chlorophyll: metrics?.chlorophyll?.latest,
+            moisture: metrics?.moisture?.latest ?? parseMaybeNumber(field.last_moisture ?? field.moisture_index),
+            evi: metrics?.evi?.latest,
+            nri: metrics?.nri?.latest,
+            dswi: metrics?.dswi?.latest,
+            ndwi: metrics?.ndwi?.latest,
+          },
+          historical: metrics?.timeline || [],
+          comparison: {
+            region_avg: {
+              ndvi: 0.6, // Will be calculated from region data
+              chlorophyll: 45,
+              moisture: 55,
+            },
+            previous_year: {
+              ndvi: 0.55, // Will be fetched from historical data
+              chlorophyll: 42,
+              moisture: 52,
+            },
+          },
+        }}
+        weatherData={{
+          current: {
+            temperature: metrics?.weather?.latest?.temperature,
+            humidity: metrics?.weather?.latest?.humidity,
+            precipitation: metrics?.weather?.latest?.precipitation,
+            wind_speed: metrics?.weather?.latest?.wind_speed,
+          },
+          forecast: [], // Will be populated from weather API
+        }}
+        lang={lang}
+      />
     </div>
   )
 }

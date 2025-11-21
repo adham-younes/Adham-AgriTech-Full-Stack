@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 
 interface WorkgroupChannelCardProps {
-  snapshot: WorkgroupSnapshot
+  workgroup: WorkgroupSnapshot
 }
 
 const severityMap: Record<string, string> = {
@@ -21,14 +21,14 @@ const alertLabel: Record<string, string> = {
   weather: "طقس",
 }
 
-export function WorkgroupChannelCard({ snapshot }: WorkgroupChannelCardProps) {
-  const alertCount = snapshot.activeAlerts.length
+export function WorkgroupChannelCard({ workgroup }: WorkgroupChannelCardProps) {
+  const alertCount = workgroup.activeAlerts.length
   return (
     <Card className="glass-card border-primary/20 shadow-3d">
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <div>
-          <CardTitle className="text-xl font-semibold">{snapshot.name}</CardTitle>
-          <p className="text-xs text-muted-foreground">{snapshot.cropFocus}</p>
+          <CardTitle className="text-xl font-semibold">{workgroup.name}</CardTitle>
+          <p className="text-xs text-muted-foreground">{workgroup.cropFocus}</p>
         </div>
         <Shield className="h-6 w-6 text-primary" />
       </CardHeader>
@@ -37,23 +37,23 @@ export function WorkgroupChannelCard({ snapshot }: WorkgroupChannelCardProps) {
           <div className="rounded-xl border border-white/10 p-3">
             <p className="text-xs text-muted-foreground">الأعضاء النشطون</p>
             <p className="text-2xl font-semibold text-white flex items-center justify-center gap-1">
-              <Users className="h-4 w-4 text-primary" /> {snapshot.members}
+              <Users className="h-4 w-4 text-primary" /> {workgroup.members}
             </p>
           </div>
           <div className="rounded-xl border border-white/10 p-3">
             <p className="text-xs text-muted-foreground">البروتوكولات المفعلة</p>
-            <p className="text-2xl font-semibold text-white">{snapshot.protocols}</p>
+            <p className="text-2xl font-semibold text-white">{workgroup.protocols}</p>
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-4 text-center">
           <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
             <p className="text-xs text-muted-foreground">الالتزام بالبروتوكول</p>
-            <p className="text-2xl font-semibold text-primary">{Math.round(snapshot.compliance * 100)}%</p>
+            <p className="text-2xl font-semibold text-primary">{Math.round(workgroup.compliance * 100)}%</p>
           </div>
           <div className="rounded-xl border border-amber-300/20 bg-amber-50/5 p-3">
             <p className="text-xs text-muted-foreground">المهام المعلقة</p>
-            <p className="text-2xl font-semibold text-amber-300">{snapshot.backlog}</p>
+            <p className="text-2xl font-semibold text-amber-300">{workgroup.backlog}</p>
           </div>
         </div>
 
@@ -68,7 +68,7 @@ export function WorkgroupChannelCard({ snapshot }: WorkgroupChannelCardProps) {
             </div>
           ) : (
             <div className="space-y-2">
-              {snapshot.activeAlerts.map((alert) => (
+              {workgroup.activeAlerts.map((alert) => (
                 <div
                   key={alert.id}
                   className={`rounded-lg border p-3 text-xs sm:text-sm ${severityMap[alert.severity]} flex items-start gap-2`}
@@ -89,7 +89,7 @@ export function WorkgroupChannelCard({ snapshot }: WorkgroupChannelCardProps) {
         </div>
 
         <div className="rounded-xl border border-dashed border-white/20 p-3 text-xs text-muted-foreground">
-          المشرف المسؤول: <span className="font-semibold text-white">{snapshot.supervisor}</span>
+          المشرف المسؤول: <span className="font-semibold text-white">{workgroup.supervisor}</span>
         </div>
       </CardContent>
     </Card>

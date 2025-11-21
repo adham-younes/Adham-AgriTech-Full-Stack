@@ -73,9 +73,9 @@ const SATELLITE_STYLE: StyleSpecification = {
       type: "raster",
       tiles: [
         ESRI_TILE_URL,
-        (MAPBOX_TILE_URL as string) || ACTIVE_SENTINEL_TILE_URL || EOSDA_TILE_URL,
+        MAPBOX_TILE_URL || ACTIVE_SENTINEL_TILE_URL || EOSDA_TILE_URL,
       ],
-      tileSize: MAPBOX_TILE_URL ? 512 : inferTileSize(SENTINEL_TILE_URL),
+      tileSize: 512,
       attribution: ESRI_ATTRIBUTION,
       maxzoom: 20,
     },
