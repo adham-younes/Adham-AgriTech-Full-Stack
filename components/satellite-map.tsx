@@ -212,11 +212,13 @@ export function SatelliteMap({
       {geoError && <p className="text-xs text-amber-300">{geoError}</p>}
 
       <div className="rounded-2xl border border-white/10 shadow-lg" style={{ height }}>
-        <MapContainer center={mapCenter} zoom={zoom} minZoom={MIN_ZOOM} maxZoom={MAX_ZOOM} style={{ height: "100%", width: "100%" }} eventHandlers={{ click: (event) => {
-          const { lat, lng } = event.latlng
-          setMapCenter([lat, lng])
-          onLocationSelect?.(lat, lng)
-        } }}>
+        <MapContainer
+          center={mapCenter}
+          zoom={zoom}
+          minZoom={MIN_ZOOM}
+          maxZoom={MAX_ZOOM}
+          style={{ height: '420px', width: '100%' }}
+        >
           <RecenterOnChange center={mapCenter} />
           <TileLayer url={tileUrl} attribution={tileSource?.attribution} />
           {overlayTileUrl && (

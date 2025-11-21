@@ -138,14 +138,14 @@ export function DashboardSidebar({ user, profile }: SidebarProps) {
                         <Icon className="h-5 w-5 flex-shrink-0" />
                         <span className="flex items-center gap-2">
                           {t(item.translationKey)}
-                          {item.status && (
+                          {(item as any).status && (
                             <span
                               className={cn(
                                 "rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase",
-                                navStatusTokens[item.status].className,
+                                navStatusTokens[(item as any).status].className,
                               )}
                             >
-                              {language === "ar" ? navStatusTokens[item.status].ar : navStatusTokens[item.status].en}
+                              {language === "ar" ? navStatusTokens[(item as any).status].ar : navStatusTokens[(item as any).status].en}
                             </span>
                           )}
                         </span>

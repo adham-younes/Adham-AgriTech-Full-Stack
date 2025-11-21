@@ -528,7 +528,15 @@ export function FieldBoundaryEditor({
 
     const initializeDraw = async () => {
       try {
-        if (enforceFourPoints) {
+        // Quad-specific functions (placeholders for now)
+    const updateQuadLayers = () => {
+      // Placeholder implementation
+    }
+    const finalizeQuad = () => {
+      // Placeholder implementation
+    }
+
+    if (enforceFourPoints) {
           // custom 4-point capture mode (no Mapbox Draw)
           setDrawReady(true)
           updateQuadLayers()
