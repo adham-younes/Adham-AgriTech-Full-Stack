@@ -391,7 +391,7 @@ export default function FieldDetailsPage() {
           <p className="text-xl font-semibold text-emerald-50">
             {areaFeddan} {lang === "ar" ? "فدان" : "feddans"}
           </p>
-          <p className="text-xs text-emerald-100/70 mt-1">{displayCropType}</p>
+          <p className="text-xs text-emerald-100/70 mt-1">{cropLabel ? cropLabel[lang] : field.crop_type || "--"}</p>
         </Card>
 
         <Card className="p-4 bg-gradient-to-br from-emerald-900/80 via-emerald-900/70 to-amber-900/60 border border-emerald-800/60 shadow-sm">

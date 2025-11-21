@@ -7,8 +7,8 @@ import "leaflet/dist/leaflet.css"
 import { eosdaPublicConfig } from "@/lib/config/eosda"
 
 type SatelliteProvider = "mapbox" | "eosda" | "esri" | "maptiler" | "sentinel"
-// Prefer EOSDA first, then Mapbox, then Esri; Sentinel يأتي أخيراً لتفادي البلاطات المكسورة
-const PROVIDER_PRIORITY: SatelliteProvider[] = ["eosda", "mapbox", "esri", "maptiler", "sentinel"]
+// Prefer ESRI first to avoid CORS issues, then Mapbox, then EOSDA; Sentinel يأتي أخيراً لتفادي البلاطات المكسورة
+const PROVIDER_PRIORITY: SatelliteProvider[] = ["esri", "mapbox", "eosda", "maptiler", "sentinel"]
 
 // Tile URLs
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN?.trim() ?? ""
@@ -47,7 +47,7 @@ const TileSources: Record<SatelliteProvider, { url?: string; attribution: string
   },
   esri: {
     url: ESRI_TILE_URL,
-    attribution: "Imagery &copy; Esri, Maxar",
+    attribution: ESRI_ATTRIBUTION,
   },
 }
 

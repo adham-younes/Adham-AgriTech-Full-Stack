@@ -72,17 +72,11 @@ const SATELLITE_STYLE: StyleSpecification = {
     worldImagery: {
       type: "raster",
       tiles: [
-        EOSDA_TILE_URL,
-        (MAPBOX_TILE_URL as string) || ACTIVE_SENTINEL_TILE_URL || ESRI_TILE_URL,
+        ESRI_TILE_URL,
+        (MAPBOX_TILE_URL as string) || ACTIVE_SENTINEL_TILE_URL || EOSDA_TILE_URL,
       ],
       tileSize: MAPBOX_TILE_URL ? 512 : inferTileSize(SENTINEL_TILE_URL),
-      attribution: MAPBOX_TILE_URL
-        ? MAPBOX_ATTRIBUTION
-        : ACTIVE_SENTINEL_TILE_URL
-          ? SENTINEL_ATTRIBUTION
-          : EOSDA_TILE_URL
-            ? "Imagery \u00A9 EOSDA"
-          : ESRI_ATTRIBUTION,
+      attribution: ESRI_ATTRIBUTION,
       maxzoom: 20,
     },
     transportation: {
