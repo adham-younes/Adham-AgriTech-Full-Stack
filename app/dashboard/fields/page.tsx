@@ -33,15 +33,28 @@ export default function FieldsPage() {
 
   async function fetchFields() {
     try {
-      const { data, error } = await supabase
-        .from("fields")
-        .select("*, farms(name)")
-        .order("created_at", { ascending: false })
+      setLoading(true)
+      const response = await fetch('/api/fields', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      })
 
-      if (error) throw error
-      setFields(data || [])
+      if (!response.ok) {
+        if (response.status === 401) {
+          console.warn('[Fields] Not authenticated')
+          setFields([])
+          return
+        }
+        throw new Error(`Failed to fetch fields: ${response.status}`)
+      }
+
+      const data = await response.json()
+      setFields(data.fields || [])
     } catch (error) {
-      console.error("[v0] Error fetching fields:", error)
+      console.error("[Fields] Error fetching fields:", error)
+      setFields([])
     } finally {
       setLoading(false)
     }
