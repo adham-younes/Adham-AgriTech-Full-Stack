@@ -13,7 +13,7 @@ import { useTranslation } from "@/lib/i18n/use-language"
 import { formatDateTimeLocale } from "@/lib/utils/date"
 import { getCropByNameOrId, getSoilTypeByNameOrId } from "@/lib/domain/crops"
 
-const SatelliteMap = dynamic(() => import("@/components/satellite-map").then((m) => m.SatelliteMap), {
+const SatelliteMap = dynamic(() => import("@/components/satellite-map").then((m) => m.default), {
   ssr: false,
   loading: () => (
     <div className="h-[420px] w-full rounded-2xl border border-emerald-900/50 bg-emerald-950/30 flex items-center justify-center text-sm text-emerald-100/70">
@@ -33,12 +33,12 @@ type MetricTimelineEntry = {
   type?: "ndvi" | "chlorophyll"
 }
 
-export default function FieldDetailsPage() {
-  const params = useParams()
-  const { language, setLanguage } = useTranslation()
+export default function FieldDetailsPage({ params }: { params: Promise<{ id: string }> }) {
+  const { t, language } = useTranslation()
+  const [lang, setLang] = useState<Lang>(language)
+  const [fieldId, setFieldId] = useState<string>("")
   const [field, setField] = useState<any | null>(null)
   const [loading, setLoading] = useState(true)
-  const [lang, setLang] = useState<Lang>(language === "en" ? "en" : "ar")
   const [cropLabel, setCropLabel] = useState<{ ar?: string | null; en?: string | null } | null>(null)
   const [soilLabel, setSoilLabel] = useState<{ ar?: string | null; en?: string | null } | null>(null)
   const [metrics, setMetrics] = useState<{
@@ -69,6 +69,23 @@ export default function FieldDetailsPage() {
   const FALLBACK_RASTER_TILE =
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='512' height='512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23d1fae5' stop-opacity='0.6'/%3E%3Cstop offset='50%25' stop-color='%23a7f3d0' stop-opacity='0.55'/%3E%3Cstop offset='100%25' stop-color='%23fbbf24' stop-opacity='0.6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='0' y='0' width='512' height='512' fill='url(%23g)'/%3E%3C/svg%3E"
 
+function sparklinePath(data: number[]) {
+  if (data.length === 0) return ""
+  const width = 120
+  const height = 40
+  const padding = 4
+  const step = (width - 2 * padding) / Math.max(data.length - 1, 1)
+  const min = Math.min(...data)
+  const max = Math.max(...data)
+  const range = max - min || 1
+  
+  return data.map((value, index) => {
+    const x = padding + index * step
+    const y = padding + (1 - (value - min) / range) * (height - 2 * padding)
+    return `${index === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`
+  }).join(' ')
+}
+
   async function resolveDomainLabels(fieldData: any) {
     try {
       const cropName = typeof fieldData.crop_type === "string" ? fieldData.crop_type.trim() : ""
@@ -95,9 +112,11 @@ export default function FieldDetailsPage() {
   }
 
   useEffect(() => {
-    fetchField()
+    if (fieldId) {
+      fetchField()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.id])
+  }, [fieldId])
 
   useEffect(() => {
     if (language === "ar" || language === "en") {
@@ -106,37 +125,43 @@ export default function FieldDetailsPage() {
   }, [language])
 
   useEffect(() => {
-    const loadMetrics = async () => {
-      try {
-        const res = await fetch(`/api/fields/${params.id}/metrics`)
-        if (!res.ok) return
-        const payload = await res.json()
-        setMetrics(payload)
-        if (payload?.timeline?.length) {
-          setSelectedDate(payload.timeline[0].date ?? null)
-          if (payload.timeline[0]?.type === "chlorophyll") {
-            setActiveRaster("chlorophyll")
-          }
-        }
-      } catch (error) {
-        console.warn("[FieldMetrics] Failed to load metrics", error)
-      }
+    if (fieldId) {
+      loadMetrics()
     }
-    loadMetrics()
-  }, [params.id])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fieldId])
+
+  async function loadMetrics() {
+    try {
+      if (!fieldId) return
+      const res = await fetch(`/api/fields/${fieldId}/metrics`)
+      if (!res.ok) return
+      const payload = await res.json()
+      setMetrics(payload)
+      if (payload?.timeline?.length) {
+        setSelectedDate(payload.timeline[0].date ?? null)
+        if (payload.timeline[0]?.type === "chlorophyll") {
+          setActiveRaster("chlorophyll")
+        }
+      }
+    } catch (error) {
+      console.warn("[FieldMetrics] Failed to load metrics", error)
+    }
+  }
 
   async function fetchField() {
     try {
+      if (!fieldId) return
       const { data, error } = await supabase
         .from("fields")
         .select("*, farms(name, location, latitude, longitude)")
-        .eq("id", params.id)
+        .eq("id", fieldId)
         .maybeSingle()
 
       if (error) throw error
       setField(data ?? null)
       if (data) {
-        void resolveDomainLabels(data)
+        resolveDomainLabels(data)
       } else {
         setCropLabel(null)
         setSoilLabel(null)
@@ -514,8 +539,8 @@ export default function FieldDetailsPage() {
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-3xl font-bold text-amber-50">{temperatureDisplay}</span>
-            {latestWeather?.condition && (
-              <span className="text-xs text-emerald-100/80">{latestWeather.condition}</span>
+            {metrics.weather?.latest?.condition && (
+              <span className="text-xs text-emerald-100/80">{metrics.weather.latest.condition}</span>
             )}
           </div>
           <div className="mt-3 h-16 rounded-lg bg-emerald-900/60 flex items-center justify-center">
@@ -687,8 +712,7 @@ export default function FieldDetailsPage() {
           <div className="rounded-2xl border border-emerald-800/50 overflow-hidden bg-emerald-950/40">
             <div className="relative h-[340px]">
               <SatelliteMap
-                latitude={fieldCenter?.[0]}
-                longitude={fieldCenter?.[1]}
+                center={fieldCenter ? [fieldCenter[0], fieldCenter[1]] : [0, 0]}
                 lang={lang}
                 zoom={13}
                 height="340px"
