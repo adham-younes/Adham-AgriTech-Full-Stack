@@ -34,7 +34,7 @@ type MetricTimelineEntry = {
 }
 
 export default function FieldDetailsPage({ params }: { params: Promise<{ id: string }> }) {
-  const { t, language } = useTranslation()
+  const { language } = useTranslation()
   const [lang, setLang] = useState<Lang>(language)
   const [fieldId, setFieldId] = useState<string>("")
   const [field, setField] = useState<any | null>(null)
@@ -174,7 +174,7 @@ function sparklinePath(data: number[]) {
     }
   }
 
-  const t = {
+  const translations = {
     ar: {
       back: "رجوع",
       title: "تفاصيل الحقل",
@@ -385,7 +385,7 @@ function sparklinePath(data: number[]) {
           </Link>
           <div>
             <h1 className="text-3xl font-bold text-emerald-950">{field.name}</h1>
-            <p className="text-emerald-700">{t[lang].title}</p>
+            <p className="text-emerald-700">{translations[lang].title}</p>
           </div>
         </div>
         <Button
@@ -394,7 +394,6 @@ function sparklinePath(data: number[]) {
           onClick={() => {
             const next = lang === "ar" ? "en" : "ar"
             setLang(next)
-            setLanguage(next)
           }}
         >
           {lang === "ar" ? "EN" : "ع"}
@@ -406,13 +405,11 @@ function sparklinePath(data: number[]) {
         <Card className="p-4 bg-gradient-to-br from-emerald-900/80 via-emerald-900/70 to-amber-900/60 border border-emerald-800/60 shadow-sm">
           <p className="text-xs text-emerald-100/80">{lang === "ar" ? "الحقل" : "Field"}</p>
           <p className="text-xl font-semibold text-emerald-50">{field.name}</p>
-          <p className="text-sm text-emerald-100/70 mt-1">
-            {t[lang].farm}: {farm?.name ?? "--"}
-          </p>
+          <p className="text-xs text-emerald-100/80">{translations[lang].farm}: {farm?.name ?? "--"}</p>
         </Card>
 
         <Card className="p-4 bg-gradient-to-br from-emerald-900/80 via-emerald-900/70 to-amber-900/60 border border-emerald-800/60 shadow-sm">
-          <p className="text-xs text-emerald-100/80">{t[lang].area}</p>
+          <p className="text-xs text-emerald-100/80">{translations[lang].area}</p>
           <p className="text-xl font-semibold text-emerald-50">
             {areaFeddan} {lang === "ar" ? "فدان" : "feddans"}
           </p>
@@ -430,10 +427,10 @@ function sparklinePath(data: number[]) {
         </Card>
 
         <Card className="p-4 bg-gradient-to-br from-emerald-900/80 via-emerald-900/70 to-amber-900/60 border border-emerald-800/60 shadow-sm">
-          <p className="text-xs text-emerald-100/80">{lang === "ar" ? "التربة" : "Soil"}</p>
+          <p className="text-xs text-emerald-100/80">{translations[lang].soilType}</p>
           <p className="text-lg font-semibold text-emerald-50">{soilLabel ? soilLabel[lang] : field.soil_type || "--"}</p>
           <p className="text-xs text-emerald-100/70 mt-1">
-            {lang === "ar" ? "آخر قراءة" : "Last"}: {lastReadingDisplay}
+            {translations[lang].lastReading}: {lastReadingDisplay}
           </p>
         </Card>
       </div>
@@ -444,9 +441,9 @@ function sparklinePath(data: number[]) {
           <div className="flex items-center justify-between text-sm text-emerald-100/80">
             <span className="flex items-center gap-2 text-emerald-100 font-medium">
               <Leaf className="h-4 w-4" />
-              {t[lang].ndvi}
+              {translations[lang].ndvi}
             </span>
-            <span className="text-xs text-emerald-200/70">{t[lang].lastReading}</span>
+            <span className="text-xs text-emerald-200/70">{translations[lang].lastReading}</span>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-3xl font-bold text-emerald-50">{ndviDisplay}</span>
@@ -473,9 +470,9 @@ function sparklinePath(data: number[]) {
           <div className="flex items-center justify-between text-sm text-emerald-100/80">
             <span className="flex items-center gap-2 text-emerald-100 font-medium">
               <Leaf className="h-4 w-4" />
-              {t[lang].chlorophyll}
+              {translations[lang].chlorophyll}
             </span>
-            <span className="text-xs text-emerald-200/70">{t[lang].lastReading}</span>
+            <span className="text-xs text-emerald-200/70">{translations[lang].lastReading}</span>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-3xl font-bold text-emerald-50">{chlorophyllDisplay}</span>
@@ -508,9 +505,9 @@ function sparklinePath(data: number[]) {
           <div className="flex items-center justify-between text-sm text-emerald-100/80">
             <span className="flex items-center gap-2 text-emerald-100 font-medium">
               <Waves className="h-4 w-4" />
-              {t[lang].moistureSoil}
+              {translations[lang].moistureSoil}
             </span>
-            <span className="text-xs text-emerald-200/70">{t[lang].lastReading}</span>
+            <span className="text-xs text-emerald-200/70">{translations[lang].lastReading}</span>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-3xl font-bold text-emerald-50">{moistureDisplay}</span>
@@ -533,13 +530,13 @@ function sparklinePath(data: number[]) {
           <div className="flex items-center justify-between text-sm text-emerald-100/80">
             <span className="flex items-center gap-2 text-amber-100 font-medium">
               <ThermometerSun className="h-4 w-4" />
-              {t[lang].temperature}
+              {translations[lang].temperature}
             </span>
-            <span className="text-xs text-emerald-200/70">{t[lang].lastReading}</span>
+            <span className="text-xs text-emerald-200/70">{translations[lang].lastReading}</span>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-3xl font-bold text-amber-50">{temperatureDisplay}</span>
-            {metrics.weather?.latest?.condition && (
+            {metrics?.weather?.latest?.condition && (
               <span className="text-xs text-emerald-100/80">{metrics.weather.latest.condition}</span>
             )}
           </div>
@@ -568,7 +565,7 @@ function sparklinePath(data: number[]) {
               </div>
             </div>
             <div className="text-right">
-              <p className="text-xs text-emerald-200/80">{t[lang].lastReading}</p>
+              <p className="text-xs text-emerald-200/80">{translations[lang].lastReading}</p>
               <p className="text-sm font-medium text-emerald-50">{lastReadingDisplay}</p>
             </div>
           </div>
@@ -686,9 +683,9 @@ function sparklinePath(data: number[]) {
             </div>
             <div className="mt-3 flex items-center justify-between px-4 pb-4">
               <div className="flex items-center gap-3 text-xs text-emerald-100/80">
-                <span>{t[lang].legendLow}</span>
+                <span>{translations[lang].legendLow}</span>
                 <div className={`h-2 w-36 rounded-full bg-gradient-to-r ${legendGradientClass}`} />
-                <span>{t[lang].legendHigh}</span>
+                <span>{translations[lang].legendHigh}</span>
               </div>
               <div className="text-right">
                 {selectedEntry?.date ? (
@@ -696,8 +693,7 @@ function sparklinePath(data: number[]) {
                     {formatDateTimeLocale(
                       selectedEntry.date,
                       lang === "ar" ? "ar-EG" : "en-US",
-                      { dateStyle: "medium" },
-                      selectedEntry.date,
+                      { dateStyle: "medium" }
                     )}
                   </span>
                 ) : (
