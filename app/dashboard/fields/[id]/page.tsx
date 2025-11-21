@@ -406,7 +406,7 @@ export default function FieldDetailsPage() {
 
         <Card className="p-4 bg-gradient-to-br from-emerald-900/80 via-emerald-900/70 to-amber-900/60 border border-emerald-800/60 shadow-sm">
           <p className="text-xs text-emerald-100/80">{lang === "ar" ? "التربة" : "Soil"}</p>
-          <p className="text-lg font-semibold text-emerald-50">{displaySoilType}</p>
+          <p className="text-lg font-semibold text-emerald-50">{soilLabel ? soilLabel[lang] : field.soil_type || "--"}</p>
           <p className="text-xs text-emerald-100/70 mt-1">
             {lang === "ar" ? "آخر قراءة" : "Last"}: {lastReadingDisplay}
           </p>
