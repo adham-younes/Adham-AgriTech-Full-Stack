@@ -146,16 +146,21 @@ export default function FieldsPage() {
   const visibleFields = filterCritical ? decoratedFields.filter((f) => f.critical) : decoratedFields
 
   return (
-    <div className="space-y-8 p-6 sm:p-8 bg-gray-950 min-h-screen">
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <div className="space-y-6 min-h-screen">
+      {/* Header */}
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-3xl font-bold sm:text-4xl text-green-400">{t[lang].title}</h1>
-          <p className="text-green-300/80">{t[lang].subtitle}</p>
+          <h1 className="text-3xl font-bold bg-gradient-to-r from-emerald-400 to-amber-400 bg-clip-text text-transparent">
+            {t[lang].title}
+          </h1>
+          <p className="text-gray-400 mt-2">
+            {t[lang].subtitle}
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
-            className="gap-2 border-green-500/30 text-green-400 hover:bg-green-500/10 hover:border-green-500/50"
+            className="gap-2 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10 hover:border-emerald-500/50"
             onClick={() => {
               const next = lang === "ar" ? "en" : "ar"
               setLang(next)
@@ -165,29 +170,29 @@ export default function FieldsPage() {
             {lang === "ar" ? "EN" : "ع"}
           </Button>
           <Link href="/dashboard/fields/new">
-            <Button className="gap-2 bg-green-600 hover:bg-green-700 text-white border-green-500">
-              <Plus className="h-4 w-4" />
+            <Button className="gap-2 bg-emerald-600 hover:bg-emerald-700">
+              <Plus className="h-4 w-4 mr-2" />
               {t[lang].addField}
             </Button>
           </Link>
         </div>
-      </header>
+      </div>
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-8 w-8 animate-spin text-green-500" />
+          <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
         </div>
       ) : visibleFields.length === 0 ? (
-        <Card className="p-12 text-center bg-gray-900 border-green-500/20">
+        <Card className="p-12 text-center">
           <div className="mx-auto max-w-md space-y-4">
-            <div className="mx-auto h-16 w-16 rounded-full bg-green-500/10 flex items-center justify-center border border-green-500/30">
-              <MapPin className="h-8 w-8 text-green-400" />
+            <div className="mx-auto h-16 w-16 rounded-full bg-emerald-500/10 flex items-center justify-center border border-emerald-500/30">
+              <MapPin className="h-8 w-8 text-emerald-400" />
             </div>
-            <h3 className="text-2xl font-bold text-green-400">{t[lang].noFields}</h3>
-            <p className="text-green-300/70">{t[lang].noFieldsDesc}</p>
+            <h3 className="text-2xl font-bold text-gray-300">{t[lang].noFields}</h3>
+            <p className="text-gray-400">{t[lang].noFieldsDesc}</p>
             <Link href="/dashboard/fields/new">
-              <Button className="gap-2 bg-green-600 hover:bg-green-700 text-white border-green-500">
-                <Plus className="h-4 w-4" />
+              <Button className="gap-2 bg-emerald-600 hover:bg-emerald-700">
+                <Plus className="h-4 w-4 mr-2" />
                 {t[lang].addField}
               </Button>
             </Link>
