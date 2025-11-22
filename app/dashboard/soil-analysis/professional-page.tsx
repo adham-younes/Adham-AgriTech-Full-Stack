@@ -332,7 +332,7 @@ export default function ProfessionalSoilAnalysisPage() {
             const recommendations = getRecommendations(analysis)
 
             return (
-              <Card key={analysis.id} className={`overflow-hidden border-2 ${healthStatus.borderColor} bg-white/95 backdrop-blur-sm`}>
+              <Card key={analysis.id} className={`overflow-hidden border-2 ${healthStatus.borderColor} bg-gray-900/95 backdrop-blur-sm`}>
                 {/* Health Status Header */}
                 <div className={`h-3 ${healthStatus.color}`} />
                 

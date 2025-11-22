@@ -169,7 +169,7 @@ export function AdvancedSatelliteDashboard() {
     formatDateTimeSafe(value, "en-US", { dateStyle: "medium", timeStyle: "short" }, new Date(value).toISOString())
 
   return (
-    <div className="p-6 bg-white/5 border border-white/10 rounded-2xl shadow-xl space-y-6">
+    <div className="p-6 bg-gray-900/90 border border-green-500/20 rounded-2xl shadow-xl space-y-6">
       <header>
         <h2 className="text-2xl font-bold mb-1">🌾 Advanced Farm Analytics</h2>
         <p className="text-sm text-muted-foreground">

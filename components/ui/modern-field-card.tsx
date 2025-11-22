@@ -152,7 +152,7 @@ export function ModernFieldCard({
   const alertCount = getAlertCount()
 
   return (
-    <Card className="overflow-hidden hover:shadow-lg transition-all duration-300 border-0 bg-white/80 backdrop-blur-sm">
+    <Card className="overflow-hidden hover:shadow-lg transition-all duration-300 border-0 bg-gray-900/90 backdrop-blur-sm">
       {/* Header with gradient background */}
       <div className={`h-2 ${healthStatus.color}`} />
       
