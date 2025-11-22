@@ -52,30 +52,52 @@ export function SoilCropAnalytics({ fieldId }: SoilCropAnalyticsProps) {
 
     if (!data) return null
 
+    const getHealthColor = (score: number) => {
+        if (score >= 75) return { text: "text-emerald-400", bg: "bg-emerald-400/10", border: "border-emerald-400/20" }
+        if (score >= 50) return { text: "text-yellow-400", bg: "bg-yellow-400/10", border: "border-yellow-400/20" }
+        return { text: "text-red-400", bg: "bg-red-400/10", border: "border-red-400/20" }
+    }
+
+    const getNdviColor = (ndvi: number) => {
+        if (ndvi >= 0.6) return { text: "text-primary", bg: "bg-primary/10", border: "border-primary/20" }
+        if (ndvi >= 0.3) return { text: "text-yellow-400", bg: "bg-yellow-400/10", border: "border-yellow-400/20" }
+        return { text: "text-red-400", bg: "bg-red-400/10", border: "border-red-400/20" }
+    }
+
+    const getMoistureColor = (moisture: number) => {
+        if (moisture >= 60) return { text: "text-blue-400", bg: "bg-blue-400/10", border: "border-blue-400/20" }
+        if (moisture >= 30) return { text: "text-yellow-400", bg: "bg-yellow-400/10", border: "border-yellow-400/20" }
+        return { text: "text-red-400", bg: "bg-red-400/10", border: "border-red-400/20" }
+    }
+
+    const healthStyle = getHealthColor(data.healthScore)
+    const ndviStyle = getNdviColor(data.ndvi)
+    const moistureStyle = getMoistureColor(data.moisture)
+
     const metrics = [
         {
             label: t("analytics.health_score"),
             value: `${data.healthScore}%`,
             icon: Activity,
-            color: "text-emerald-400",
-            bg: "bg-emerald-400/10",
-            border: "border-emerald-400/20",
+            color: healthStyle.text,
+            bg: healthStyle.bg,
+            border: healthStyle.border,
         },
         {
             label: t("analytics.ndvi"),
             value: data.ndvi.toFixed(2),
             icon: Sprout,
-            color: "text-green-400",
-            bg: "bg-green-400/10",
-            border: "border-green-400/20",
+            color: ndviStyle.text,
+            bg: ndviStyle.bg,
+            border: ndviStyle.border,
         },
         {
             label: t("analytics.moisture"),
             value: `${data.moisture}%`,
             icon: Droplets,
-            color: "text-blue-400",
-            bg: "bg-blue-400/10",
-            border: "border-blue-400/20",
+            color: moistureStyle.text,
+            bg: moistureStyle.bg,
+            border: moistureStyle.border,
         },
         {
             label: t("analytics.temperature"),

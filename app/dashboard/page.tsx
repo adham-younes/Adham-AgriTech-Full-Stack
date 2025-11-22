@@ -642,15 +642,15 @@ function StatsCard({
   trendPositive?: boolean
 }) {
   return (
-    <Card className="bg-white border border-slate-200 shadow-sm hover:shadow-md transition-all duration-200">
+    <Card className="glass-card border-primary/10 hover:border-primary/30 transition-all duration-300 group">
       <CardContent className="p-5">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm font-medium text-slate-600">{title}</p>
-            <p className="text-3xl font-bold mt-2 text-slate-900">{value}</p>
-            {trend && <p className={`text-xs mt-1 ${trendPositive ? "text-emerald-600" : "text-slate-500"}`}>{trend}</p>}
+            <p className="text-sm font-medium text-muted-foreground group-hover:text-primary/80 transition-colors">{title}</p>
+            <p className="text-3xl font-bold mt-2 text-foreground">{value}</p>
+            {trend && <p className={`text-xs mt-1 ${trendPositive ? "text-primary" : "text-muted-foreground"}`}>{trend}</p>}
           </div>
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20 group-hover:scale-110 transition-transform duration-300">
             {icon}
           </div>
         </div>
@@ -671,10 +671,10 @@ function QuickActionButton({
   return (
     <a
       href={href}
-      className="flex items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white p-5 text-center transition-all duration-200 hover:shadow-md"
+      className="flex items-center justify-center gap-3 rounded-xl border border-white/5 bg-card/50 p-5 text-center transition-all duration-200 hover:bg-primary/10 hover:border-primary/30 hover:shadow-lg hover:shadow-primary/5 group"
     >
-      {icon && <span className="text-emerald-600">{icon}</span>}
-      <span className="text-sm font-medium text-slate-800">{title}</span>
+      {icon && <span className="text-primary group-hover:scale-110 transition-transform">{icon}</span>}
+      <span className="text-sm font-medium text-foreground group-hover:text-primary">{title}</span>
     </a>
   )
 }
@@ -709,10 +709,10 @@ function ServiceHealthCard({ services, language }: { services: ServiceHealthSnap
 
   const servicesView = services.map(localiseService)
   return (
-    <Card className="bg-white border border-slate-200 shadow-sm">
+    <Card className="glass-card border-primary/20 shadow-3d">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-slate-900">
-          <ShieldCheck className="h-5 w-5 text-emerald-500" />
+        <CardTitle className="flex items-center gap-2 text-foreground">
+          <ShieldCheck className="h-5 w-5 text-primary" />
           {t.health_title}
         </CardTitle>
       </CardHeader>
@@ -721,11 +721,11 @@ function ServiceHealthCard({ services, language }: { services: ServiceHealthSnap
           {servicesView.map((service) => (
             <div
               key={service.id}
-              className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-2 rounded-xl border border-white/5 bg-card/30 p-4 sm:flex-row sm:items-center sm:justify-between hover:bg-white/5 transition-colors"
             >
               <div className="flex-1">
-                <p className="text-sm font-semibold text-slate-900">{service.label}</p>
-                {service.details && <p className="mt-1 text-xs text-slate-600">{service.details}</p>}
+                <p className="text-sm font-semibold text-foreground">{service.label}</p>
+                {service.details && <p className="mt-1 text-xs text-muted-foreground">{service.details}</p>}
               </div>
               <span className={`inline-flex items-center justify-center rounded-full px-3 py-1 text-xs font-semibold ${statusClasses(service.status)}`}>
                 {statusLabel(service.status, language)}
@@ -741,12 +741,12 @@ function ServiceHealthCard({ services, language }: { services: ServiceHealthSnap
 function statusClasses(status: ServiceHealthStatus) {
   switch (status) {
     case "operational":
-      return "bg-emerald-100 text-emerald-700 border border-emerald-200"
+      return "bg-primary/10 text-primary border border-primary/20"
     case "degraded":
-      return "bg-amber-100 text-amber-700 border border-amber-200"
+      return "bg-yellow-500/10 text-yellow-500 border border-yellow-500/20"
     case "down":
     default:
-      return "bg-rose-100 text-rose-700 border border-rose-200"
+      return "bg-red-500/10 text-red-500 border border-red-500/20"
   }
 }
 

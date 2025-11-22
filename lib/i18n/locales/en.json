@@ -496,9 +496,21 @@
     "hero": {
       "image_alt": "Drone inspecting farmland",
       "stats": {
-        "active": { "label": "Active fields", "value": "2,430", "delta": "+18% this month" },
-        "latest_capture": { "label": "Latest satellite capture", "value": "3h ago", "delta": "EOSDA" },
-        "weather_alerts": { "label": "Weather alerts", "value": "4", "delta": "Wadi El-Natrun • Minya" }
+        "active": {
+          "label": "Active fields",
+          "value": "2,430",
+          "delta": "+18% this month"
+        },
+        "latest_capture": {
+          "label": "Latest satellite capture",
+          "value": "3h ago",
+          "delta": "EOSDA"
+        },
+        "weather_alerts": {
+          "label": "Weather alerts",
+          "value": "4",
+          "delta": "Wadi El-Natrun • Minya"
+        }
       }
     },
     "live": {
@@ -561,10 +573,22 @@
     "title": "Add New Farm",
     "back": "Back",
     "fields": {
-      "name": { "label": "Farm Name", "placeholder": "Enter farm name" },
-      "location": { "label": "Location", "placeholder": "City / Governorate" },
-      "crop": { "label": "Primary Crop", "placeholder": "Corn, Wheat, Palm..." },
-      "area": { "label": "Area (hectares)", "placeholder": "e.g. 12.5" }
+      "name": {
+        "label": "Farm Name",
+        "placeholder": "Enter farm name"
+      },
+      "location": {
+        "label": "Location",
+        "placeholder": "City / Governorate"
+      },
+      "crop": {
+        "label": "Primary Crop",
+        "placeholder": "Corn, Wheat, Palm..."
+      },
+      "area": {
+        "label": "Area (hectares)",
+        "placeholder": "e.g. 12.5"
+      }
     },
     "geo": {
       "heading": "Current coordinates",
@@ -588,5 +612,16 @@
     "alerts": {
       "create_failed": "Error creating farm"
     }
+  },
+  "analytics": {
+    "soil_crop_title": "Soil & Crop Analytics",
+    "health_score": "Health Score",
+    "ndvi": "NDVI",
+    "moisture": "Moisture",
+    "temperature": "Temperature",
+    "last_updated": "Last Updated",
+    "loading": "Loading data...",
+    "error": "Failed to load data",
+    "no_data": "No data available"
   }
 }

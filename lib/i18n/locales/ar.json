@@ -493,9 +493,21 @@
     "hero": {
       "image_alt": "طائرة درون تراقب حقلاً زراعياً",
       "stats": {
-        "active": { "label": "الحقول النشطة", "value": "2,430", "delta": "+18% هذا الشهر" },
-        "latest_capture": { "label": "أحدث صورة فضائية", "value": "منذ 3 ساعات", "delta": "EOSDA" },
-        "weather_alerts": { "label": "تنبيهات الطقس", "value": "4", "delta": "وادي النطرون • المنيا" }
+        "active": {
+          "label": "الحقول النشطة",
+          "value": "2,430",
+          "delta": "+18% هذا الشهر"
+        },
+        "latest_capture": {
+          "label": "أحدث صورة فضائية",
+          "value": "منذ 3 ساعات",
+          "delta": "EOSDA"
+        },
+        "weather_alerts": {
+          "label": "تنبيهات الطقس",
+          "value": "4",
+          "delta": "وادي النطرون • المنيا"
+        }
       }
     },
     "live": {
@@ -558,10 +570,22 @@
     "title": "إضافة مزرعة جديدة",
     "back": "رجوع",
     "fields": {
-      "name": { "label": "اسم المزرعة", "placeholder": "اكتب اسم المزرعة" },
-      "location": { "label": "الموقع", "placeholder": "المدينة / المحافظة" },
-      "crop": { "label": "المحصول الرئيسي", "placeholder": "قمح، ذرة، نخيل..." },
-      "area": { "label": "المساحة (هكتار)", "placeholder": "مثلاً 12.5" }
+      "name": {
+        "label": "اسم المزرعة",
+        "placeholder": "اكتب اسم المزرعة"
+      },
+      "location": {
+        "label": "الموقع",
+        "placeholder": "المدينة / المحافظة"
+      },
+      "crop": {
+        "label": "المحصول الرئيسي",
+        "placeholder": "قمح، ذرة، نخيل..."
+      },
+      "area": {
+        "label": "المساحة (هكتار)",
+        "placeholder": "مثلاً 12.5"
+      }
     },
     "geo": {
       "heading": "الإحداثيات الحالية",
@@ -585,5 +609,16 @@
     "alerts": {
       "create_failed": "حدث خطأ أثناء إنشاء المزرعة"
     }
+  },
+  "analytics": {
+    "soil_crop_title": "تحليلات التربة والمحاصيل",
+    "health_score": "نقاط الصحة",
+    "ndvi": "مؤشر NDVI",
+    "moisture": "الرطوبة",
+    "temperature": "درجة الحرارة",
+    "last_updated": "آخر تحديث",
+    "loading": "جاري تحميل البيانات...",
+    "error": "فشل تحميل البيانات",
+    "no_data": "لا توجد بيانات متاحة"
   }
 }
