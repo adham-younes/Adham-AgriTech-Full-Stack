@@ -153,17 +153,17 @@ export default function SoilAnalysisPage() {
           {analyses.map((analysis) => (
             <Card
               key={analysis.id}
-              className="p-6 border border-slate-200 bg-white shadow-sm"
+              className="glass-card p-6 border-white/10 hover:border-green-500/50 hover:shadow-glow transition-all"
             >
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-lg font-bold text-slate-900">
+                  <h3 className="text-lg font-bold text-green-400">
                     {analysis.fields?.name}
                   </h3>
-                  <p className="text-sm text-slate-600">
+                  <p className="text-sm text-gray-400">
                     {t[lang].farm}: {analysis.fields?.farms?.name}
                   </p>
-                  <p className="text-xs text-slate-500 mt-1">
+                  <p className="text-xs text-gray-500 mt-1">
                     {t[lang].date}:{" "}
                     {formatAnalysisDate(analysis.analysis_date, lang)}
                   </p>

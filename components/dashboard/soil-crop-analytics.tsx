@@ -6,6 +6,13 @@ import { analyticsService, type SoilCropData } from "@/services/analytics"
 import { useTranslation } from "@/lib/i18n/use-language"
 import { Activity, Droplets, Sprout, Thermometer } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { NPKNutrients } from "@/components/dashboard/npk-nutrients"
+import { TrendGraph } from "@/components/charts/trend-graph"
+import { CriticalAlerts } from "@/components/dashboard/critical-alerts"
+import { EnhancedChlorophyllIndex } from "@/components/dashboard/enhanced-chlorophyll-index"
+import { ECSalinityDisplay } from "@/components/dashboard/ec-salinity-display"
+import { IrrigationAutomationAgent } from "@/components/dashboard/irrigation-automation-agent"
+import { YieldPrediction } from "@/components/dashboard/yield-prediction"
 
 interface SoilCropAnalyticsProps {
     fieldId: string
@@ -110,35 +117,83 @@ export function SoilCropAnalytics({ fieldId }: SoilCropAnalyticsProps) {
     ]
 
     return (
-        <Card className="glass-card h-full border-white/10">
-            <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-lg font-semibold text-white">
-                    <Sprout className="h-5 w-5 text-primary" />
-                    {t("analytics.soil_crop_title")}
-                </CardTitle>
-            </CardHeader>
-            <CardContent>
-                <div className="grid grid-cols-2 gap-4">
-                    {metrics.map((metric) => (
-                        <div
-                            key={metric.label}
-                            className={cn(
-                                "flex flex-col gap-2 rounded-xl border p-4 transition-all hover:scale-105",
-                                metric.bg,
-                                metric.border,
-                            )}
-                        >
-                            <div className="flex items-center justify-between">
-                                <metric.icon className={cn("h-5 w-5", metric.color)} />
-                                <span className={cn("text-xs font-medium opacity-70", metric.color)}>
-                                    {metric.label}
-                                </span>
+        <div className="space-y-6">
+            {/* Main Analytics Card */}
+            <Card className="glass-card border-white/10">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-lg font-semibold text-white">
+                        <Sprout className="h-5 w-5 text-primary" />
+                        {t("analytics.soil_crop_title")}
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                    {/* Core Metrics Grid */}
+                    <div className="grid grid-cols-2 gap-4">
+                        {metrics.map((metric) => (
+                            <div
+                                key={metric.label}
+                                className={cn(
+                                    "flex flex-col gap-2 rounded-xl border p-4 transition-all hover:scale-105",
+                                    metric.bg,
+                                    metric.border,
+                                )}
+                            >
+                                <div className="flex items-center justify-between">
+                                    <metric.icon className={cn("h-5 w-5", metric.color)} />
+                                    <span className={cn("text-xs font-medium opacity-70", metric.color)}>
+                                        {metric.label}
+                                    </span>
+                                </div>
+                                <span className="text-2xl font-bold text-white">{metric.value}</span>
                             </div>
-                            <span className="text-2xl font-bold text-white">{metric.value}</span>
-                        </div>
-                    ))}
-                </div>
-            </CardContent>
-        </Card>
+                        ))}
+                    </div>
+
+                    {/* Enhanced Chlorophyll Index (EOSDA Sentinel-2) */}
+                    {data.chlorophyll && (
+                        <EnhancedChlorophyllIndex data={data.chlorophyll} />
+                    )}
+
+                    {/* NPK Nutrients */}
+                    {data.npk && <NPKNutrients data={data.npk} />}
+
+                    {/* EC & Salinity (Sentinel-1 SAR) */}
+                    {data.ecSalinity && (
+                        <ECSalinityDisplay data={data.ecSalinity} />
+                    )}
+
+                    {/* NDVI Trend Graph */}
+                    {data.ndviHistory && data.ndviHistory.length > 0 && (
+                        <TrendGraph
+                            data={data.ndviHistory}
+                            metric="value"
+                            color="#00ff00"
+                            height={120}
+                        />
+                    )}
+
+                    {/* Critical Alerts */}
+                    {data.alerts && data.alerts.length > 0 && (
+                        <CriticalAlerts alerts={data.alerts} />
+                    )}
+                </CardContent>
+            </Card>
+
+            {/* Secondary Row: Irrigation Agent + Yield Prediction */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Irrigation Automation Agent */}
+                {data.irrigationAgent && (
+                    <IrrigationAutomationAgent
+                        readiness={data.irrigationAgent.readiness}
+                        status={data.irrigationAgent.status}
+                    />
+                )}
+
+                {/* Yield Prediction */}
+                {data.yieldPrediction && (
+                    <YieldPrediction data={data.yieldPrediction} />
+                )}
+            </div>
+        </div>
     )
 }

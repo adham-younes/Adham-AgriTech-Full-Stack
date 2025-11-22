@@ -99,6 +99,7 @@
     "next-mdx-remote": "^5.0.0",
     "next-themes": "latest",
     "react": "^18",
+    "react-circular-progressbar": "^2.2.0",
     "react-day-picker": "9.8.0",
     "react-dom": "^18",
     "react-hook-form": "^7.60.0",

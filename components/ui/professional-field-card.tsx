@@ -327,7 +327,7 @@ export function ProfessionalFieldCard({
           <div className="text-center">
             <div className={`relative w-16 h-16 rounded-full ${healthStatus.color} flex items-center justify-center`}>
               <span className="text-xl font-bold text-white">{Math.round(healthScore)}</span>
-              <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-white rounded-full border-2 border-gray-200 flex items-center justify-center">
+              <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-gray-900 rounded-full border-2 border-gray-700 flex items-center justify-center">
                 {alertCount > 0 ? (
                   <AlertTriangle className="h-3 w-3 text-red-500" />
                 ) : (
