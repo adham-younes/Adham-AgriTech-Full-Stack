@@ -22,10 +22,10 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl" className="dark scroll-smooth" suppressHydrationWarning>
       <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover" />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
       </head>
-      <body className="min-h-[100dvh] font-sans antialiased">
+      <body className="min-h-[100dvh] font-sans antialiased pb-[env(safe-area-inset-bottom)]">
         <LanguageProvider>
           <PwaInstallBanner />
           <TopNav />

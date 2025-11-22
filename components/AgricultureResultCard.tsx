@@ -42,7 +42,7 @@ export const AgricultureResultCard: React.FC<AgricultureResultCardProps> = ({ ty
     const confidence = data.confidence || data.severity_level || null
 
     return (
-        <div className="border rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow bg-white dark:bg-gray-800">
+        <div className="border rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow bg-gray-900 dark:bg-gray-800">
             <h3 className="text-lg font-semibold mb-2">{getTitle()}</h3>
             {confidence && (
                 <p className="text-sm text-gray-600 mb-2">
