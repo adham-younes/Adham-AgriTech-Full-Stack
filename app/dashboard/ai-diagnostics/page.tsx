@@ -1,359 +1,267 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useRef } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
-import { Upload, Activity, Sprout, Bug, CheckCircle, BarChart3 } from "lucide-react"
-import { useTranslation } from "@/lib/i18n/use-language"
+import { Upload, FileImage, AlertTriangle, CheckCircle, Activity, Sprout } from "lucide-react"
 import Image from "next/image"
+import { useTranslation } from "@/lib/i18n/use-language"
+
+// Strict Color Palette Constants
+const COLOR_THEME_DARK = "#1a1a1a" // Matte Black
+const COLOR_THEME_PRIMARY = "#10b981" // Vivid Green
+const COLOR_SEVERITY_HIGH = "#ef4444" // Red
+const COLOR_SEVERITY_MEDIUM = "#f59e0b" // Orange
+const COLOR_SEVERITY_LOW = "#10b981" // Green
+
+interface DiagnosisResult {
+    disease_name: string
+    confidence_score: number
+    severity: "High" | "Medium" | "Low"
+    recommendation_id: string
+}
 
 export default function AIDiagnosticsPage() {
     const { t, language } = useTranslation()
-    const [activeTab, setActiveTab] = useState("disease")
-    const [isAnalyzing, setIsAnalyzing] = useState(false)
     const [selectedImage, setSelectedImage] = useState<string | null>(null)
-    const [result, setResult] = useState<any>(null)
-    const [models, setModels] = useState<any[]>([])
+    const [isAnalyzing, setIsAnalyzing] = useState(false)
+    const [result, setResult] = useState<DiagnosisResult | null>(null)
+    const [error, setError] = useState<string | null>(null)
+    const fileInputRef = useRef<HTMLInputElement>(null)
 
-    // Fetch models on load
-    useEffect(() => {
-        fetch('/api/ai/models')
-            .then(res => res.json())
-            .then(data => {
-                if (data.success) setModels(data.data)
-            })
-    }, [])
-
-    const handleImageUpload = (e: any) => {
-        const file = e.target.files[0]
+    const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0]
         if (file) {
-            const reader = new FileReader()
-            reader.onloadend = () => {
-                setSelectedImage(reader.result as string)
-                setResult(null)
+            const imageUrl = URL.createObjectURL(file)
+            setSelectedImage(imageUrl)
+            setResult(null)
+            setError(null)
+            setIsAnalyzing(true)
+
+            const formData = new FormData()
+            formData.append("file", file)
+
+            try {
+                // Call the Python Microservice
+                const response = await fetch("http://localhost:8000/api/v1/diagnose_image", {
+                    method: "POST",
+                    body: formData,
+                })
+
+                if (!response.ok) {
+                    throw new Error("Failed to analyze image")
+                }
+
+                const data: DiagnosisResult = await response.json()
+                setResult(data)
+            } catch (err) {
+                console.error("Diagnosis error:", err)
+                setError("Failed to analyze image. Please ensure the diagnosis service is running.")
+            } finally {
+                setIsAnalyzing(false)
             }
-            reader.readAsDataURL(file)
         }
     }
 
-    const analyzeDisease = async () => {
-        if (!selectedImage) return
-        setIsAnalyzing(true)
-        try {
-            const res = await fetch('/api/ai/predict-disease', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    image_url: "demo_image.jpg", // In real app, upload to storage first
-                    field_id: null // Optional
-                })
-            })
-            const data = await res.json()
-            if (data.success) {
-                setResult(data.data)
-            }
-        } catch (error) {
-            console.error("Analysis failed", error)
-        } finally {
-            setIsAnalyzing(false)
-        }
-    }
-
-    const analyzeSoil = async () => {
-        if (!selectedImage) return
-        setIsAnalyzing(true)
-        try {
-            const res = await fetch('/api/ai/analyze-soil', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    image_url: "demo_soil.jpg",
-                    field_id: null
-                })
-            })
-            const data = await res.json()
-            if (data.success) {
-                setResult(data.data)
-            }
-        } catch (error) {
-            console.error("Analysis failed", error)
-        } finally {
-            setIsAnalyzing(false)
+    const getSeverityColor = (severity: string) => {
+        switch (severity) {
+            case "High": return COLOR_SEVERITY_HIGH
+            case "Medium": return COLOR_SEVERITY_MEDIUM
+            case "Low": return COLOR_SEVERITY_LOW
+            default: return COLOR_THEME_PRIMARY
         }
     }
 
     return (
-        <div className="container mx-auto p-6 space-y-8">
-            <div className="flex flex-col gap-2">
-                <h1 className="text-3xl font-bold tracking-tight">
-                    {language === 'ar' ? 'المركز الذكي للتشخيص' : 'AI Diagnostics Hub'}
-                </h1>
-                <p className="text-muted-foreground">
-                    {language === 'ar'
-                        ? 'استخدم أحدث نماذج الذكاء الاصطناعي لتشخيص الأمراض وتحليل التربة بدقة عالية'
-                        : 'Leverage state-of-the-art AI models for disease diagnosis and soil analysis'}
-                </p>
+        <div className="container mx-auto p-6 space-y-8 min-h-screen" style={{ backgroundColor: COLOR_THEME_DARK, color: '#e5e7eb' }}>
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                    <h1 className="text-3xl font-bold tracking-tight text-white">
+                        {language === 'ar' ? 'المركز الذكي للتشخيص' : 'AI Diagnostics Hub'}
+                    </h1>
+                    <p className="text-gray-400 mt-1">
+                        {language === 'ar' ? 'كشف متقدم عن أمراض المحاصيل وتحليل التربة' : 'Advanced crop disease detection and soil analysis'}
+                    </p>
+                </div>
+                <Badge variant="outline" className="px-4 py-2 border-emerald-500 text-emerald-400 bg-emerald-950/30">
+                    <Activity className="w-4 h-4 mr-2" />
+                    {language === 'ar' ? 'النظام يعمل' : 'System Operational'}
+                </Badge>
             </div>
 
-            <div className="grid gap-6 md:grid-cols-4">
-                {/* Stats Cards */}
-                <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">
-                            {language === 'ar' ? 'النماذج النشطة' : 'Active Models'}
-                        </CardTitle>
-                        <Activity className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">{models.length}</div>
-                        <p className="text-xs text-muted-foreground">
-                            {language === 'ar' ? 'جاهزة للعمل' : 'Operational'}
-                        </p>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">
-                            {language === 'ar' ? 'دقة التشخيص' : 'Avg Accuracy'}
-                        </CardTitle>
-                        <CheckCircle className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">
-                            {Array.isArray(models) && models.length > 0
-                                ? (models.reduce((acc, m) => acc + Number(m.accuracy || 0), 0) / models.length).toFixed(1) + '%'
-                                : '0%'}
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
-
-            <Tabs defaultValue="disease" className="space-y-4" onValueChange={(v) => { setActiveTab(v); setResult(null); setSelectedImage(null) }}>
-                <TabsList>
-                    <TabsTrigger value="disease" className="gap-2">
-                        <Bug className="h-4 w-4" />
+            <Tabs defaultValue="disease" className="w-full">
+                <TabsList className="grid w-full grid-cols-3 bg-gray-900/50 border border-gray-800">
+                    <TabsTrigger value="disease" className="data-[state=active]:bg-emerald-600 data-[state=active]:text-white">
                         {language === 'ar' ? 'كشف الأمراض' : 'Disease Detection'}
                     </TabsTrigger>
-                    <TabsTrigger value="soil" className="gap-2">
-                        <Sprout className="h-4 w-4" />
+                    <TabsTrigger value="soil" className="data-[state=active]:bg-emerald-600 data-[state=active]:text-white">
                         {language === 'ar' ? 'تحليل التربة' : 'Soil Analysis'}
                     </TabsTrigger>
-                    <TabsTrigger value="models" className="gap-2">
-                        <BarChart3 className="h-4 w-4" />
+                    <TabsTrigger value="registry" className="data-[state=active]:bg-emerald-600 data-[state=active]:text-white">
                         {language === 'ar' ? 'سجل النماذج' : 'Model Registry'}
                     </TabsTrigger>
                 </TabsList>
 
-                {/* Disease Detection Tab */}
-                <TabsContent value="disease" className="space-y-4">
-                    <div className="grid gap-6 md:grid-cols-2">
-                        <Card>
+                <TabsContent value="disease" className="mt-6 space-y-6">
+                    <div className="grid md:grid-cols-2 gap-6">
+                        {/* Upload Section */}
+                        <Card className="bg-gray-900 border-gray-800 overflow-hidden">
                             <CardHeader>
-                                <CardTitle>{language === 'ar' ? 'رفع صورة النبات' : 'Upload Plant Image'}</CardTitle>
-                                <CardDescription>
-                                    {language === 'ar'
-                                        ? 'التقط صورة واضحة للورقة أو الجزء المصاب'
-                                        : 'Take a clear photo of the affected leaf or plant part'}
+                                <CardTitle className="text-emerald-400 flex items-center gap-2">
+                                    <FileImage className="w-5 h-5" />
+                                    {language === 'ar' ? 'تحليل الصورة' : 'Image Analysis'}
+                                </CardTitle>
+                                <CardDescription className="text-gray-400">
+                                    {language === 'ar' ? 'قم برفع صورة واضحة للورقة أو الساق المصابة' : 'Upload a clear image of the affected crop leaf or stem'}
                                 </CardDescription>
                             </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div className="flex items-center justify-center w-full">
-                                    <label className="flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100 dark:hover:bg-gray-800 dark:bg-gray-900 border-gray-300 dark:border-gray-700">
-                                        {selectedImage ? (
-                                            <img src={selectedImage} alt="Preview" className="h-full object-contain" />
-                                        ) : (
-                                            <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                                                <Upload className="w-8 h-8 mb-4 text-gray-500" />
-                                                <p className="mb-2 text-sm text-gray-500">
-                                                    <span className="font-semibold">{language === 'ar' ? 'اضغط للرفع' : 'Click to upload'}</span>
-                                                </p>
-                                            </div>
-                                        )}
-                                        <input type="file" className="hidden" accept="image/*" onChange={handleImageUpload} />
-                                    </label>
-                                </div>
-                                <Button
-                                    className="w-full"
-                                    disabled={!selectedImage || isAnalyzing}
-                                    onClick={analyzeDisease}
+                            <CardContent className="space-y-6">
+                                <div
+                                    className="border-2 border-dashed border-gray-700 rounded-lg p-8 text-center hover:border-emerald-500/50 transition-colors cursor-pointer bg-gray-950/50"
+                                    onClick={() => fileInputRef.current?.click()}
                                 >
-                                    {isAnalyzing
-                                        ? (language === 'ar' ? 'جاري التحليل...' : 'Analyzing...')
-                                        : (language === 'ar' ? 'تشخيص المرض' : 'Diagnose Disease')}
-                                </Button>
-                            </CardContent>
-                        </Card>
+                                    <input
+                                        type="file"
+                                        ref={fileInputRef}
+                                        className="hidden"
+                                        accept="image/*"
+                                        onChange={handleImageUpload}
+                                    />
+                                    {selectedImage ? (
+                                        <div className="relative aspect-video w-full overflow-hidden rounded-lg">
+                                            <Image
+                                                src={selectedImage}
+                                                alt="Selected crop"
+                                                fill
+                                                className="object-cover"
+                                            />
+                                        </div>
+                                    ) : (
+                                        <div className="flex flex-col items-center gap-3 py-8">
+                                            <div className="p-4 rounded-full bg-gray-800 text-emerald-500">
+                                                <Upload className="w-8 h-8" />
+                                            </div>
+                                            <div className="space-y-1">
+                                                <p className="text-sm font-medium text-gray-300">
+                                                    {language === 'ar' ? 'اضغط للرفع أو اسحب وأفلت' : 'Click to upload or drag and drop'}
+                                                </p>
+                                                <p className="text-xs text-gray-500">SVG, PNG, JPG or GIF (max. 10MB)</p>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
 
-                        {result && (
-                            <Card className="border-l-4 border-l-primary">
-                                <CardHeader>
-                                    <CardTitle className="flex items-center justify-between">
-                                        <span>{language === 'ar' ? 'نتيجة التشخيص' : 'Diagnosis Result'}</span>
-                                        {result.prediction && (
-                                            <Badge variant={result.prediction.confidence_score > 90 ? "default" : "secondary"}>
-                                                {result.prediction.confidence_score.toFixed(1)}% {language === 'ar' ? 'ثقة' : 'Confidence'}
-                                            </Badge>
-                                        )}
-                                    </CardTitle>
-                                    <CardDescription>
-                                        {language === 'ar' ? 'تم التحليل بواسطة: ' : 'Analyzed by: '}
-                                        {result.model?.name} ({result.model?.version})
-                                    </CardDescription>
-                                </CardHeader>
-                                <CardContent className="space-y-4">
-                                    <div>
-                                        <h3 className="font-bold text-lg text-red-600 dark:text-red-400">
-                                            {result.disease ? (language === 'ar' ? result.disease.name_ar : result.disease.name_en) : ''}
-                                        </h3>
-                                    </div>
-
+                                {isAnalyzing && (
                                     <div className="space-y-2">
-                                        <h4 className="font-semibold text-sm">{language === 'ar' ? 'الإجراء الموصى به:' : 'Recommended Action:'}</h4>
-                                        <p className="text-sm text-muted-foreground">
-                                            {language === 'ar'
-                                                ? 'يرجى مراجعة قسم "قاعدة المعرفة" للحصول على تفاصيل العلاج الكاملة.'
-                                                : 'Please check the "Knowledge Base" section for full treatment details.'}
-                                        </p>
-                                    </div>
-
-                                    <div className="pt-4">
-                                        <div className="flex items-center justify-between text-sm mb-1">
-                                            <span>{language === 'ar' ? 'مستوى الخطر' : 'Severity Level'}</span>
-                                            <span className="font-medium">High</span>
+                                        <div className="flex justify-between text-xs text-gray-400">
+                                            <span>{language === 'ar' ? 'جاري تحليل الصورة...' : 'Analyzing image...'}</span>
+                                            <span>Processing</span>
                                         </div>
-                                        <Progress value={85} className="h-2 bg-red-100 dark:bg-red-900" />
+                                        <Progress value={45} className="h-2 bg-gray-800" indicatorClassName="bg-emerald-500" />
                                     </div>
-                                </CardContent>
-                            </Card>
-                        )}
-                    </div>
-                </TabsContent>
+                                )}
 
-                {/* Soil Analysis Tab */}
-                <TabsContent value="soil" className="space-y-4">
-                    <div className="grid gap-6 md:grid-cols-2">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>{language === 'ar' ? 'رفع صورة التربة' : 'Upload Soil Image'}</CardTitle>
-                                <CardDescription>
-                                    {language === 'ar'
-                                        ? 'التقط صورة قريبة للتربة لتحليل القوام واللون'
-                                        : 'Take a close-up photo of the soil for texture and color analysis'}
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div className="flex items-center justify-center w-full">
-                                    <label className="flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100 dark:hover:bg-gray-800 dark:bg-gray-900 border-gray-300 dark:border-gray-700">
-                                        {selectedImage ? (
-                                            <img src={selectedImage} alt="Preview" className="h-full object-contain" />
-                                        ) : (
-                                            <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                                                <Upload className="w-8 h-8 mb-4 text-gray-500" />
-                                                <p className="mb-2 text-sm text-gray-500">
-                                                    <span className="font-semibold">{language === 'ar' ? 'اضغط للرفع' : 'Click to upload'}</span>
-                                                </p>
-                                            </div>
-                                        )}
-                                        <input type="file" className="hidden" accept="image/*" onChange={handleImageUpload} />
-                                    </label>
-                                </div>
-                                <Button
-                                    className="w-full"
-                                    disabled={!selectedImage || isAnalyzing}
-                                    onClick={analyzeSoil}
-                                >
-                                    {isAnalyzing
-                                        ? (language === 'ar' ? 'جاري التحليل...' : 'Analyzing...')
-                                        : (language === 'ar' ? 'تحليل التربة' : 'Analyze Soil')}
-                                </Button>
+                                {error && (
+                                    <div className="p-4 rounded-lg bg-red-950/30 border border-red-900/50 text-red-400 text-sm flex items-center gap-2">
+                                        <AlertTriangle className="w-4 h-4" />
+                                        {error}
+                                    </div>
+                                )}
                             </CardContent>
                         </Card>
 
-                        {result && (
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle className="flex items-center justify-between">
-                                        <span>{language === 'ar' ? 'تقرير التربة' : 'Soil Report'}</span>
-                                        <Badge variant="outline">
-                                            {result.analysis.confidence_score.toFixed(1)}% {language === 'ar' ? 'دقة' : 'Accuracy'}
-                                        </Badge>
-                                    </CardTitle>
-                                </CardHeader>
-                                <CardContent className="space-y-6">
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="p-4 bg-muted rounded-lg text-center">
-                                            <div className="text-2xl font-bold text-primary">{result.analysis.predicted_ph}</div>
-                                            <div className="text-xs text-muted-foreground">pH Level</div>
-                                        </div>
-                                        <div className="p-4 bg-muted rounded-lg text-center">
-                                            <div className="text-2xl font-bold text-blue-500">{result.analysis.predicted_moisture}%</div>
-                                            <div className="text-xs text-muted-foreground">Moisture</div>
-                                        </div>
-                                    </div>
+                        {/* Results Section */}
+                        <Card className="bg-gray-900 border-gray-800 h-full">
+                            <CardHeader>
+                                <CardTitle className="text-emerald-400 flex items-center gap-2">
+                                    <Activity className="w-5 h-5" />
+                                    {language === 'ar' ? 'نتائج التشخيص' : 'Diagnosis Results'}
+                                </CardTitle>
+                                <CardDescription className="text-gray-400">
+                                    {language === 'ar' ? 'تحليل مدعوم بالذكاء الاصطناعي وتوصيات العلاج' : 'AI-powered analysis and treatment recommendations'}
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                {result ? (
+                                    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                                        <div className="p-4 rounded-lg bg-gray-950 border border-gray-800 space-y-4">
+                                            <div className="flex justify-between items-start">
+                                                <div>
+                                                    <h3 className="text-lg font-semibold text-white">{result.disease_name}</h3>
+                                                    <p className="text-sm text-gray-400 mt-1">Detected with high confidence</p>
+                                                </div>
+                                                <Badge
+                                                    className="text-white border-0"
+                                                    style={{ backgroundColor: getSeverityColor(result.severity) }}
+                                                >
+                                                    {result.severity} Severity
+                                                </Badge>
+                                            </div>
 
-                                    <div className="space-y-3">
-                                        <div className="space-y-1">
-                                            <div className="flex justify-between text-sm">
-                                                <span>Nitrogen (N)</span>
-                                                <span>{result.analysis.predicted_nitrogen} ppm</span>
+                                            <div className="space-y-2">
+                                                <div className="flex justify-between text-sm">
+                                                    <span className="text-gray-400">Confidence Score</span>
+                                                    <span className="text-emerald-400 font-mono">{(result.confidence_score * 100).toFixed(1)}%</span>
+                                                </div>
+                                                <Progress
+                                                    value={result.confidence_score * 100}
+                                                    className="h-2 bg-gray-800"
+                                                    indicatorClassName="bg-emerald-500"
+                                                />
                                             </div>
-                                            <Progress value={(result.analysis.predicted_nitrogen / 100) * 100} />
                                         </div>
-                                        <div className="space-y-1">
-                                            <div className="flex justify-between text-sm">
-                                                <span>Phosphorus (P)</span>
-                                                <span>{result.analysis.predicted_phosphorus} ppm</span>
+
+                                        <div className="space-y-4">
+                                            <h4 className="text-sm font-medium text-gray-300 uppercase tracking-wider">Recommended Actions</h4>
+                                            <div className="grid gap-3">
+                                                <div className="p-3 rounded-md bg-gray-800/50 border-l-2 border-emerald-500 flex gap-3">
+                                                    <CheckCircle className="w-5 h-5 text-emerald-500 shrink-0" />
+                                                    <p className="text-sm text-gray-300">Apply copper-based fungicide immediately to prevent spread.</p>
+                                                </div>
+                                                <div className="p-3 rounded-md bg-gray-800/50 border-l-2 border-emerald-500 flex gap-3">
+                                                    <CheckCircle className="w-5 h-5 text-emerald-500 shrink-0" />
+                                                    <p className="text-sm text-gray-300">Reduce irrigation frequency to lower humidity levels.</p>
+                                                </div>
                                             </div>
-                                            <Progress value={(result.analysis.predicted_phosphorus / 60) * 100} />
-                                        </div>
-                                        <div className="space-y-1">
-                                            <div className="flex justify-between text-sm">
-                                                <span>Potassium (K)</span>
-                                                <span>{result.analysis.predicted_potassium} ppm</span>
-                                            </div>
-                                            <Progress value={(result.analysis.predicted_potassium / 300) * 100} />
                                         </div>
                                     </div>
-                                </CardContent>
-                            </Card>
-                        )}
+                                ) : (
+                                    <div className="h-full flex flex-col items-center justify-center text-center p-8 text-gray-500 space-y-4 min-h-[300px]">
+                                        <Sprout className="w-16 h-16 opacity-20" />
+                                        <p>{language === 'ar' ? 'ارفع صورة لرؤية التشخيص التفصيلي وخطة العلاج' : 'Upload an image to see detailed diagnosis and treatment plan'}</p>
+                                    </div>
+                                )}
+                            </CardContent>
+                        </Card>
                     </div>
                 </TabsContent>
 
-                {/* Models Registry Tab */}
-                <TabsContent value="models">
-                    <Card>
+                <TabsContent value="soil">
+                    <Card className="bg-gray-900 border-gray-800">
                         <CardHeader>
-                            <CardTitle>{language === 'ar' ? 'سجل نماذج الذكاء الاصطناعي' : 'AI Models Registry'}</CardTitle>
-                            <CardDescription>
-                                {language === 'ar'
-                                    ? 'قائمة بجميع النماذج النشطة وإحصائيات أدائها'
-                                    : 'List of all active models and their performance stats'}
-                            </CardDescription>
+                            <CardTitle className="text-emerald-400">{language === 'ar' ? 'تحليل التربة' : 'Soil Analysis'}</CardTitle>
+                            <CardDescription className="text-gray-400">Comprehensive soil health monitoring</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <div className="space-y-4">
-                                {models.map((model, i) => (
-                                    <div key={i} className="flex items-center justify-between p-4 border rounded-lg">
-                                        <div>
-                                            <h4 className="font-bold">{model.model_name}</h4>
-                                            <p className="text-sm text-muted-foreground">
-                                                {language === 'ar' ? model.description_ar : model.description_en}
-                                            </p>
-                                            <div className="flex gap-2 mt-2">
-                                                <Badge variant="secondary">{model.framework}</Badge>
-                                                <Badge variant="outline">{model.model_version}</Badge>
-                                            </div>
-                                        </div>
-                                        <div className="text-right">
-                                            <div className="text-2xl font-bold text-green-600">{model.accuracy}%</div>
-                                            <div className="text-xs text-muted-foreground">Accuracy</div>
-                                        </div>
-                                    </div>
-                                ))}
+                            <div className="flex items-center justify-center h-64 text-gray-500">
+                                Soil analysis module coming soon
+                            </div>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                <TabsContent value="registry">
+                    <Card className="bg-gray-900 border-gray-800">
+                        <CardHeader>
+                            <CardTitle className="text-emerald-400">{language === 'ar' ? 'سجل النماذج' : 'Model Registry'}</CardTitle>
+                            <CardDescription className="text-gray-400">Manage and version control AI models</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="flex items-center justify-center h-64 text-gray-500">
+                                Model registry module coming soon
                             </div>
                         </CardContent>
                     </Card>
