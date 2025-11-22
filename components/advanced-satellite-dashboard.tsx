@@ -5,8 +5,61 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import sentinelHubService from "@/services/sentinelHubService"
 import { eosdaPublicConfig } from "@/lib/config/eosda"
 import { formatDateSafe, formatDateTimeSafe } from "@/lib/utils/date-safe"
+import { fetchEOSDANDVI as fetchEOSDANDVIOriginal } from "@/lib/services/eosda"
 
-type TabKey = "satellite" | "ndvi" | "analysis"
+// Add this new function for the dashboard
+async function fetchEOSDANDVIForDashboard(params: {
+  lat: number
+  lng: number
+  startDate: string
+  endDate: string
+}): Promise<EosdaData> {
+  try {
+    const result = await fetchEOSDANDVIOriginal({
+      center: { latitude: params.lat, longitude: params.lng },
+      startDate: new Date(params.startDate),
+      endDate: new Date(params.endDate)
+    })
+
+    return {
+      imageUrl: result.url || '/tile.png',
+      date: result.date,
+      analysis: {
+        ndvi: result.ndvi_value,
+        evi: result.ndvi_value * 0.85, // Approximate EVI from NDVI
+        healthStatus: result.ndvi_value > 0.6 ? 'Good' : result.ndvi_value > 0.4 ? 'Moderate' : 'Poor',
+        recommendations: [
+          result.ndvi_value > 0.6 
+            ? 'Vegetation health is good. Continue current practices.'
+            : 'Consider reviewing irrigation and nutrient management.',
+          'Monitor for changes in the coming weeks.',
+          'Use satellite imagery to track progress.'
+        ]
+      },
+      source: result.source === 'synthetic' ? 'synthetic' : 'eosda'
+    }
+  } catch (error) {
+    // Fallback synthetic data
+    const ndvi = 0.45 + Math.random() * 0.3
+    return {
+      imageUrl: '/tile.png',
+      date: new Date().toISOString(),
+      analysis: {
+        ndvi,
+        evi: ndvi * 0.85,
+        healthStatus: ndvi > 0.6 ? 'Good' : ndvi > 0.4 ? 'Moderate' : 'Poor',
+        recommendations: [
+          'Using synthetic data - EOSDA service unavailable.',
+          'Check API configuration and network connectivity.',
+          'Consider enabling EOSDA integration for real data.'
+        ]
+      },
+      source: 'synthetic'
+    }
+  }
+}
+
+type TabKey = "satellite" | "ndvi" | "analysis" | "eosda"
 
 type TimeSeriesImage = {
   date: string
@@ -23,6 +76,18 @@ type NdviAnalysis = {
     moderate: number
     poor: number
   }
+}
+
+type EosdaData = {
+  imageUrl: string
+  date: string
+  analysis: {
+    ndvi: number
+    evi: number
+    healthStatus: string
+    recommendations: string[]
+  }
+  source: 'eosda' | 'synthetic'
 }
 
 type NdviState = {
@@ -47,6 +112,7 @@ export function AdvancedSatelliteDashboard() {
   const [activeTab, setActiveTab] = useState<TabKey>("satellite")
   const [images, setImages] = useState<TimeSeriesImage[]>([])
   const [ndviData, setNdviData] = useState<NdviState | null>(null)
+  const [eosdaData, setEosdaData] = useState<EosdaData | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [farmData, setFarmData] = useState(DEFAULT_FARM)
@@ -152,6 +218,27 @@ export function AdvancedSatelliteDashboard() {
     }
   }, [bounds, dateRange.end, ndviData?.imageUrl])
 
+  const fetchEOSDAData = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+
+    try {
+      const result = await fetchEOSDANDVIForDashboard({
+        lat: farmData.coordinates.lat,
+        lng: farmData.coordinates.lng,
+        startDate: dateRange.start,
+        endDate: dateRange.end
+      })
+
+      setEosdaData(result)
+    } catch (err: any) {
+      setError(err?.message ?? "Unable to fetch EOSDA data")
+      setEosdaData(null)
+    } finally {
+      setLoading(false)
+    }
+  }, [farmData.coordinates, dateRange])
+
   useEffect(() => {
     void fetchTimeSeries()
   }, [fetchTimeSeries])
@@ -255,6 +342,7 @@ export function AdvancedSatelliteDashboard() {
           [
             { key: "satellite", label: "🛰️ Satellite Images" },
             { key: "ndvi", label: "📊 NDVI Analysis" },
+            { key: "eosda", label: "🌿 EOSDA Data" },
             { key: "analysis", label: "🌾 Crop Health" },
           ] as const
         ).map((tab) => (
@@ -338,6 +426,64 @@ export function AdvancedSatelliteDashboard() {
               </ul>
             </div>
           </div>
+        </div>
+      )}
+
+      {activeTab === "eosda" && (
+        <div className="space-y-4">
+          <button
+            onClick={() => void fetchEOSDAData()}
+            disabled={loading}
+            className="rounded-lg bg-green-500/80 px-4 py-2 text-white hover:bg-green-500 disabled:bg-gray-500"
+          >
+            🌿 Fetch EOSDA Data
+          </button>
+
+          {eosdaData ? (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div>
+                <h3 className="text-lg font-semibold mb-2">EOSDA Satellite Analysis</h3>
+                <div className="rounded-xl bg-green-500/10 border border-green-500/30 p-4">
+                  <p className="text-sm text-muted-foreground">Data Source</p>
+                  <p className="text-xl font-semibold text-green-200 capitalize">{eosdaData.source}</p>
+                </div>
+                {eosdaData.imageUrl && (
+                  <img
+                    src={eosdaData.imageUrl}
+                    alt={`EOSDA satellite analysis for ${farmData.name}`}
+                    className="mt-4 rounded-xl border border-white/10 w-full"
+                  />
+                )}
+                <p className="mt-2 text-xs text-muted-foreground">Analysis Date: {describeImageDate(eosdaData.date)}</p>
+              </div>
+              <div className="space-y-4">
+                <div className="rounded-xl bg-blue-500/10 border border-blue-500/30 p-4">
+                  <p className="text-sm text-muted-foreground">NDVI Value</p>
+                  <p className="text-3xl font-bold text-blue-200">{eosdaData.analysis.ndvi.toFixed(3)}</p>
+                </div>
+                <div className="rounded-xl bg-purple-500/10 border border-purple-500/30 p-4">
+                  <p className="text-sm text-muted-foreground">EVI Value</p>
+                  <p className="text-3xl font-bold text-purple-200">{eosdaData.analysis.evi.toFixed(3)}</p>
+                </div>
+                <div className="rounded-xl bg-green-500/10 border border-green-500/30 p-4">
+                  <p className="text-sm text-muted-foreground">Health Status</p>
+                  <p className="text-xl font-semibold text-green-200">{eosdaData.analysis.healthStatus}</p>
+                </div>
+                <div className="rounded-xl bg-yellow-500/10 border border-yellow-500/30 p-4">
+                  <p className="text-sm font-semibold mb-2">EOSDA Recommendations</p>
+                  <ul className="space-y-1 text-sm text-muted-foreground">
+                    {eosdaData.analysis.recommendations.map((rec) => (
+                      <li key={rec}>• {rec}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <p className="text-center py-8 text-muted-foreground">
+              Click "Fetch EOSDA Data" to retrieve satellite analysis from EOSDA service.
+            </p>
+          )}
         </div>
       )}
 

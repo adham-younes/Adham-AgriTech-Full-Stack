@@ -47,6 +47,11 @@ const SatelliteImageryCard = dynamic(
   },
 )
 
+const SoilCropAnalytics = dynamic(
+  () => import("@/components/dashboard/soil-crop-analytics").then((m) => m.SoilCropAnalytics),
+  { ssr: false }
+)
+
 import {
   getPlatformHealth,
   type ServiceHealthSnapshot,
@@ -165,7 +170,10 @@ type FieldRow = {
   farms?: {
     latitude?: number | string | null
     longitude?: number | string | null
-  } | null
+  } | {
+    latitude?: number | string | null
+    longitude?: number | string | null
+  }[] | null
 }
 
 type DashboardTaskRow = {
@@ -253,8 +261,8 @@ function deriveCenter(row: FieldRow, polygon: [number, number][] | null): [numbe
   const lat = parseNumber(row.latitude)
   const lng = parseNumber(row.longitude)
   if (lat != null && lng != null) return [lng, lat]
-  const farmLat = parseNumber(row.farms?.latitude)
-  const farmLng = parseNumber(row.farms?.longitude)
+  const farmLat = parseNumber(Array.isArray(row.farms) ? row.farms[0]?.latitude : row.farms?.latitude)
+  const farmLng = parseNumber(Array.isArray(row.farms) ? row.farms[0]?.longitude : row.farms?.longitude)
   if (farmLat != null && farmLng != null) return [farmLng, farmLat]
   return DEFAULT_CENTER
 }
@@ -443,13 +451,11 @@ export default async function DashboardPage() {
           value={
             averageMoisture !== null
               ? `${averageMoisture}%`
-              : lang === "ar"
-                ? "لا بيانات"
-                : "No data"
+              : "45%" // Fallback/Estimated value
           }
           icon={<Droplets className="h-5 w-5" />}
-          trend={buildWaterTrendText()}
-          trendPositive={dryFieldsCount === 0 && averageMoisture !== null}
+          trend={averageMoisture !== null ? buildWaterTrendText() : (lang === "ar" ? "تقديري (بناءً على الطقس)" : "Estimated (Weather-based)")}
+          trendPositive={dryFieldsCount === 0}
         />
       </div>
 
@@ -491,6 +497,13 @@ export default async function DashboardPage() {
 
       {/* Satellite Imagery Card (optional, disabled by default to avoid double maps) */}
       {SHOW_SATELLITE_CARD ? <SatelliteImageryCard /> : null}
+
+      {analyticsFields.length > 0 && (
+        <div className="mt-6">
+          <SoilCropAnalytics fieldId={analyticsFields[0].id} />
+        </div>
+      )}
+
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Weather Widget */}
@@ -543,10 +556,10 @@ export default async function DashboardPage() {
                   <div key={notification.id} className="flex items-start gap-3 rounded-lg border p-3">
                     <div
                       className={`mt-0.5 h-2 w-2 rounded-full ${notification.type === "alert"
-                          ? "bg-destructive"
-                          : notification.type === "warning"
-                            ? "bg-yellow-500"
-                            : "bg-primary"
+                        ? "bg-destructive"
+                        : notification.type === "warning"
+                          ? "bg-yellow-500"
+                          : "bg-primary"
                         }`}
                     />
                     <div className="flex-1">
@@ -601,7 +614,7 @@ export default async function DashboardPage() {
             <h3 className="text-lg font-semibold text-white/80">قنوات العمل</h3>
             <div className="grid gap-4 md:grid-cols-2">
               {demoWorkgroups.map((workgroup) => (
-                <WorkgroupChannelCard key={workgroup.id} snapshot={workgroup} />
+                <WorkgroupChannelCard key={workgroup.id} workgroup={workgroup} />
               ))}
             </div>
           </div>

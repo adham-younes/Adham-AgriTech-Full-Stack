@@ -614,6 +614,17 @@ export default function AIAssistantPage() {
                   <Upload className="h-4 w-4" />
                   {addImageLabel}
                 </Button>
+                <Button
+                  type="button"
+                  variant="default"
+                  size="sm"
+                  className="gap-2 w-full sm:w-auto justify-center bg-primary text-primary-foreground hover:bg-primary/90"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={attachments.length >= MAX_ATTACHMENTS || isLoading}
+                >
+                  <Leaf className="h-4 w-4" />
+                  {isArabic ? 'فحص المحصول' : 'Scan Crop'}
+                </Button>
               </div>
 
               {attachments.length > 0 && (

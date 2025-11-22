@@ -60,12 +60,14 @@ function RecenterOnChange({ center }: { center: [number, number] }) {
   return null
 }
 
-delete (L.Icon.Default.prototype as any)._getIconUrl
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png",
-  iconUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png",
-  shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png",
-})
+if (typeof window !== 'undefined') {
+  delete (L.Icon.Default.prototype as any)._getIconUrl
+  L.Icon.Default.mergeOptions({
+    iconRetinaUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png",
+    iconUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png",
+    shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png",
+  })
+}
 
 interface SatelliteMapProps {
   latitude?: number | null
@@ -101,12 +103,12 @@ export function SatelliteMap({
   const initialProvider: SatelliteProvider = MAPBOX_TILE_URL
     ? "mapbox"
     : (EOSDA_TILE_URL
-        ? "eosda"
-        : (ESRI_TILE_URL
-            ? "esri"
-            : (MAPTILER_TILE_URL
-                ? "maptiler"
-                : "sentinel")))
+      ? "eosda"
+      : (ESRI_TILE_URL
+        ? "esri"
+        : (MAPTILER_TILE_URL
+          ? "maptiler"
+          : "sentinel")))
   const [satelliteProvider, setSatelliteProvider] = useState<SatelliteProvider>(initialProvider)
   const [geoStatus, setGeoStatus] = useState<"idle" | "locating" | "error">("idle")
   const [geoError, setGeoError] = useState<string | null>(null)
@@ -166,9 +168,8 @@ export function SatelliteMap({
                 if (!TileSources[provider].url) return
                 setSatelliteProvider(provider)
               }}
-              className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-                provider === satelliteProvider ? "border-emerald-400 text-emerald-300" : "border-white/30 text-white/70"
-              }`}
+              className={`rounded-full border px-3 py-1 text-xs font-medium transition ${provider === satelliteProvider ? "border-emerald-400 text-emerald-300" : "border-white/30 text-white/70"
+                }`}
               aria-pressed={provider === satelliteProvider}
             >
               {provider === "mapbox"

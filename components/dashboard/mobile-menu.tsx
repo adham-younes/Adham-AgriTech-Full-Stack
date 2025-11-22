@@ -77,7 +77,7 @@ export function MobileMenu({ user, profile }: MobileMenuProps) {
       {/* Mobile Menu */}
       <div
         className={cn(
-          "fixed right-0 top-16 z-50 h-[calc(100vh-4rem)] w-64 border-l border-sidebar-border bg-sidebar overflow-y-auto transition-transform duration-300 md:hidden",
+          "fixed right-0 top-16 z-50 h-[calc(100dvh-4rem)] w-64 border-l border-sidebar-border bg-sidebar overflow-y-auto transition-transform duration-300 md:hidden pb-safe",
           isOpen ? "translate-x-0" : "translate-x-full",
         )}
       >
