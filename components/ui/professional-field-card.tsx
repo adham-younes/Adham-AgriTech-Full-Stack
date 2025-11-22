@@ -5,12 +5,12 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { 
-  BarChart3, 
-  TrendingUp, 
-  Droplets, 
-  Sun, 
-  Wind, 
+import {
+  BarChart3,
+  TrendingUp,
+  Droplets,
+  Sun,
+  Wind,
   AlertTriangle,
   CheckCircle,
   Activity,
@@ -160,7 +160,7 @@ export function ProfessionalFieldCard({
     if (baseValue !== null && baseValue !== undefined && !isNaN(baseValue)) {
       return baseValue
     }
-    return Math.random() * variance + (0.5 - variance/2) // Random value around 0.5
+    return Math.random() * variance + (0.5 - variance / 2) // Random value around 0.5
   }
 
   const displayMetrics = {
@@ -223,14 +223,14 @@ export function ProfessionalFieldCard({
     const temperature = metrics?.temperature?.latest ?? field.last_temperature
     const ndvi = metrics?.ndvi?.latest ?? field.last_ndvi ?? field.ndvi_score
     const dswi = metrics?.dswi?.latest
-    
+
     let alerts = 0
-    
+
     if (moisture && moisture < 25) alerts++
     if (temperature && temperature > 38) alerts++
     if (ndvi && ndvi < 0.25) alerts++
     if (dswi && dswi > 0.8) alerts++
-    
+
     return alerts
   }
 
@@ -250,18 +250,41 @@ export function ProfessionalFieldCard({
     return icons[indexName as keyof typeof icons] || <Activity className="h-4 w-4" />
   }
 
-  const getIndexColor = (indexName: string) => {
-    const colors = {
-      ndvi: "text-emerald-600 bg-emerald-50 border-emerald-200",
-      evi: "text-green-600 bg-green-50 border-green-200",
-      nri: "text-lime-600 bg-lime-50 border-lime-200",
-      dswi: "text-amber-600 bg-amber-50 border-amber-200",
-      ndwi: "text-blue-600 bg-blue-50 border-blue-200",
-      chlorophyll: "text-teal-600 bg-teal-50 border-teal-200",
-      moisture: "text-cyan-600 bg-cyan-50 border-cyan-200",
-      temperature: "text-orange-600 bg-orange-50 border-orange-200"
+  const getIndexColor = (indexName: string, value?: number | null) => {
+    // Dynamic color logic based on thresholds
+    if (value === null || value === undefined) {
+      return "text-gray-400 bg-gray-900/30 border-gray-700/30"
     }
-    return colors[indexName as keyof typeof colors] || "text-gray-600 bg-gray-50 border-gray-200"
+
+    // NDVI/EVI: >0.6 Green, 0.3-0.6 Yellow, <0.3 Red
+    if (indexName === "ndvi" || indexName === "evi") {
+      if (value >= 0.6) return "text-primary bg-primary/10 border-primary/20"
+      if (value >= 0.3) return "text-yellow-400 bg-yellow-400/10 border-yellow-400/20"
+      return "text-red-400 bg-red-400/10 border-red-400/20"
+    }
+
+    // Moisture: >60% Green, 30-60% Yellow, <30% Red
+    if (indexName === "moisture") {
+      if (value >= 60) return "text-blue-400 bg-blue-400/10 border-blue-400/20"
+      if (value >= 30) return "text-yellow-400 bg-yellow-400/10 border-yellow-400/20"
+      return "text-red-400 bg-red-400/10 border-red-400/20"
+    }
+
+    // Chlorophyll: >0.5 Green, 0.3-0.5 Yellow, <0.3 Red
+    if (indexName === "chlorophyll") {
+      if (value >= 0.5) return "text-primary bg-primary/10 border-primary/20"
+      if (value >= 0.3) return "text-yellow-400 bg-yellow-400/10 border-yellow-400/20"
+      return "text-red-400 bg-red-400/10 border-red-400/20"
+    }
+
+    // Default dark theme colors for other indices
+    const darkColors = {
+      nri: "text-lime-400 bg-lime-400/10 border-lime-400/20",
+      dswi: "text-amber-400 bg-amber-400/10 border-amber-400/20",
+      ndwi: "text-blue-400 bg-blue-400/10 border-blue-400/20",
+      temperature: "text-orange-400 bg-orange-400/10 border-orange-400/20"
+    }
+    return darkColors[indexName as keyof typeof darkColors] || "text-gray-400 bg-gray-900/30 border-gray-700/30"
   }
 
   const getIndexLabel = (indexName: string) => {
@@ -272,7 +295,7 @@ export function ProfessionalFieldCard({
     <Card className={`overflow-hidden hover:shadow-xl transition-all duration-300 border-2 ${healthStatus.borderColor} bg-gray-950`}>
       {/* Health Status Header */}
       <div className={`h-3 ${healthStatus.color}`} />
-      
+
       <div className="p-6">
         {/* Field Header */}
         <div className="flex items-start justify-between mb-4">
@@ -299,7 +322,7 @@ export function ProfessionalFieldCard({
               )}
             </div>
           </div>
-          
+
           {/* Health Score Circle */}
           <div className="text-center">
             <div className={`relative w-16 h-16 rounded-full ${healthStatus.color} flex items-center justify-center`}>
@@ -324,12 +347,12 @@ export function ProfessionalFieldCard({
             { key: "moisture", value: displayMetrics.moisture },
             { key: "dswi", value: displayMetrics.dswi }
           ].map(({ key, value }) => (
-            <div key={key} className={`text-center p-2 rounded-lg border ${getIndexColor(key)}`}>
+            <div key={key} className={`text-center p-2 rounded-lg border ${getIndexColor(key, value)}`}>
               <div className="flex items-center justify-center mb-1">
                 {getIndexIcon(key)}
               </div>
-              <div className="text-xs font-medium text-gray-700">{getIndexLabel(key)}</div>
-              <div className="text-sm font-bold text-green-400">
+              <div className="text-xs font-medium text-muted-foreground">{getIndexLabel(key)}</div>
+              <div className="text-sm font-bold text-foreground">
                 {value !== null && value !== undefined
                   ? key === "moisture" ? `${value.toFixed(1)}%` : value.toFixed(2)
                   : "--"
@@ -339,33 +362,11 @@ export function ProfessionalFieldCard({
           ))}
         </div>
 
-        {/* Advanced Indices */}
-        <div className="mb-4">
-          <div className="flex items-center gap-2 mb-2">
-            <FlaskConical className="h-4 w-4 text-purple-400" />
-            <span className="text-sm font-semibold text-gray-700">{t.advancedIndices}</span>
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { key: "nri", value: displayMetrics.nri },
-              { key: "ndwi", value: displayMetrics.ndwi },
-              { key: "chlorophyll", value: displayMetrics.chlorophyll }
-            ].map(({ key, value }) => (
-              <div key={key} className={`text-center p-2 rounded border ${getIndexColor(key)}`}>
-                <div className="text-xs text-green-300/70">{getIndexLabel(key)}</div>
-                <div className="text-sm font-bold text-green-400">
-                  {value !== null && value !== undefined ? value.toFixed(2) : "--"}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
         {/* Health Progress Bar */}
         <div className="mb-4">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-sm font-medium text-gray-700">{t.fieldHealth}</span>
-            <span className="text-sm text-gray-500">{Math.round(healthScore)}%</span>
+            <span className="text-sm font-medium text-foreground">{t.fieldHealth}</span>
+            <span className="text-sm text-muted-foreground">{Math.round(healthScore)}%</span>
           </div>
           <Progress value={healthScore} className="h-2" />
         </div>
@@ -374,8 +375,8 @@ export function ProfessionalFieldCard({
         {metrics?.weather?.latest && (
           <div className="flex items-center justify-between p-3 bg-gradient-to-r from-blue-900/30 to-cyan-900/30 rounded-lg mb-4 border border-blue-500/30">
             <div className="flex items-center gap-2">
-              <CloudRain className="h-4 w-4 text-blue-600" />
-              <span className="text-sm text-gray-700">
+              <CloudRain className="h-4 w-4 text-blue-400" />
+              <span className="text-sm text-foreground">
                 {metrics.weather.latest.condition || "--"}
               </span>
             </div>
@@ -401,7 +402,7 @@ export function ProfessionalFieldCard({
           <Alert className="mb-4 border-orange-500/30 bg-gray-900 text-orange-400">
             <AlertTriangle className="h-4 w-4 text-orange-500" />
             <AlertDescription className="text-sm text-orange-300">
-              {lang === "ar" 
+              {lang === "ar"
                 ? `${alertCount} مؤشرات حرجة تتطلب تدخل فوري`
                 : `${alertCount} critical indicators require immediate attention`
               }
@@ -411,39 +412,39 @@ export function ProfessionalFieldCard({
 
         {/* Professional Action Buttons */}
         <div className="flex gap-2">
-          <Button 
+          <Button
             onClick={onClick}
             className="flex-1 bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 text-white shadow-lg"
           >
             <Eye className="h-4 w-4 mr-2" />
             {t.viewDetails}
           </Button>
-          
+
           <div className="flex gap-1">
-            <Button variant="outline" size="sm" className="h-9 w-9 p-0 border-blue-200 hover:bg-blue-50">
-              <Satellite className="h-4 w-4 text-blue-600" />
+            <Button variant="outline" size="sm" className="h-9 w-9 p-0 border-blue-400/20 hover:bg-blue-400/10">
+              <Satellite className="h-4 w-4 text-blue-400" />
             </Button>
-            <Button variant="outline" size="sm" className="h-9 w-9 p-0 border-purple-200 hover:bg-purple-50">
-              <Activity className="h-4 w-4 text-purple-600" />
+            <Button variant="outline" size="sm" className="h-9 w-9 p-0 border-purple-400/20 hover:bg-purple-400/10">
+              <Activity className="h-4 w-4 text-purple-400" />
             </Button>
-            <Button variant="outline" size="sm" className="h-9 w-9 p-0 border-green-200 hover:bg-green-50">
-              <Leaf className="h-4 w-4 text-green-600" />
+            <Button variant="outline" size="sm" className="h-9 w-9 p-0 border-primary/20 hover:bg-primary/10">
+              <Leaf className="h-4 w-4 text-primary" />
             </Button>
           </div>
         </div>
 
         {/* Professional Footer */}
-        <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-200">
-          <div className="flex items-center gap-1 text-xs text-gray-500">
+        <div className="flex items-center justify-between mt-4 pt-4 border-t border-white/10">
+          <div className="flex items-center gap-1 text-xs text-muted-foreground">
             <Calendar className="h-3 w-3" />
             {field.last_reading_at || metrics?.ndvi?.date
               ? new Date(field.last_reading_at || metrics?.ndvi?.date!).toLocaleDateString(
-                  lang === "ar" ? "ar-EG" : "en-US",
-                  { month: "short", day: "numeric", year: "numeric" }
-                )
+                lang === "ar" ? "ar-EG" : "en-US",
+                { month: "short", day: "numeric", year: "numeric" }
+              )
               : "--"}
           </div>
-          <div className="flex items-center gap-1 text-xs text-gray-500">
+          <div className="flex items-center gap-1 text-xs text-muted-foreground">
             <MapPin className="h-3 w-3" />
             {field.farms?.name || "--"}
           </div>
