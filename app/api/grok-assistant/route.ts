@@ -606,12 +606,12 @@ export async function POST(request: Request) {
     // Log the actual error for debugging
     // console.log("[AYMA Assistant] Error details:", { message, normalized, body: body?.messages?.slice(-2) })
     if (normalized.includes('unauthorized') || normalized.includes('api key')) {
-      return body.language === "ar" 
+      return (body?.language === "ar") 
         ? 'حدثت مشكلة في إعداد المساعد. حاول مرة أخرى لاحقًا أو تواصل مع مسؤول المنصة.'
         : 'There seems to be a configuration issue with the assistant. Please try again later or contact your platform admin.'
     }
     if (normalized.includes('rate limit')) {
-      return body.language === "ar" 
+      return (body?.language === "ar") 
         ? 'تم بلوغ الحد الأقصى للطلبات. انتظر قليلاً ثم أعد المحاولة.'
         : 'You hit the request limit. Wait a moment and retry.'
     }
