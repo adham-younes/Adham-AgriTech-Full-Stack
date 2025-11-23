@@ -9,6 +9,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { FarmAnalyticsMap, type FarmAnalyticsFeature } from "@/components/maps/farm-analytics-map"
+import { AdvancedSatelliteMap } from "@/components/satellite/advanced-satellite-map"
+import { DynamicSoilAnalysis } from "@/components/soil/dynamic-soil-analysis"
+import { AdvancedVRAMaps } from "@/components/precision/advanced-vra-maps"
 import { useTranslation } from "@/lib/i18n/use-language"
 import { eosdaPublicConfig } from "@/lib/config/eosda"
 import { trackUsageEvent } from "@/lib/analytics"
@@ -1001,6 +1004,49 @@ export default function SatellitePage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Advanced Satellite Map */}
+      <Card className="glass-card">
+        <CardHeader>
+          <CardTitle className="text-emerald-300">
+            {language === "ar" ? "خرائط الأقمار الصناعية المتقدمة" : "Advanced Satellite Maps"}
+          </CardTitle>
+          <CardDescription>
+            {language === "ar" ? "بيانات الأقمار الصناعية المباشرة مع مؤشرات متعددة" : "Live satellite data with multiple indices"}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <AdvancedSatelliteMap
+            latitude={selectedField?.latitude || null}
+            longitude={selectedField?.longitude || null}
+            lang={language}
+            allowProviderSwitch={true}
+            allowLayerSwitch={true}
+            fieldName={selectedField?.name || undefined}
+            height="500px"
+          />
+        </CardContent>
+      </Card>
+
+      {/* Dynamic Soil Analysis */}
+      {selectedField && (
+        <DynamicSoilAnalysis
+          fieldId={selectedField.id}
+          latitude={selectedField.latitude || undefined}
+          longitude={selectedField.longitude || undefined}
+          fieldName={selectedField.name || undefined}
+        />
+      )}
+
+      {/* Advanced VRA Maps */}
+      {selectedField && (
+        <AdvancedVRAMaps
+          fieldId={selectedField.id}
+          latitude={selectedField.latitude || undefined}
+          longitude={selectedField.longitude || undefined}
+          fieldName={selectedField.name || undefined}
+        />
+      )}
     </div>
   )
 }

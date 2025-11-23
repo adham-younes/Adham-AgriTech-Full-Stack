@@ -1,9 +1,18 @@
 "use client"
 
 import { useEffect, useMemo, useState, useCallback } from "react"
-import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents, LayersControl, GeoJSON } from "react-leaflet"
-import L from "leaflet"
-import "leaflet/dist/leaflet.css"
+import dynamic from "next/dynamic"
+
+const MapContainer = dynamic(() => import("react-leaflet").then(mod => mod.MapContainer), { ssr: false })
+const TileLayer = dynamic(() => import("react-leaflet").then(mod => mod.TileLayer), { ssr: false })
+const Marker = dynamic(() => import("react-leaflet").then(mod => mod.Marker), { ssr: false })
+const Popup = dynamic(() => import("react-leaflet").then(mod => mod.Popup), { ssr: false })
+const useMap = dynamic(() => import("react-leaflet").then(mod => mod.useMap), { ssr: false })
+const useMapEvents = dynamic(() => import("react-leaflet").then(mod => mod.useMapEvents), { ssr: false })
+const LayersControl = dynamic(() => import("react-leaflet").then(mod => mod.LayersControl), { ssr: false })
+const GeoJSON = dynamic(() => import("react-leaflet").then(mod => mod.GeoJSON), { ssr: false })
+const L = dynamic(() => import("leaflet"), { ssr: false })
+const leafletCss = dynamic(() => import("leaflet/dist/leaflet.css"), { ssr: false })
 import { eosdaPublicConfig } from "@/lib/config/eosda"
 
 type SatelliteProvider = "mapbox" | "eosda" | "esri" | "maptiler" | "sentinel"
@@ -27,7 +36,7 @@ const MAPTILER_TILE_URL =
 const ESRI_TILE_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
 const ESRI_ATTRIBUTION = "Imagery &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community"
 
-// EOSDA Tile URLs for different indices
+// EOSDA Tile URLs for different indices with authentication
 const EOSDA_INDEX_TILES = {
   "true-color": "https://api-connect.eos.com/api/lms/tiles/v1/sentinel2l2a/{z}/{x}/{y}",
   "ndvi": "https://api-connect.eos.com/api/lms/tiles/v1/ndvi/{z}/{x}/{y}",
@@ -35,6 +44,24 @@ const EOSDA_INDEX_TILES = {
   "evi": "https://api-connect.eos.com/api/lms/tiles/v1/evi/{z}/{x}/{y}",
   "chlorophyll": "https://api-connect.eos.com/api/lms/tiles/v1/chlorophyll/{z}/{x}/{y}",
   "soil-moisture": "https://api-connect.eos.com/api/lms/tiles/v1/soil_moisture/{z}/{x}/{y}"
+}
+
+// Get EOSDA API key from environment
+const EOSDA_API_KEY = process.env.NEXT_PUBLIC_EOSDA_API_KEY?.trim() || ""
+
+// Enhanced EOSDA tile URLs with authentication
+const getEOSDATileUrl = (layer: MapLayer) => {
+  const baseUrl = EOSDA_INDEX_TILES[layer]
+  return EOSDA_API_KEY ? `${baseUrl}?apikey=${EOSDA_API_KEY}` : baseUrl
+}
+
+if (typeof window !== 'undefined') {
+  delete (L.Icon.Default.prototype as any)._getIconUrl
+  L.Icon.Default.mergeOptions({
+    iconRetinaUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png",
+    iconUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png",
+    shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png",
+  })
 }
 
 const DEFAULT_CENTER: [number, number] = [eosdaPublicConfig.center.lat, eosdaPublicConfig.center.lng]
@@ -80,12 +107,15 @@ function MapEvents() {
   return null;
 }
 
+// Initialize Leaflet icons only on client side
 if (typeof window !== 'undefined') {
-  delete (L.Icon.Default.prototype as any)._getIconUrl
-  L.Icon.Default.mergeOptions({
-    iconRetinaUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png",
-    iconUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png",
-    shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png",
+  L.then((leaflet: any) => {
+    delete leaflet.Icon.Default.prototype._getIconUrl
+    leaflet.Icon.Default.mergeOptions({
+      iconRetinaUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png",
+      iconUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png",
+      shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png",
+    })
   })
 }
 
@@ -224,7 +254,7 @@ export function AdvancedSatelliteMap({
   // Get the appropriate tile URL based on the active layer
   const getLayerTileUrl = useCallback((layer: MapLayer) => {
     if (satelliteProvider === "eosda" && EOSDA_INDEX_TILES[layer]) {
-      return EOSDA_INDEX_TILES[layer]
+      return getEOSDATileUrl(layer)
     }
     return baseTileUrl
   }, [satelliteProvider, baseTileUrl])
