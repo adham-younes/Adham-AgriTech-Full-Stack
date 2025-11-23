@@ -209,10 +209,10 @@ export function ProfessionalFieldCard({
   }
 
   const getHealthStatus = (score: number) => {
-    if (score >= 85) return { status: "excellent", color: "bg-emerald-500", textColor: "text-emerald-700", borderColor: "border-emerald-200" }
-    if (score >= 70) return { status: "good", color: "bg-green-500", textColor: "text-green-700", borderColor: "border-green-200" }
-    if (score >= 55) return { status: "fair", color: "bg-yellow-500", textColor: "text-yellow-700", borderColor: "border-yellow-200" }
-    return { status: "poor", color: "bg-gray-600", textColor: "text-gray-700", borderColor: "border-gray-200" }
+    if (score >= 85) return { status: "excellent", color: "bg-primary", textColor: "text-primary", borderColor: "border-primary/50" }
+    if (score >= 70) return { status: "good", color: "bg-primary/80", textColor: "text-primary/90", borderColor: "border-primary/40" }
+    if (score >= 55) return { status: "fair", color: "bg-yellow-600", textColor: "text-yellow-400", borderColor: "border-yellow-600/50" }
+    return { status: "poor", color: "bg-destructive", textColor: "text-destructive", borderColor: "border-destructive/50" }
   }
 
   const healthScore = calculateHealthScore()
@@ -258,7 +258,7 @@ export function ProfessionalFieldCard({
 
     // NDVI/EVI: >0.6 Green, 0.3-0.6 Yellow, <0.3 Red
     if (indexName === "ndvi" || indexName === "evi") {
-      if (value >= 0.6) return "text-primary bg-primary/10 border-primary/20"
+      if (value >= 0.6) return "text-emerald-400 bg-emerald-400/10 border-emerald-400/20"
       if (value >= 0.3) return "text-yellow-400 bg-yellow-400/10 border-yellow-400/20"
       return "text-red-400 bg-red-400/10 border-red-400/20"
     }
@@ -272,7 +272,7 @@ export function ProfessionalFieldCard({
 
     // Chlorophyll: >0.5 Green, 0.3-0.5 Yellow, <0.3 Red
     if (indexName === "chlorophyll") {
-      if (value >= 0.5) return "text-primary bg-primary/10 border-primary/20"
+      if (value >= 0.5) return "text-emerald-400 bg-emerald-400/10 border-emerald-400/20"
       if (value >= 0.3) return "text-yellow-400 bg-yellow-400/10 border-yellow-400/20"
       return "text-red-400 bg-red-400/10 border-red-400/20"
     }
@@ -292,7 +292,7 @@ export function ProfessionalFieldCard({
   }
 
   return (
-    <Card className={`overflow-hidden hover:shadow-xl transition-all duration-300 border-2 ${healthStatus.borderColor} bg-gray-950`}>
+    <Card className={`overflow-hidden hover:shadow-3d transition-all duration-300 border ${healthStatus.borderColor} bg-black/60 backdrop-blur-md`}>
       {/* Health Status Header */}
       <div className={`h-3 ${healthStatus.color}`} />
 
@@ -437,12 +437,15 @@ export function ProfessionalFieldCard({
         <div className="flex items-center justify-between mt-4 pt-4 border-t border-white/10">
           <div className="flex items-center gap-1 text-xs text-muted-foreground">
             <Calendar className="h-3 w-3" />
-            {field.last_reading_at || metrics?.ndvi?.date
-              ? new Date(field.last_reading_at || metrics?.ndvi?.date!).toLocaleDateString(
-                lang === "ar" ? "ar-EG" : "en-US",
-                { month: "short", day: "numeric", year: "numeric" }
-              )
-              : "--"}
+            {(() => {
+              const dateValue = field.last_reading_at || metrics?.ndvi?.date
+              return dateValue
+                ? new Date(dateValue).toLocaleDateString(
+                  lang === "ar" ? "ar-EG" : "en-US",
+                  { month: "short", day: "numeric", year: "numeric" }
+                )
+                : "--"
+            })()}
           </div>
           <div className="flex items-center gap-1 text-xs text-muted-foreground">
             <MapPin className="h-3 w-3" />

@@ -59,7 +59,7 @@ describe("NDVI ingestion pipeline", () => {
       { id: "field-1", owner_id: "user-1", latitude: 30.1, longitude: 31.2 },
     ]
 
-    const sceneFetcher = jest.fn().mockResolvedValue({
+    const sceneFetcher = jest.fn<any>().mockResolvedValue({
       provider: "Sentinel",
       capturedAt: new Date().toISOString(),
       ndviValue: 0.45,
@@ -67,7 +67,7 @@ describe("NDVI ingestion pipeline", () => {
       ndwiValue: 0.2,
       metadata: { mock: true },
       buffer: Buffer.from([1, 2, 3]),
-    })
+    }) as unknown as jest.Mock<any>
 
     const summary = await processFieldsNdvi({ supabase, fields, sceneFetcher })
 
@@ -118,7 +118,7 @@ describe("NDVI ingestion pipeline", () => {
     }
 
     const fields: NdviField[] = [{ id: "field-1", owner_id: "user-1", latitude: 30, longitude: 31 }]
-    const sceneFetcher = jest.fn().mockResolvedValue({
+    const sceneFetcher = jest.fn<any>().mockResolvedValue({
       provider: "Sentinel",
       capturedAt: new Date().toISOString(),
       ndviValue: 0.2,
@@ -126,7 +126,7 @@ describe("NDVI ingestion pipeline", () => {
       ndwiValue: -0.1,
       metadata: {},
       buffer: null,
-    })
+    }) as unknown as jest.Mock<any>
 
     const summary = await processFieldsNdvi({ supabase: failingSupabase as any, fields, sceneFetcher })
 

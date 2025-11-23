@@ -39,8 +39,8 @@ export default function IrrigationDetailsPage() {
   }, [language])
 
   useEffect(() => {
-    fetchSystemDetails()
-  }, [params.id])
+    if (params?.id) fetchSystemDetails()
+  }, [params?.id])
 
   useEffect(() => {
     if (!satelliteEnabled || !system?.field_id) return
@@ -68,7 +68,7 @@ export default function IrrigationDetailsPage() {
       const { data, error } = await supabase
         .from("irrigation_systems")
         .select("*, field_id, fields(id, name, farms(name))")
-        .eq("id", params.id)
+        .eq("id", params && Array.isArray(params.id) ? params.id[0] : params?.id)
         .single()
 
       if (error) throw error
@@ -248,11 +248,11 @@ export default function IrrigationDetailsPage() {
           </div>
         )}
 
-      {system.schedule && (
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">{t[lang].schedule}:</span>
-          <div className="flex items-center gap-1">
-            <Calendar className="h-4 w-4 text-primary" />
+        {system.schedule && (
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-muted-foreground">{t[lang].schedule}:</span>
+            <div className="flex items-center gap-1">
+              <Calendar className="h-4 w-4 text-primary" />
               <span className="font-medium text-xs">{system.schedule}</span>
             </div>
           </div>

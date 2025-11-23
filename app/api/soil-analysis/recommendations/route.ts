@@ -54,7 +54,7 @@ Make the recommendations practical and specific for Egyptian farmers.`
       model: "groq/llama-3.3-70b-versatile",
       prompt,
       temperature: 0.7,
-      maxTokens: 1000,
+      maxOutputTokens: 1000,
     })
 
     return Response.json({ recommendations: text })

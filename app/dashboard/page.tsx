@@ -19,21 +19,12 @@ import {
 import { demoWorkgroups } from "@/lib/domain/workgroups"
 import { WorkgroupChannelCard } from "@/components/dashboard/workgroup-channel-card"
 import { TaskPlannerCard } from "@/components/dashboard/task-planner-card"
+import { WeatherWidget } from "@/components/dashboard/weather-widget"
 import dynamic from "next/dynamic"
 import type { FarmAnalyticsFeature } from "@/components/maps/farm-analytics-map"
 import { eosdaPublicConfig } from "@/lib/config/eosda"
 
-const FarmAnalyticsMap = dynamic(
-  () => import("@/components/maps/farm-analytics-map").then((mod) => mod.FarmAnalyticsMap),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="h-[360px] w-full rounded-xl border border-white/10 bg-muted/40 flex items-center justify-center text-sm text-muted-foreground">
-        جاري تحميل خريطة 3D Farm Intelligence…
-      </div>
-    ),
-  },
-)
+import { FarmAnalyticsMap } from "@/components/maps/farm-analytics-map"
 
 const SatelliteImageryCard = dynamic(
   () => import("@/components/dashboard/satellite-imagery-card").then((m) => m.SatelliteImageryCard),
@@ -47,10 +38,7 @@ const SatelliteImageryCard = dynamic(
   },
 )
 
-const SoilCropAnalytics = dynamic(
-  () => import("@/components/dashboard/soil-crop-analytics").then((m) => m.SoilCropAnalytics),
-  { ssr: false }
-)
+import { SoilCropAnalytics } from "@/components/dashboard/soil-crop-analytics"
 
 import {
   getPlatformHealth,
@@ -491,8 +479,12 @@ export default async function DashboardPage() {
               {t.add_boundaries_hint}
             </div>
           )}
-          <FarmAnalyticsMap fields={analyticsFields} isLoading={false} error={null} height={420} />
-        </CardContent>
+          <FarmAnalyticsMap
+            fields={analyticsFields}
+            isLoading={false}
+            error={null}
+            height={400}
+          /></CardContent>
       </Card>
 
       {/* Satellite Imagery Card (optional, disabled by default to avoid double maps) */}
@@ -507,39 +499,12 @@ export default async function DashboardPage() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Weather Widget */}
-        <Card className="glass-card border-primary/20 shadow-3d hover:shadow-3d-lg transition-all duration-300">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Cloud className="h-5 w-5" />
-              {t.weather_title}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-3xl font-bold">28°C</p>
-                  <p className="text-sm text-muted-foreground">{t.weather_partly}</p>
-                </div>
-                <Cloud className="h-16 w-16 text-primary" />
-              </div>
-              <div className="grid grid-cols-3 gap-4 text-sm">
-                <div>
-                  <p className="text-muted-foreground">{t.weather_humidity}</p>
-                  <p className="font-semibold">65%</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">{t.weather_wind}</p>
-                  <p className="font-semibold">12 كم/س</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">{t.weather_rain}</p>
-                  <p className="font-semibold">0 مم</p>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        {/* Weather Widget */}
+        <WeatherWidget
+          latitude={analyticsFields[0]?.center?.[1]}
+          longitude={analyticsFields[0]?.center?.[0]}
+          locationName={analyticsFields[0]?.name}
+        />
 
         {/* Alerts */}
         <Card className="glass-card border-primary/20 shadow-3d hover:shadow-3d-lg transition-all duration-300">

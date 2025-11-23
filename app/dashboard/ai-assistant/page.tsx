@@ -56,7 +56,7 @@ export default function AIAssistantPage() {
   const [attachments, setAttachments] = useState<ImageAttachment[]>([])
   const [attachmentError, setAttachmentError] = useState<string | null>(null)
   const [aiReady, setAiReady] = useState<boolean | null>(null)
-  const [activeFieldId, setActiveFieldId] = useState(() => searchParams.get('field') ?? '')
+  const [activeFieldId, setActiveFieldId] = useState(() => searchParams?.get('field') ?? '')
   const [isMobileHistoryOpen, setIsMobileHistoryOpen] = useState(false)
   const [plantReport, setPlantReport] = useState<PlantInspectionReport | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -103,6 +103,7 @@ export default function AIAssistantPage() {
 
     async function trackView() {
       try {
+        if (!supabase) return
         const {
           data: { user },
         } = await supabase.auth.getUser()
@@ -241,7 +242,7 @@ export default function AIAssistantPage() {
       const reader = new FileReader()
       reader.onload = () => {
         if (typeof reader.result === 'string') {
-          setAttachments((prev) => [...prev, { name: file.name, data: reader.result, type: file.type, size: file.size }])
+          setAttachments((prev) => [...prev, { name: file.name, data: reader.result as string, type: file.type, size: file.size }])
         }
       }
       reader.readAsDataURL(file)

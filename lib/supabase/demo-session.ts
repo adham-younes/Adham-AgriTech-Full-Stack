@@ -30,7 +30,7 @@ function buildProfileFromUser(user: User): ProfileRow {
 function buildUserFromProfile(profile: ProfileRow): Partial<User> {
   return {
     id: profile.id,
-    email: profile.email ?? DEFAULT_PROFILE.email,
+    email: profile.email ?? DEFAULT_PROFILE.email ?? undefined,
     app_metadata: { provider: "demo" },
     user_metadata: {
       full_name: profile.full_name ?? DEFAULT_PROFILE.full_name,

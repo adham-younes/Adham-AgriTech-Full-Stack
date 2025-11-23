@@ -20,15 +20,17 @@ async function main() {
   const admin = createClient(supabaseUrl, serviceKey)
   console.info("[seed-demo-user] Ensuring demo user exists", { demoEmail })
 
-  const { data: existing, error: fetchError } = await admin.auth.admin.getUserByEmail(demoEmail)
-  if (fetchError && fetchError.message !== "User not found") {
-    console.error("[seed-demo-user] Failed to lookup user", fetchError)
+  const { data: users, error: fetchError } = await admin.auth.admin.listUsers()
+  if (fetchError) {
+    console.error("[seed-demo-user] Failed to list users", fetchError)
     process.exit(1)
   }
 
-  if (existing?.user) {
-    console.info("[seed-demo-user] Updating existing demo account", { userId: existing.user.id })
-    const { error: updateError } = await admin.auth.admin.updateUserById(existing.user.id, {
+  const existingUser = users.users.find((u) => u.email === demoEmail)
+
+  if (existingUser) {
+    console.info("[seed-demo-user] Updating existing demo account", { userId: existingUser.id })
+    const { error: updateError } = await admin.auth.admin.updateUserById(existingUser.id, {
       password: demoPassword,
       user_metadata: {
         full_name: demoFullName,

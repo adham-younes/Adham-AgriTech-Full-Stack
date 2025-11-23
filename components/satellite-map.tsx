@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState, useCallback } from "react"
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet"
+import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents, LayersControl, GeoJSON } from "react-leaflet"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
 import { eosdaPublicConfig } from "@/lib/config/eosda"
@@ -60,6 +60,17 @@ function RecenterOnChange({ center }: { center: [number, number] }) {
   return null
 }
 
+function MapEvents() {
+  useMapEvents({
+    // Add any map event handlers here if needed
+    // For example:
+    // click: (e) => {
+    //   console.log('Map clicked at', e.latlng);
+    // },
+  });
+  return null;
+}
+
 if (typeof window !== 'undefined') {
   delete (L.Icon.Default.prototype as any)._getIconUrl
   L.Icon.Default.mergeOptions({
@@ -79,6 +90,11 @@ interface SatelliteMapProps {
   allowProviderSwitch?: boolean
   onLocationSelect?: (lat: number, lng: number) => void
   overlayTileUrl?: string | null
+  boundary?: GeoJSON.Polygon | null
+  fieldId?: string | null
+  fieldName?: string
+  ndviValue?: number | null
+  healthStatus?: string
 }
 
 export function SatelliteMap({
@@ -91,6 +107,8 @@ export function SatelliteMap({
   allowProviderSwitch = false,
   onLocationSelect,
   overlayTileUrl = null,
+  boundary,
+  fieldName,
 }: SatelliteMapProps) {
   const initialCenter = useMemo(() => {
     if (typeof latitude === "number" && typeof longitude === "number") {
@@ -231,6 +249,18 @@ export function SatelliteMap({
               <div className="text-xs">{lang === "ar" ? "الموقع الحالي" : "Current location"}</div>
             </Popup>
           </Marker>
+          {boundary && (
+            <GeoJSON
+              data={boundary}
+              style={{
+                color: "#10b981", // emerald-500
+                weight: 2,
+                fillColor: "#10b981",
+                fillOpacity: 0.2,
+              }}
+            />
+          )}
+          <MapEvents />
         </MapContainer>
       </div>
     </div>

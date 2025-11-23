@@ -604,12 +604,22 @@ export async function POST(request: Request) {
     const normalized = message.toLowerCase()
     
     // Log the actual error for debugging
-    console.log("[AYMA Assistant] Error details:", { message, normalized, body: body?.messages?.slice(-2) })
+    // console.log("[AYMA Assistant] Error details:", { message, normalized, body: body?.messages?.slice(-2) })
+    if (normalized.includes('unauthorized') || normalized.includes('api key')) {
+      return body.language === "ar" 
+        ? 'حدثت مشكلة في إعداد المساعد. حاول مرة أخرى لاحقًا أو تواصل مع مسؤول المنصة.'
+        : 'There seems to be a configuration issue with the assistant. Please try again later or contact your platform admin.'
+    }
+    if (normalized.includes('rate limit')) {
+      return body.language === "ar" 
+        ? 'تم بلوغ الحد الأقصى للطلبات. انتظر قليلاً ثم أعد المحاولة.'
+        : 'You hit the request limit. Wait a moment and retry.'
+    }
 
     // Retry logic for unsupported content (likely image issues)
     if (normalized.includes("unsupported content") || normalized.includes("content fields") || normalized.includes("image")) {
       try {
-        console.log("[AYMA Assistant] Retrying without images...")
+        // console.log("[AYMA Assistant] Retrying without images...")
         // Filter messages to keep only text content
         const textOnlyMessages = body?.messages?.map(m => ({
           role: m.role,
@@ -645,7 +655,7 @@ export async function POST(request: Request) {
 
     // For network or other errors, try a simple fallback
     try {
-      console.log("[AYMA Assistant] Attempting simple fallback...")
+      // console.log("[AYMA Assistant] Attempting simple fallback...")
       const simpleResponse = body?.language === "en"
         ? "I'm having trouble connecting right now. Please try again or rephrase your question about farming, crops, or field management."
         : "أواجه صعوبة في الاتصال الآن. يرجى المحاولة مرة أخرى أو إعادة صياغة سؤالك حول الزراعة أو المحاصيل أو إدارة الحقول."

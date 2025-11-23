@@ -30,22 +30,15 @@ export default function FarmDetailsPage() {
   }, [language])
 
   useEffect(() => {
-    fetchFarmDetails()
-  }, [params.id])
-
-  useEffect(() => {
-    // Auto-redirect to fields page then crop monitoring after loading
-    if (!loading && farm && fields.length > 0) {
-      // Redirect to fields page first
-      router.push('/dashboard/fields')
-      // Then after a short delay, redirect to crop monitoring
-      setTimeout(() => {
-        router.push('/dashboard/crop-monitoring')
-      }, 1000)
+    if (params?.id) {
+      fetchFarmDetails()
     }
-  }, [loading, farm, fields, router])
+  }, [params?.id])
+
+
 
   async function fetchFarmDetails() {
+    if (!params?.id) return
     try {
       const { data: farmData, error: farmError } = await supabase.from("farms").select("*").eq("id", params.id).single()
 

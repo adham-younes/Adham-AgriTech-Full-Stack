@@ -55,15 +55,17 @@ export default function CropMonitoringDetailsPage() {
   }, [language])
 
   useEffect(() => {
-    fetchMonitoringDetails()
-  }, [params.id])
+    if (params?.id) {
+      fetchMonitoringDetails()
+    }
+  }, [params?.id])
 
   async function fetchMonitoringDetails() {
     try {
       const { data, error } = await supabase
         .from("crop_monitoring")
         .select("*, fields(id, name, area, crop_type, boundary_coordinates, farms(name, location, latitude, longitude))")
-        .eq("id", params.id)
+        .eq("id", params?.id)
         .single()
 
       if (error) throw error

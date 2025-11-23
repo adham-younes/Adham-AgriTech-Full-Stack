@@ -7,7 +7,7 @@ type IntegrationKey =
   | "sensors"
   | "satellite_eosda"
 
-const serviceChecks: Record<IntegrationKey, () => Promise<{ status: "success" | "error"; message: string }>> = {
+const serviceChecks: Record<IntegrationKey, () => Promise<{ status: string; message: string }>> = {
   weather: testWeatherConnection,
   sensors: testSensorNetworkConnection,
   satellite_eosda: async () => {

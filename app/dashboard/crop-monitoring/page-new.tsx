@@ -16,7 +16,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Loader2,
-  Map,
+  Map as MapIcon,
   Grid,
   Activity,
   TrendingUp,
@@ -239,7 +239,7 @@ export default function CropMonitoringLivePage() {
             onClick={() => setViewMode("map")}
             className="gap-2"
           >
-            <Map className="h-4 w-4" /> عرض الخريطة
+            <MapIcon className="h-4 w-4" /> عرض الخريطة
           </Button>
         </div>
       </div>
@@ -290,8 +290,10 @@ export default function CropMonitoringLivePage() {
               fields={fields.map((field) => ({
                 id: field.id,
                 name: field.name,
-                geometry: field.boundary ?? undefined,
-                centroid: field.centroid ?? undefined,
+                // Extract outer ring from Polygon coordinates, default to empty array if null
+                polygon: (field.boundary?.coordinates[0] as [number, number][]) ?? [],
+                // Default center to [0,0] if null, though it should ideally be filtered or handled
+                center: field.centroid ?? [0, 0],
                 ndvi: field.latestMonitoring?.ndvi_value ?? null,
                 moisture: null,
                 yieldPotential: field.latestMonitoring?.evi_value ?? null,
@@ -307,11 +309,10 @@ export default function CropMonitoringLivePage() {
               {fields.map((field) => (
                 <Card
                   key={field.id}
-                  className={`glass-card border ${
-                    field.id === selectedFieldId
-                      ? "border-emerald-400/70 shadow-glow"
-                      : "border-white/10 hover:border-emerald-400/40"
-                  } transition-all`}
+                  className={`glass-card border ${field.id === selectedFieldId
+                    ? "border-emerald-400/70 shadow-glow"
+                    : "border-white/10 hover:border-emerald-400/40"
+                    } transition-all`}
                   onMouseEnter={() => setSelectedFieldId(field.id)}
                 >
                   <CardHeader>

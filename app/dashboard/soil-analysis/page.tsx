@@ -203,14 +203,38 @@ export default function SoilAnalysisPage() {
                   </div>
                 </div>
 
-                <Link href={`/dashboard/soil-analysis/${analysis.id}`}>
-                  <Button
-                    variant="outline"
-                    className="w-full glass-card border-white/10 hover:border-green-500/50 hover:shadow-glow transition-all bg-transparent"
-                  >
-                    {t[lang].viewDetails}
-                  </Button>
-                </Link>
+                <div className="mt-4 pt-4 border-t border-white/10">
+                  <h4 className="text-sm font-semibold text-green-300 mb-2">
+                    {lang === 'ar' ? "توصيات عملية" : "Actionable Recommendations"}
+                  </h4>
+                  <ul className="space-y-1">
+                    {(() => {
+                      const recs = []
+                      if (analysis.ph_level < 6.0) recs.push(lang === 'ar' ? "أضف الجير لرفع درجة الحموضة" : "Add lime to increase pH")
+                      if (analysis.ph_level > 7.5) recs.push(lang === 'ar' ? "أضف الكبريت لخفض درجة الحموضة" : "Add sulfur to decrease pH")
+                      if (analysis.nitrogen_ppm < 20) recs.push(lang === 'ar' ? "استخدم سماد غني بالنيتروجين" : "Apply nitrogen-rich fertilizer")
+                      if (analysis.phosphorus_ppm < 15) recs.push(lang === 'ar' ? "استخدم سماد الفوسفات" : "Apply phosphate fertilizer")
+                      if (analysis.potassium_ppm < 100) recs.push(lang === 'ar' ? "أضف سماد البوتاس" : "Add potash fertilizer")
+
+                      if (recs.length === 0) recs.push(lang === 'ar' ? "التربة في حالة مثالية" : "Soil conditions are optimal")
+
+                      return recs.map((rec, i) => (
+                        <li key={i} className="text-xs text-gray-300 flex items-start gap-2">
+                          <span className="text-green-500 mt-0.5">•</span>
+                          {rec}
+                        </li>
+                      ))
+                    })()}
+                  </ul>
+                </div>
+
+                <div className="mt-4 flex justify-end">
+                  <Link href={`/dashboard/soil-analysis/${analysis.id}`}>
+                    <Button variant="ghost" size="sm" className="text-green-400 hover:text-green-300 hover:bg-green-400/10">
+                      {t[lang].viewDetails}
+                    </Button>
+                  </Link>
+                </div>
               </div>
             </Card>
           ))}
@@ -220,7 +244,8 @@ export default function SoilAnalysisPage() {
   )
 }
 
-function formatAnalysisDate(value: string, language: "ar" | "en") {
-  const locale = language === "ar" ? "ar-EG" : "en-US"
-  return formatDateSafe(value, locale, { dateStyle: "medium" }, value)
+function formatAnalysisDate(dateString: string, lang: "ar" | "en") {
+  if (!dateString) return ""
+  const locale = lang === "ar" ? "ar-EG" : "en-US"
+  return formatDateSafe(dateString, locale, { dateStyle: "medium" }, dateString)
 }

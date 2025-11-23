@@ -4,7 +4,7 @@ import { createServiceSupabaseClient } from '@/lib/supabase/service-client'
 export async function POST(request: NextRequest) {
   try {
     const supabase = createServiceSupabaseClient()
-    
+
     // Read the migration SQL
     const migrationSQL = `
 -- ESODA Integration Fix for Soil Analysis
@@ -97,35 +97,35 @@ WHERE f.id IN (
 )
 ON CONFLICT DO NOTHING;
     `
-    
+
     // Execute the migration using Supabase SQL directly
     const { data, error } = await supabase
       .from('soil_analysis')
       .select('id')
       .limit(1)
-    
+
     if (error) {
       console.error('Table check error:', error)
-      return NextResponse.json({ 
-        error: 'Table check failed', 
-        details: error.message 
+      return NextResponse.json({
+        error: 'Table check failed',
+        details: error.message
       }, { status: 500 })
     }
-    
+
     // Create sample data using direct insert
     const { data: fieldsData, error: fieldsError } = await supabase
       .from('fields')
       .select('id')
       .limit(5)
-    
+
     if (fieldsError) {
       console.error('Fields fetch error:', fieldsError)
-      return NextResponse.json({ 
-        error: 'Fields fetch failed', 
-        details: fieldsError.message 
+      return NextResponse.json({
+        error: 'Fields fetch failed',
+        details: fieldsError.message
       }, { status: 500 })
     }
-    
+
     // Insert sample soil analysis data
     for (const field of fieldsData || []) {
       const { error: insertError } = await supabase
@@ -159,29 +159,29 @@ ON CONFLICT DO NOTHING;
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         })
-      
+
       if (insertError) {
         console.error('Insert error for field', field.id, ':', insertError)
       }
     }
-    
+
     if (error) {
       console.error('Migration error:', error)
-      return NextResponse.json({ 
-        error: 'Migration failed', 
-        details: error.message 
+      return NextResponse.json({
+        error: 'Migration failed',
+        details: (error as any).message
       }, { status: 500 })
     }
-    
-    return NextResponse.json({ 
-      success: true, 
+
+    return NextResponse.json({
+      success: true,
       message: 'ESODA integration migration completed successfully',
       timestamp: new Date().toISOString()
     })
-    
+
   } catch (error) {
     console.error('Migration endpoint error:', error)
-    return NextResponse.json({ 
+    return NextResponse.json({
       error: 'Internal server error',
       details: error instanceof Error ? error.message : 'Unknown error'
     }, { status: 500 })

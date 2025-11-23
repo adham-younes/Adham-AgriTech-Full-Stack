@@ -140,7 +140,7 @@ export default function NewFieldPage() {
       }
 
       const { data: ownershipRows, error: ownershipError } = await supabase
-        .from<FarmOwnerRow>("farm_owners")
+        .from("farm_owners")
         .select("farm_id")
         .eq("user_id", user.id)
         .eq("role", "owner")
@@ -153,7 +153,7 @@ export default function NewFieldPage() {
       if (shouldFallbackToFarmsTable) {
         // Legacy path: rely on farms.owner_id when farm_owners bridge is empty or unavailable
         const { data, error } = await supabase
-          .from<FarmRecord>("farms")
+          .from("farms")
           .select("id, name, total_area, latitude, longitude")
           .eq("owner_id", user.id)
           .order("name")
@@ -164,7 +164,7 @@ export default function NewFieldPage() {
       }
 
       const { data, error } = await supabase
-        .from<FarmRecord>("farms")
+        .from("farms")
         .select("id, name, total_area, latitude, longitude")
         .in("id", farmIds)
         .order("name")
@@ -679,7 +679,7 @@ export default function NewFieldPage() {
             <FieldBoundaryEditor
               lang={lang}
               value={boundary}
-              onChange={(geom) => {
+              onChange={(geom: Polygon) => {
                 setBoundary(geom)
                 if (geom) {
                   setBoundaryError(null)

@@ -7,10 +7,10 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { 
-  Loader2, 
-  TrendingUp, 
-  TrendingDown, 
+import {
+  Loader2,
+  TrendingUp,
+  TrendingDown,
   Minus,
   Beaker,
   Droplets,
@@ -62,7 +62,7 @@ const professionalTranslations = {
     lastAnalysis: "آخر تحليل",
     phLevel: "مستوى pH",
     nitrogen: "النيتروجين",
-    phosphorus: "الفوسفور", 
+    phosphorus: "الفوسفور",
     potassium: "البوتاسيوم",
     organicMatter: "المادة العضوية",
     electricalConductivity: "التوصيل الكهربائي",
@@ -113,7 +113,7 @@ const professionalTranslations = {
     temperature: "Temperature",
     salinity: "Salinity",
     excellent: "Excellent",
-    good: "Good", 
+    good: "Good",
     fair: "Fair",
     poor: "Poor",
     optimal: "Optimal",
@@ -203,15 +203,15 @@ export default function ProfessionalSoilAnalysisPage() {
     let factors = 0
 
     // pH scoring (most important)
-    const phScore = analysis.ph_level >= 6.0 && analysis.ph_level <= 7.5 ? 25 : 
-                   analysis.ph_level >= 5.5 && analysis.ph_level <= 8.0 ? 15 : 0
+    const phScore = analysis.ph_level >= 6.0 && analysis.ph_level <= 7.5 ? 25 :
+      analysis.ph_level >= 5.5 && analysis.ph_level <= 8.0 ? 15 : 0
     score += phScore
     factors++
 
     // NPK scoring
     const npkScore = (analysis.nitrogen >= 20 && analysis.nitrogen <= 40 ? 20 : 0) +
-                    (analysis.phosphorus >= 15 && analysis.phosphorus <= 30 ? 20 : 0) +
-                    (analysis.potassium >= 150 && analysis.potassium <= 300 ? 20 : 0)
+      (analysis.phosphorus >= 15 && analysis.phosphorus <= 30 ? 20 : 0) +
+      (analysis.potassium >= 150 && analysis.potassium <= 300 ? 20 : 0)
     score += npkScore / 3
     factors++
 
@@ -221,8 +221,8 @@ export default function ProfessionalSoilAnalysisPage() {
     factors++
 
     // Electrical conductivity (salinity indicator)
-    const ecScore = analysis.electrical_conductivity <= 2.0 ? 15 : 
-                   analysis.electrical_conductivity <= 4.0 ? 10 : 0
+    const ecScore = analysis.electrical_conductivity <= 2.0 ? 15 :
+      analysis.electrical_conductivity <= 4.0 ? 10 : 0
     score += ecScore
     factors++
 
@@ -243,7 +243,7 @@ export default function ProfessionalSoilAnalysisPage() {
 
   const getRecommendations = (analysis: SoilAnalysisData) => {
     const recommendations = []
-    
+
     if (analysis.ph_level < 6.0) {
       recommendations.push(lang === "ar" ? "إضافة ليمون أو كالسيوم لرفع مستوى pH" : "Add lime or calcium to raise pH level")
     } else if (analysis.ph_level > 7.5) {
@@ -291,7 +291,7 @@ export default function ProfessionalSoilAnalysisPage() {
             {t.soilAnalysis}
           </h1>
           <p className="text-gray-400 mt-2">
-            {lang === "ar" 
+            {lang === "ar"
               ? "تحليل شامل لخصائص التربة وصحتها باستخدام تقنيات متقدمة"
               : "Comprehensive soil properties and health analysis using advanced techniques"
             }
@@ -312,7 +312,7 @@ export default function ProfessionalSoilAnalysisPage() {
           <Beaker className="h-16 w-16 text-gray-400 mx-auto mb-4" />
           <h3 className="text-xl font-semibold text-gray-300 mb-2">{t.noAnalyses}</h3>
           <p className="text-gray-400 mb-6">
-            {lang === "ar" 
+            {lang === "ar"
               ? "ابدأ بإضافة تحليلات التربة لتتبع صحة أراضيك"
               : "Start by adding soil analyses to track your land health"
             }
@@ -335,7 +335,7 @@ export default function ProfessionalSoilAnalysisPage() {
               <Card key={analysis.id} className={`overflow-hidden border-2 ${healthStatus.borderColor} bg-gray-900/95 backdrop-blur-sm`}>
                 {/* Health Status Header */}
                 <div className={`h-3 ${healthStatus.color}`} />
-                
+
                 <div className="p-6">
                   {/* Analysis Header */}
                   <div className="flex items-start justify-between mb-6">
@@ -351,7 +351,9 @@ export default function ProfessionalSoilAnalysisPage() {
                       <div className="flex items-center gap-4 text-sm text-gray-600">
                         <span className="flex items-center gap-1">
                           <Calendar className="h-4 w-4" />
-                          {formatDateSafe(analysis.analysis_date, lang === "ar" ? "ar-EG" : "en-US")}
+                          {formatDateSafe(analysis.analysis_date, lang === "ar" ? "ar-EG" : "en-US", {
+                            dateStyle: "medium",
+                          })}
                         </span>
                         <span className="flex items-center gap-1">
                           <MapPin className="h-4 w-4" />
@@ -359,7 +361,7 @@ export default function ProfessionalSoilAnalysisPage() {
                         </span>
                       </div>
                     </div>
-                    
+
                     {/* Health Score */}
                     <div className="text-center">
                       <div className={`relative w-20 h-20 rounded-full ${healthStatus.color} flex items-center justify-center`}>

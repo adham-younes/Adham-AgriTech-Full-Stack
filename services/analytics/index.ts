@@ -19,7 +19,7 @@ export interface TrendDataPoint {
 
 export interface Alert {
   id: string
-  type: "low_moisture" | "high_temperature" | "low_ndvi" | "nutrient_deficiency"
+  type: "low_moisture" | "high_temp" | "low_ndvi" | "nutrient_deficiency"
   severity: "warning" | "critical"
   message: string
   fieldId: string
@@ -70,6 +70,7 @@ export interface SoilCropData {
   ecSalinity?: ECSalinityData
   irrigationAgent?: IrrigationAgentStatus
   yieldPrediction?: YieldPredictionData
+  source?: 'simulated' | 'EOSDA' | 'Sentinel-1' | 'Sentinel-2'
 }
 
 export class AnalyticsService {
@@ -147,6 +148,17 @@ export class AnalyticsService {
         fieldName: field.name
       })
     }
+    const temperature = 28 // This is currently hardcoded, but would come from sensors/weather data
+    if (temperature > 35) {
+      alerts.push({
+        id: `alert-${fieldId}-high-temp`,
+        type: "high_temp",
+        severity: temperature > 40 ? "critical" : "warning",
+        message: `High Soil Temperature: ${field.name}`,
+        fieldId: field.id,
+        fieldName: field.name
+      })
+    }
     if (ndvi < 0.3) {
       alerts.push({
         id: `alert-${fieldId}-ndvi`,
@@ -158,7 +170,6 @@ export class AnalyticsService {
       })
     }
 
-    const temperature = 28
     const healthScore = Math.round(ndvi * 100)
 
     // Generate Chlorophyll Data (EOSDA Sentinel-2)
@@ -209,7 +220,8 @@ export class AnalyticsService {
       chlorophyll: chlorophyllData,
       ecSalinity: ecSalinityData,
       irrigationAgent: irrigationAgentData,
-      yieldPrediction: yieldPredictionData
+      yieldPrediction: yieldPredictionData,
+      source: 'simulated'
     }
   }
 

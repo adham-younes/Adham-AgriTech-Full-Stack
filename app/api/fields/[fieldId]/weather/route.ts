@@ -113,8 +113,8 @@ export async function GET(request: Request, { params }: { params: { fieldId: str
       return NextResponse.json({ error: "FIELD_NOT_FOUND" }, { status: 404 })
     }
 
-    const lat = parseNumber(field.latitude ?? field.farms?.latitude)
-    const lng = parseNumber(field.longitude ?? field.farms?.longitude)
+    const lat = parseNumber(field.latitude ?? (field.farms as any)?.[0]?.latitude)
+    const lng = parseNumber(field.longitude ?? (field.farms as any)?.[0]?.longitude)
     if (lat == null || lng == null) {
       return NextResponse.json({ error: "FIELD_COORDS_MISSING", message: "Field missing coordinates" }, { status: 400 })
     }

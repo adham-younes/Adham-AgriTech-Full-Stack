@@ -42,12 +42,12 @@ export default function NewSoilAnalysisPage() {
   const [satelliteError, setSatelliteError] = useState<string | null>(null)
   const [satelliteResultInfo, setSatelliteResultInfo] = useState<
     | {
-        capturedAt: string | null
-        confidence: number | null
-        ndvi?: number | null
-        soilMoisture?: number | null
-        chlorophyll?: number | null
-      }
+      capturedAt: string | null
+      confidence: number | null
+      ndvi?: number | null
+      soilMoisture?: number | null
+      chlorophyll?: number | null
+    }
     | null
   >(null)
   const satelliteAutomationEnabled = isFeatureEnabled("soilAnalysisAutomation")
@@ -175,7 +175,7 @@ export default function NewSoilAnalysisPage() {
     setSatelliteResultInfo(null)
     setSatelliteLoading(true)
     try {
-      const payload = await fetchSatelliteInsights(formData.field_id, lang)
+      const payload = (await fetchSatelliteInsights(formData.field_id, lang)) as SatelliteAnalysisResponse | null
       if (!payload) {
         throw new Error(t[lang].satelliteErrorGeneric)
       }
@@ -331,16 +331,16 @@ export default function NewSoilAnalysisPage() {
   const satelliteInfoText =
     satelliteResultInfo && satelliteAutomationEnabled
       ? [
-          t[lang].satelliteApplied,
-          satelliteResultInfo.capturedAt
-            ? `${t[lang].satelliteCaptured}: ${formatCapturedDate(satelliteResultInfo.capturedAt, lang)}`
-            : null,
-          typeof satelliteResultInfo.confidence === "number"
-            ? `${t[lang].satelliteConfidence}: ${Math.round(satelliteResultInfo.confidence * 100)}%`
-            : null,
-        ]
-          .filter(Boolean)
-          .join(" • ")
+        t[lang].satelliteApplied,
+        satelliteResultInfo.capturedAt
+          ? `${t[lang].satelliteCaptured}: ${formatCapturedDate(satelliteResultInfo.capturedAt, lang)}`
+          : null,
+        typeof satelliteResultInfo.confidence === "number"
+          ? `${t[lang].satelliteConfidence}: ${Math.round(satelliteResultInfo.confidence * 100)}%`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" • ")
       : null
 
   return (

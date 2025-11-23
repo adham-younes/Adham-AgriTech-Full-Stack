@@ -52,7 +52,7 @@ export async function POST(request: Request) {
       height: payload.height ?? 768,
     })
 
-    return new NextResponse(buffer, {
+    return new NextResponse(buffer as unknown as BodyInit, {
       status: 200,
       headers: {
         "Content-Type": "image/png",

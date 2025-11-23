@@ -28,7 +28,7 @@ const MAPBOX_TILE_URL = MAPBOX_TOKEN
   : null
 const ESRI_TILE_URL =
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-const EOSDA_TILE_URL = process.env.NEXT_PUBLIC_EOSDA_TILE_URL?.trim() || "https://api-connect.eos.com"
+const EOSDA_TILE_URL = process.env.NEXT_PUBLIC_EOSDA_TILE_URL?.trim() || null
 const TRANSPORT_TILE_URL =
   "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}"
 const ESRI_ATTRIBUTION = "Imagery © Esri, Maxar, Earthstar Geographics"
@@ -74,31 +74,35 @@ const buildStyle = (options?: { sentinelTile?: string | null }): StyleSpecificat
   return {
     version: 8,
     sources: {
-      eosda: {
-        type: "raster",
-        tiles: [EOSDA_TILE_URL],
-        tileSize: 256,
-        attribution: EOSDA_ATTRIBUTION,
-      },
+      ...(EOSDA_TILE_URL
+        ? {
+          eosda: {
+            type: "raster",
+            tiles: [EOSDA_TILE_URL],
+            tileSize: 256,
+            attribution: EOSDA_ATTRIBUTION,
+          },
+        }
+        : {}),
       ...(MAPBOX_TILE_URL
         ? {
-            mapbox: {
-              type: "raster",
-              tiles: [MAPBOX_TILE_URL],
-              tileSize: 512,
-              attribution: MAPBOX_ATTRIBUTION,
-            },
-          }
+          mapbox: {
+            type: "raster",
+            tiles: [MAPBOX_TILE_URL],
+            tileSize: 512,
+            attribution: MAPBOX_ATTRIBUTION,
+          },
+        }
         : {}),
       ...(sentinelTile
         ? {
-            sentinel: {
-              type: "raster",
-              tiles: [sentinelTile],
-              tileSize: inferTileSize(sentinelTile),
-              attribution: SENTINEL_ATTRIBUTION,
-            },
-          }
+          sentinel: {
+            type: "raster",
+            tiles: [sentinelTile],
+            tileSize: inferTileSize(sentinelTile),
+            attribution: SENTINEL_ATTRIBUTION,
+          },
+        }
         : {}),
       esri: {
         type: "raster",
@@ -124,43 +128,47 @@ const buildStyle = (options?: { sentinelTile?: string | null }): StyleSpecificat
           "raster-opacity": 1,
         },
       } as const,
-      {
-        id: "eosda-layer",
-        type: "raster",
-        source: "eosda",
-        minzoom: 0,
-        maxzoom: 22,
-        paint: {
-          "raster-opacity": 1,
-        },
-      } as const,
+      ...(EOSDA_TILE_URL
+        ? [
+          {
+            id: "eosda-layer",
+            type: "raster",
+            source: "eosda",
+            minzoom: 0,
+            maxzoom: 22,
+            paint: {
+              "raster-opacity": 1,
+            },
+          } as const,
+        ]
+        : []),
       ...(MAPBOX_TILE_URL
         ? [
-            {
-              id: "mapbox-layer",
-              type: "raster",
-              source: "mapbox",
-              minzoom: 0,
-              maxzoom: 22,
-              paint: {
-                "raster-opacity": 1,
-              },
-            } as const,
-          ]
+          {
+            id: "mapbox-layer",
+            type: "raster",
+            source: "mapbox",
+            minzoom: 0,
+            maxzoom: 22,
+            paint: {
+              "raster-opacity": 1,
+            },
+          } as const,
+        ]
         : []),
       ...(sentinelTile
         ? [
-            {
-              id: "sentinel-layer",
-              type: "raster",
-              source: "sentinel",
-              minzoom: 0,
-              maxzoom: 22,
-              paint: {
-                "raster-opacity": MAPBOX_TILE_URL ? 0 : 1,
-              },
-            } as const,
-          ]
+          {
+            id: "sentinel-layer",
+            type: "raster",
+            source: "sentinel",
+            minzoom: 0,
+            maxzoom: 22,
+            paint: {
+              "raster-opacity": MAPBOX_TILE_URL ? 0 : 1,
+            },
+          } as const,
+        ]
         : []),
       {
         id: "esri-layer",
@@ -367,13 +375,13 @@ export function FieldBoundaryEditor({
 
     const map = mapRef.current
     if (map.getSource("quad-line")) {
-      ;(map.getSource("quad-line") as maplibregl.GeoJSONSource).setData(lineFc)
+      ; (map.getSource("quad-line") as maplibregl.GeoJSONSource).setData(lineFc)
     }
     if (map.getSource("quad-polygon")) {
-      ;(map.getSource("quad-polygon") as maplibregl.GeoJSONSource).setData(polyFc)
+      ; (map.getSource("quad-polygon") as maplibregl.GeoJSONSource).setData(polyFc)
     }
     if (map.getSource("quad-points")) {
-      ;(map.getSource("quad-points") as maplibregl.GeoJSONSource).setData(ptsFc)
+      ; (map.getSource("quad-points") as maplibregl.GeoJSONSource).setData(ptsFc)
     }
   }, [])
 
@@ -447,8 +455,8 @@ export function FieldBoundaryEditor({
 
   const initialCenterRef = useRef<[number, number]>(
     (initialValueRef.current?.coordinates?.[0]?.[0] as [number, number]) ??
-      (initialCenter as [number, number]) ??
-      DEFAULT_CENTER,
+    (initialCenter as [number, number]) ??
+    DEFAULT_CENTER,
   )
   const initialZoomRef = useRef(initialZoom)
 
@@ -467,7 +475,7 @@ export function FieldBoundaryEditor({
     map.doubleClickZoom.disable()
     map.touchZoomRotate.enable()
     if (typeof (map as any).touchPitchEnable === "function") {
-      ;(map as any).touchPitchEnable()
+      ; (map as any).touchPitchEnable()
     }
     try {
       map.getCanvas().style.touchAction = "manipulation"
@@ -525,7 +533,7 @@ export function FieldBoundaryEditor({
         mapRef.current.addSource("quad-line", { type: "geojson", data: lineFc })
         mapRef.current.addLayer({ id: "quad-line-layer", type: "line", source: "quad-line", paint: { "line-color": "#22c55e", "line-width": 2 } })
       } else {
-        ;(mapRef.current.getSource("quad-line") as maplibregl.GeoJSONSource).setData(lineFc)
+        ; (mapRef.current.getSource("quad-line") as maplibregl.GeoJSONSource).setData(lineFc)
       }
 
       if (!mapRef.current.getSource("quad-polygon")) {
@@ -533,7 +541,7 @@ export function FieldBoundaryEditor({
         mapRef.current.addLayer({ id: "quad-polygon-fill", type: "fill", source: "quad-polygon", paint: { "fill-color": "#22c55e", "fill-opacity": 0.12 } })
         mapRef.current.addLayer({ id: "quad-polygon-stroke", type: "line", source: "quad-polygon", paint: { "line-color": "#15803d", "line-width": 2 } })
       } else {
-        ;(mapRef.current.getSource("quad-polygon") as maplibregl.GeoJSONSource).setData(polyFc)
+        ; (mapRef.current.getSource("quad-polygon") as maplibregl.GeoJSONSource).setData(polyFc)
       }
 
       if (!mapRef.current.getSource("quad-points")) {
@@ -556,7 +564,7 @@ export function FieldBoundaryEditor({
           },
         })
       } else {
-        ;(mapRef.current.getSource("quad-points") as maplibregl.GeoJSONSource).setData(ptsFc)
+        ; (mapRef.current.getSource("quad-points") as maplibregl.GeoJSONSource).setData(ptsFc)
       }
     }
 
@@ -597,7 +605,7 @@ export function FieldBoundaryEditor({
 
     const initializeDraw = async () => {
       try {
-    if (enforceFourPoints) {
+        if (enforceFourPoints) {
           // custom 4-point capture mode (no Mapbox Draw)
           setDrawReady(true)
           updateQuadLayers()
@@ -789,15 +797,15 @@ export function FieldBoundaryEditor({
   const instructions =
     lang === "ar"
       ? [
-          "انقر على زر المضلع لبدء الرسم (الخيار الأول في أعلى الخريطة).",
-          "ارسم نقاطًا حول حدود الحقل، ثم اضغط زر \"إنهاء الرسم\" أو انقر نقرتين متتاليتين لإغلاق المضلع.",
-          "استخدم زر \"مسح الحدود\" لإعادة المحاولة بسرعة عند الحاجة.",
-        ]
+        "انقر على زر المضلع لبدء الرسم (الخيار الأول في أعلى الخريطة).",
+        "ارسم نقاطًا حول حدود الحقل، ثم اضغط زر \"إنهاء الرسم\" أو انقر نقرتين متتاليتين لإغلاق المضلع.",
+        "استخدم زر \"مسح الحدود\" لإعادة المحاولة بسرعة عند الحاجة.",
+      ]
       : [
-          "Select the polygon tool to start drawing (first button on the map toolbar).",
-          "Drop points around the field, then click “Finish drawing” or double-click to close the polygon.",
-          "Use “Clear boundary” to reset instantly if you need to redraw.",
-        ]
+        "Select the polygon tool to start drawing (first button on the map toolbar).",
+        "Drop points around the field, then click “Finish drawing” or double-click to close the polygon.",
+        "Use “Clear boundary” to reset instantly if you need to redraw.",
+      ]
 
   const areaLabel = (() => {
     if (!currentArea) return lang === "ar" ? "لم يتم تحديد مساحة" : "No area defined"
@@ -812,24 +820,23 @@ export function FieldBoundaryEditor({
 
   return (
     <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between text-xs text-muted-foreground">
-          <span>{lang === "ar" ? "مزود صور الأقمار الصناعية" : "Satellite imagery provider"}</span>
-          <span
-            className={`font-semibold ${
-              imageryProvider === "mapbox"
-                ? "text-emerald-400"
-                : imageryProvider === "sentinel"
-                  ? "text-emerald-500"
-                  : "text-amber-500"
+      <div className="flex flex-wrap items-center justify-between text-xs text-muted-foreground">
+        <span>{lang === "ar" ? "مزود صور الأقمار الصناعية" : "Satellite imagery provider"}</span>
+        <span
+          className={`font-semibold ${imageryProvider === "mapbox"
+            ? "text-emerald-400"
+            : imageryProvider === "sentinel"
+              ? "text-emerald-500"
+              : "text-amber-500"
             }`}
-          >
-            {imageryProvider === "mapbox"
-              ? "Mapbox"
-              : imageryProvider === "sentinel"
-                ? "Sentinel Hub"
-                : "Esri World Imagery"}
-          </span>
-        </div>
+        >
+          {imageryProvider === "mapbox"
+            ? "Mapbox"
+            : imageryProvider === "sentinel"
+              ? "Sentinel Hub"
+              : "Esri World Imagery"}
+        </span>
+      </div>
       {providerFallback && (
         <div className="text-[11px] text-amber-500">
           {lang === "ar"
@@ -880,7 +887,7 @@ export function FieldBoundaryEditor({
                     updateQuadLayers()
                     if (quadPointsRef.current.length === 4) finalizeQuad()
                   },
-                  () => {/* ignore error */},
+                  () => {/* ignore error */ },
                   { enableHighAccuracy: true, maximumAge: 10_000, timeout: 10_000 },
                 )
               }}

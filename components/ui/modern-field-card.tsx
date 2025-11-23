@@ -5,12 +5,12 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { 
-  BarChart3, 
-  TrendingUp, 
-  Droplets, 
-  Sun, 
-  Wind, 
+import {
+  BarChart3,
+  TrendingUp,
+  Droplets,
+  Sun,
+  Wind,
   AlertTriangle,
   CheckCircle,
   Activity,
@@ -106,22 +106,22 @@ export function ModernFieldCard({
   const calculateHealthScore = () => {
     const ndvi = metrics?.ndvi?.latest ?? field.last_ndvi ?? field.ndvi_score
     const moisture = metrics?.moisture?.latest ?? field.last_moisture ?? field.moisture_index
-    
+
     if (!ndvi && !moisture) return 0
-    
+
     let score = 0
     let count = 0
-    
+
     if (ndvi) {
       score += ((ndvi + 1) / 2) * 100 // Normalize NDVI from -1,1 to 0-100
       count++
     }
-    
+
     if (moisture) {
       score += moisture // Moisture is already 0-100
       count++
     }
-    
+
     return count > 0 ? score / count : 0
   }
 
@@ -139,13 +139,13 @@ export function ModernFieldCard({
     const moisture = metrics?.moisture?.latest ?? field.last_moisture ?? field.moisture_index
     const temperature = metrics?.temperature?.latest ?? field.last_temperature
     const ndvi = metrics?.ndvi?.latest ?? field.last_ndvi ?? field.ndvi_score
-    
+
     let alerts = 0
-    
+
     if (moisture && moisture < 30) alerts++
     if (temperature && temperature > 35) alerts++
     if (ndvi && ndvi < 0.3) alerts++
-    
+
     return alerts
   }
 
@@ -155,7 +155,7 @@ export function ModernFieldCard({
     <Card className="overflow-hidden hover:shadow-lg transition-all duration-300 border-0 bg-gray-900/90 backdrop-blur-sm">
       {/* Header with gradient background */}
       <div className={`h-2 ${healthStatus.color}`} />
-      
+
       <div className="p-6">
         {/* Field Header */}
         <div className="flex items-start justify-between mb-4">
@@ -176,7 +176,7 @@ export function ModernFieldCard({
               )}
             </div>
           </div>
-          
+
           {/* Health Score Badge */}
           <div className="text-center">
             <div className={`text-2xl font-bold ${healthStatus.textColor}`}>
@@ -206,7 +206,7 @@ export function ModernFieldCard({
               <span className="text-xs text-gray-600">{translations.moisture}</span>
             </div>
             <div className="text-lg font-bold text-blue-700">
-              {metrics?.moisture?.latest ?? field.last_moisture ?? field.moisture_index 
+              {metrics?.moisture?.latest ?? field.last_moisture ?? field.moisture_index
                 ? `${(metrics?.moisture?.latest ?? field.last_moisture ?? field.moisture_index)?.toFixed(1)}%`
                 : "--"
               }
@@ -261,7 +261,7 @@ export function ModernFieldCard({
           <Alert className="mb-4 border-amber-200 bg-amber-50">
             <AlertTriangle className="h-4 w-4 text-amber-600" />
             <AlertDescription className="text-sm">
-              {lang === "ar" 
+              {lang === "ar"
                 ? `${alertCount} تنبيهات نشطة تتطلب الانتباه`
                 : `${alertCount} active alerts require attention`
               }
@@ -271,14 +271,14 @@ export function ModernFieldCard({
 
         {/* Action Buttons */}
         <div className="flex gap-2">
-          <Button 
+          <Button
             onClick={onClick}
             className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white"
           >
             <Eye className="h-4 w-4 mr-2" />
             {translations.viewDetails}
           </Button>
-          
+
           <div className="flex gap-1">
             <Button variant="outline" size="sm" className="h-9 w-9 p-0">
               <Satellite className="h-4 w-4" />
@@ -293,14 +293,14 @@ export function ModernFieldCard({
         <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-200">
           <div className="flex items-center gap-1 text-xs text-gray-500">
             <Calendar className="h-3 w-3" />
-            {field.last_reading_at || metrics?.ndvi?.date
-              ? new Date(field.last_reading_at || metrics?.ndvi?.date!).toLocaleDateString(
-                  lang === "ar" ? "ar-EG" : "en-US"
-                )
-              : "--"
-            }
+            {(() => {
+              const dateValue = field.last_reading_at || metrics?.ndvi?.date
+              return dateValue
+                ? new Date(dateValue).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-US")
+                : "--"
+            })()}
           </div>
-          
+
           {field.latitude && field.longitude && (
             <div className="flex items-center gap-1 text-xs text-gray-500">
               <MapPin className="h-3 w-3" />

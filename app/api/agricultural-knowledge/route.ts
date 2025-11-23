@@ -23,7 +23,7 @@ export async function GET(request: Request) {
 
         const supabase = await createSupabaseServerClient()
 
-        let results: any = {}
+        const results: any = {}
 
         // Search diseases
         if (!type || type === 'disease') {

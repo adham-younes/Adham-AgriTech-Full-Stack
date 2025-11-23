@@ -106,13 +106,19 @@ export async function GET(request: Request, { params }: { params: { fieldId: str
       evi: row.evi_value,
       ndwi: row.ndwi_value,
       computedAt: row.computed_at,
-      image: row.satellite_images
+      image: Array.isArray(row.satellite_images) && row.satellite_images[0]
         ? {
-            id: row.satellite_images.id,
-            capturedAt: row.satellite_images.captured_at,
-            previewUrl: row.satellite_images.image_url,
+          id: row.satellite_images[0].id,
+          capturedAt: row.satellite_images[0].captured_at,
+          previewUrl: row.satellite_images[0].image_url,
+        }
+        : !Array.isArray(row.satellite_images) && row.satellite_images
+          ? {
+            id: (row.satellite_images as any).id,
+            capturedAt: (row.satellite_images as any).captured_at,
+            previewUrl: (row.satellite_images as any).image_url,
           }
-        : null,
+          : null,
     })) ?? []
 
   return NextResponse.json({

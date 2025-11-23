@@ -37,7 +37,7 @@ export async function GET(request: Request, context: { params: Params }) {
       timeRange,
     })
 
-    return new NextResponse(buffer, {
+    return new NextResponse(buffer as unknown as BodyInit, {
       status: 200,
       headers: {
         "Content-Type": format,

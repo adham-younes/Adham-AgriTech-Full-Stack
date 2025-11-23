@@ -1,6 +1,6 @@
 import { parseISO, isValid } from "date-fns"
 
-type DateInput = string | number | Date | null | undefined
+export type DateInput = string | number | Date | null | undefined
 
 export function safeDate(value: DateInput): Date | null {
   if (value == null) return null

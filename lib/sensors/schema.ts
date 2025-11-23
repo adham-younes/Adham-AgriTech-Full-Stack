@@ -9,7 +9,7 @@ export const sensorReadingSchema = z.object({
   pH: z.number().min(0).max(14).optional(),
   salinity: z.number().min(0).optional(),
   batteryStatus: z.number().min(0).max(100).optional(),
-  payload: z.record(z.any()).optional(),
+  payload: z.record(z.string(), z.any()).optional(),
 })
 
 export type SensorReadingPayload = z.infer<typeof sensorReadingSchema>

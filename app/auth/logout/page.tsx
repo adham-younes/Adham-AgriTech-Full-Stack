@@ -17,24 +17,25 @@ export default function LogoutPage() {
 
   useEffect(() => {
     let mounted = true
+    let timeoutId: NodeJS.Timeout
+
     async function signOut() {
       try {
         await supabase.auth.signOut()
         if (!mounted) return
         setStatus("done")
-        const timeout = setTimeout(() => router.replace("/"), 1200)
-        return () => clearTimeout(timeout)
+        timeoutId = setTimeout(() => router.replace("/"), 1200)
       } catch (error) {
         console.error("[Logout] Failed to sign out:", error)
         if (mounted) setStatus("error")
       }
     }
-    const cleanup = signOut()
+
+    void signOut()
+
     return () => {
       mounted = false
-      if (typeof cleanup === "function") {
-        cleanup()
-      }
+      clearTimeout(timeoutId)
     }
   }, [router, supabase])
 

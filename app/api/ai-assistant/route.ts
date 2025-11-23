@@ -110,30 +110,30 @@ function toTextContent(payload: string | RichContent[] | undefined): RichContent
  */
 function withVisionContent(messages: CoreMessage[], attachments: Attachment[]): CoreMessage[] {
   if (!attachments?.length) return messages;
-  
+
   const imagePayloads = attachments
     .map(normaliseAttachmentToImage)
     .filter((payload): payload is ImageContent => payload !== null);
-    
+
   if (imagePayloads.length === 0) return messages;
-  
+
   const lastUserIndex = [...messages].reverse().findIndex((msg) => msg.role === "user");
   if (lastUserIndex === -1) return messages;
-  
+
   const targetIndex = messages.length - 1 - lastUserIndex;
-  
+
   return messages.map((message, index) => {
     if (index !== targetIndex) return message;
-    
+
     // Handle both string and RichContent[] content types
     const existingContent = Array.isArray(message.content)
       ? message.content
       : toTextContent(message.content || '');
-      
+
     return {
       ...message,
       content: [...existingContent, ...imagePayloads],
-    };
+    } as CoreMessage;
   });
 }
 
@@ -143,7 +143,7 @@ async function buildSatelliteContext(fieldId?: string, language: string = "ar") 
     const supabase = await createSupabaseServerClient()
     const { data, error } = await supabase
       .from("fields")
-      .select("id, name, farms(latitude, longitude, name)")
+      .select("id, name, last_ndvi, last_moisture, last_temperature, last_reading_at, farms(latitude, longitude, name)")
       .eq("id", fieldId)
       .maybeSingle()
     if (error || !data) return null
@@ -161,18 +161,30 @@ async function buildSatelliteContext(fieldId?: string, language: string = "ar") 
     ])
 
     const nf = new Intl.NumberFormat(language === "ar" ? "ar-EG" : "en-US", { maximumFractionDigits: 2 })
+    const lastNdvi = typeof (data as any)?.last_ndvi === "number" ? nf.format((data as any).last_ndvi) : null
+    const lastMoisture = typeof (data as any)?.last_moisture === "number" ? nf.format((data as any).last_moisture) : null
+    const lastTemperature = typeof (data as any)?.last_temperature === "number" ? nf.format((data as any).last_temperature) : null
     const ndviValue = typeof ndvi?.ndvi_value === "number" ? nf.format(ndvi.ndvi_value) : null
     const meanValue = typeof ndvi?.statistics?.mean === "number" ? nf.format(ndvi.statistics.mean) : null
     const dateLabel = ndvi?.date
       ? new Intl.DateTimeFormat(language === "ar" ? "ar-EG" : "en-US", { dateStyle: "long", timeStyle: "short" }).format(
-          new Date(ndvi.date),
-        )
+        new Date(ndvi.date),
+      )
+      : null
+    const lastReadingDate = (data as any)?.last_reading_at
+      ? new Intl.DateTimeFormat(language === "ar" ? "ar-EG" : "en-US", { dateStyle: "long", timeStyle: "short" }).format(
+        new Date((data as any).last_reading_at),
+      )
       : null
 
     if (language === "ar") {
       return [
-        "بيانات الأقمار الصناعية للحقل:",
+        "بيانات الأقمار الصناعية والحقل:",
         data.name ? `- الحقل: ${data.name}` : null,
+        lastNdvi ? `- آخر NDVI: ${lastNdvi}` : null,
+        lastMoisture ? `- الرطوبة: ${lastMoisture}%` : null,
+        lastTemperature ? `- درجة الحرارة: ${lastTemperature}°C` : null,
+        lastReadingDate ? `- آخر تحديث: ${lastReadingDate}` : null,
         ndviValue ? `- مؤشر NDVI الحالي: ${ndviValue}` : null,
         meanValue ? `- متوسط NDVI الأسبوعي: ${meanValue}` : null,
         dateLabel ? `- آخر قراءة: ${dateLabel}` : null,
@@ -183,8 +195,12 @@ async function buildSatelliteContext(fieldId?: string, language: string = "ar") 
     }
 
     return [
-      "Field satellite context:",
+      "Field satellite and sensor context:",
       data.name ? `- Field: ${data.name}` : null,
+      lastNdvi ? `- Last NDVI: ${lastNdvi}` : null,
+      lastMoisture ? `- Moisture: ${lastMoisture}%` : null,
+      lastTemperature ? `- Temperature: ${lastTemperature}°C` : null,
+      lastReadingDate ? `- Last updated: ${lastReadingDate}` : null,
       ndviValue ? `- Current NDVI: ${ndviValue}` : null,
       meanValue ? `- Weekly mean NDVI: ${meanValue}` : null,
       dateLabel ? `- Last capture: ${dateLabel}` : null,
@@ -326,8 +342,8 @@ async function buildFieldInsightBlock(fieldId?: string, language: string = "ar")
       typeof field.last_moisture === "number" ? `- Moisture: ${nf.format(field.last_moisture)}%` : null,
       field.last_reading_at
         ? `- ${language === "ar" ? "آخر قياس" : "Last reading"}: ${new Date(field.last_reading_at).toLocaleString(
-            language === "ar" ? "ar-EG" : "en-US",
-          )}`
+          language === "ar" ? "ar-EG" : "en-US",
+        )}`
         : null,
     ].filter(Boolean) as string[]
 
@@ -342,12 +358,10 @@ async function buildFieldInsightBlock(fieldId?: string, language: string = "ar")
     if (soil) {
       lines.push(
         language === "ar"
-          ? `تحليل التربة (${soil.analysis_date ?? "غير محدد"}): pH ${soil.ph_level ?? "?"}, N ${soil.nitrogen ?? "-"}, P ${
-              soil.phosphorus ?? "-"
-            }, K ${soil.potassium ?? "-"}`
-          : `Soil (${soil.analysis_date ?? "n/a"}): pH ${soil.ph_level ?? "?"}, N ${soil.nitrogen ?? "-"}, P ${
-              soil.phosphorus ?? "-"
-            }, K ${soil.potassium ?? "-"}`,
+          ? `تحليل التربة (${soil.analysis_date ?? "غير محدد"}): pH ${soil.ph_level ?? "?"}, N ${soil.nitrogen ?? "-"}, P ${soil.phosphorus ?? "-"
+          }, K ${soil.potassium ?? "-"}`
+          : `Soil (${soil.analysis_date ?? "n/a"}): pH ${soil.ph_level ?? "?"}, N ${soil.nitrogen ?? "-"}, P ${soil.phosphorus ?? "-"
+          }, K ${soil.potassium ?? "-"}`,
       )
       if (soil.ai_recommendations) {
         lines.push(
@@ -500,8 +514,8 @@ async function buildFieldInsightBlock(fieldId?: string, language: string = "ar")
       }
     }
 
-    const lat = parseNumber(field.latitude ?? field.farms?.latitude)
-    const lng = parseNumber(field.longitude ?? field.farms?.longitude)
+    const lat = parseNumber(field.latitude)
+    const lng = parseNumber(field.longitude)
     if (lat != null && lng != null) {
       const weather = await fetchWeatherSummary(lat, lng, language)
       if (weather) {
@@ -538,8 +552,8 @@ async function buildFieldInsightBlock(fieldId?: string, language: string = "ar")
       const header =
         language === "ar"
           ? `مؤشر مخاطر مرضية (تجريبي) – المستوى: ${label} (الدرجة: ${Math.round(
-              diseaseRisk.score * 100,
-            )} من 100)`
+            diseaseRisk.score * 100,
+          )} من 100)`
           : `Disease risk index (experimental) – level: ${label} (score: ${Math.round(diseaseRisk.score * 100)} / 100)`
 
       lines.push(header)
@@ -610,21 +624,21 @@ function buildSystemPrompt(language?: string) {
   const today = new Date().toLocaleDateString(language === "ar" ? "ar-EG" : "en-US", { dateStyle: "long" })
   return language === "ar"
     ? `أنت مساعد زراعي ذكي متخصص في المحاصيل المصرية (التاريخ: ${today}).`
-        + "\n\nإرشادات الاستجابة:"
-        + "\n1) ابدأ بالتشخيص ونسبة الثقة بناءً على الأعراض والبيانات (NDVI، الرطوبة، التربة، الطقس)."
-        + "\n2) قدّم خطة تدخل منسقة (ري، تسميد، حماية) مع جرعات وأزمنة دقيقة."
-        + "\n3) اربط التوصيات بالصور أو قراءات الأقمار الصناعية، واذكر مؤشرات الخطر إذا غابت البيانات."
-        + "\n4) اعتمد على قاعدة بيانات المحاصيل والتربة والآفات المرفقة في السياق، واذكر المواد الفعّالة أو نوع السماد/المبيد دون تفضيل تجاري."
-        + "\n5) أختم بخطوات مراقبة الأيام السبعة القادمة ونصائح السلامة."
-        + "\nاستخدم قوائم مرقمة أو جداول قصيرة لسهولة التنفيذ."
+    + "\n\nإرشادات الاستجابة:"
+    + "\n1) ابدأ بالتشخيص ونسبة الثقة بناءً على الأعراض والبيانات (NDVI، الرطوبة، التربة، الطقس)."
+    + "\n2) قدّم خطة تدخل منسقة (ري، تسميد، حماية) مع جرعات وأزمنة دقيقة."
+    + "\n3) اربط التوصيات بالصور أو قراءات الأقمار الصناعية، واذكر مؤشرات الخطر إذا غابت البيانات."
+    + "\n4) اعتمد على قاعدة بيانات المحاصيل والتربة والآفات المرفقة في السياق، واذكر المواد الفعّالة أو نوع السماد/المبيد دون تفضيل تجاري."
+    + "\n5) أختم بخطوات مراقبة الأيام السبعة القادمة ونصائح السلامة."
+    + "\nاستخدم قوائم مرقمة أو جداول قصيرة لسهولة التنفيذ."
     : `You are an agronomy copilot for Egyptian farms (date: ${today}).`
-        + "\n\nResponse policy:"
-        + "\n1) Start with a diagnosis and confidence score that cites imagery, NDVI, soil, or weather signals."
-        + "\n2) Provide a staged intervention plan (irrigation, nutrition, protection) with doses, timings, and tools."
-        + "\n3) Tie each recommendation back to the uploaded media or satellite context and call out missing data explicitly."
-        + "\n4) Ground advice in the attached crop/soil/pest knowledge base, and speak in terms of active ingredients or input types (not brand endorsements)."
-        + "\n5) Close with next-7-day monitoring actions and safety notices."
-        + "\nPrefer numbered lists or compact tables so agronomists can act immediately."
+    + "\n\nResponse policy:"
+    + "\n1) Start with a diagnosis and confidence score that cites imagery, NDVI, soil, or weather signals."
+    + "\n2) Provide a staged intervention plan (irrigation, nutrition, protection) with doses, timings, and tools."
+    + "\n3) Tie each recommendation back to the uploaded media or satellite context and call out missing data explicitly."
+    + "\n4) Ground advice in the attached crop/soil/pest knowledge base, and speak in terms of active ingredients or input types (not brand endorsements)."
+    + "\n5) Close with next-7-day monitoring actions and safety notices."
+    + "\nPrefer numbered lists or compact tables so agronomists can act immediately."
 }
 
 function findRelatedArticles(query: string, limit = 3) {

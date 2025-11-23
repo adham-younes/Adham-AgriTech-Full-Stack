@@ -7,9 +7,9 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { 
-  Plus, 
-  Loader2, 
+import {
+  Plus,
+  Loader2,
   Droplets,
   Calendar,
   MapPin,
@@ -255,28 +255,28 @@ export default function ProfessionalIrrigationPage() {
     let score = 0
 
     // Efficiency scoring (most important)
-    const efficiencyScore = system.efficiency >= 75 && system.efficiency <= 90 ? 30 : 
-                           system.efficiency >= 60 && system.efficiency <= 95 ? 20 : 10
+    const efficiencyScore = system.efficiency >= 75 && system.efficiency <= 90 ? 30 :
+      system.efficiency >= 60 && system.efficiency <= 95 ? 20 : 10
     score += efficiencyScore
 
     // Flow rate scoring
-    const flowScore = system.flow_rate >= 10 && system.flow_rate <= 50 ? 20 : 
-                     system.flow_rate >= 5 && system.flow_rate <= 100 ? 15 : 5
+    const flowScore = system.flow_rate >= 10 && system.flow_rate <= 50 ? 20 :
+      system.flow_rate >= 5 && system.flow_rate <= 100 ? 15 : 5
     score += flowScore
 
     // Pressure scoring
-    const pressureScore = system.pressure >= 20 && system.pressure <= 60 ? 20 : 
-                         system.pressure >= 15 && system.pressure <= 80 ? 15 : 5
+    const pressureScore = system.pressure >= 20 && system.pressure <= 60 ? 20 :
+      system.pressure >= 15 && system.pressure <= 80 ? 15 : 5
     score += pressureScore
 
     // Energy consumption scoring (lower is better)
-    const energyScore = system.energy_consumption <= 5 ? 15 : 
-                       system.energy_consumption <= 10 ? 10 : 5
+    const energyScore = system.energy_consumption <= 5 ? 15 :
+      system.energy_consumption <= 10 ? 10 : 5
     score += energyScore
 
     // Coverage area scoring
-    const coverageScore = system.coverage_area >= 50 && system.coverage_area <= 200 ? 15 : 
-                         system.coverage_area >= 20 && system.coverage_area <= 300 ? 10 : 5
+    const coverageScore = system.coverage_area >= 50 && system.coverage_area <= 200 ? 15 :
+      system.coverage_area >= 20 && system.coverage_area <= 300 ? 10 : 5
     score += coverageScore
 
     // Automation and sensor integration bonuses
@@ -296,7 +296,7 @@ export default function ProfessionalIrrigationPage() {
 
   const getRecommendations = (system: IrrigationSystemData) => {
     const recommendations = []
-    
+
     if (system.efficiency < 60) {
       recommendations.push(lang === "ar" ? "تحسين كفاءة النظام من خلال الصيانة الدورية" : "Improve system efficiency through regular maintenance")
     }
@@ -314,7 +314,7 @@ export default function ProfessionalIrrigationPage() {
     }
 
     // Check maintenance requirements
-    const daysSinceMaintenance = system.last_maintenance ? 
+    const daysSinceMaintenance = system.last_maintenance ?
       Math.floor((Date.now() - new Date(system.last_maintenance).getTime()) / (1000 * 60 * 60 * 24)) : 365
     if (daysSinceMaintenance > 90) {
       recommendations.push(lang === "ar" ? "إجراء صيانة دورية للنظام" : "Perform regular system maintenance")
@@ -365,7 +365,7 @@ export default function ProfessionalIrrigationPage() {
             {t.irrigationManagement}
           </h1>
           <p className="text-gray-400 mt-2">
-            {lang === "ar" 
+            {lang === "ar"
               ? "إدارة أنظمة الري بكفاءة عالية باستخدام تقنيات متقدمة وبيانات الأقمار الصناعية"
               : "High-efficiency irrigation management using advanced technologies and satellite data"
             }
@@ -392,7 +392,7 @@ export default function ProfessionalIrrigationPage() {
               </span>
             ) : (
               <span className="text-blue-800">
-                {lang === "ar" 
+                {lang === "ar"
                   ? `تمت مزامنة بيانات الأقمار الصناعية لـ ${Object.keys(fieldInsights).length} حقل`
                   : `Satellite data synced for ${Object.keys(fieldInsights).length} fields`
                 }
@@ -407,7 +407,7 @@ export default function ProfessionalIrrigationPage() {
           <Droplets className="h-16 w-16 text-gray-400 mx-auto mb-4" />
           <h3 className="text-xl font-semibold text-gray-300 mb-2">{t.noSystems}</h3>
           <p className="text-gray-400 mb-6">
-            {lang === "ar" 
+            {lang === "ar"
               ? "ابدأ بإضافة أنظمة الري لإدارة استهلاك المياه بكفاءة"
               : "Start by adding irrigation systems to manage water consumption efficiently"
             }
@@ -432,7 +432,7 @@ export default function ProfessionalIrrigationPage() {
                 <Droplets className="h-8 w-8 text-blue-500" />
               </div>
             </Card>
-            
+
             <Card className="p-4 bg-gradient-to-br from-emerald-50 to-green-50 border border-emerald-200">
               <div className="flex items-center justify-between">
                 <div>
@@ -444,7 +444,7 @@ export default function ProfessionalIrrigationPage() {
                 <Gauge className="h-8 w-8 text-emerald-500" />
               </div>
             </Card>
-            
+
             <Card className="p-4 bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200">
               <div className="flex items-center justify-between">
                 <div>
@@ -470,7 +470,7 @@ export default function ProfessionalIrrigationPage() {
                 <Card key={system.id} className={`overflow-hidden border-2 ${healthStatus.borderColor} bg-white/95 backdrop-blur-sm`}>
                   {/* Health Status Header */}
                   <div className={`h-3 ${healthStatus.color}`} />
-                  
+
                   <div className="p-6">
                     {/* System Header */}
                     <div className="flex items-start justify-between mb-6">
@@ -490,7 +490,7 @@ export default function ProfessionalIrrigationPage() {
                         <div className="flex items-center gap-4 text-sm text-gray-600">
                           <span className="flex items-center gap-1">
                             <Calendar className="h-4 w-4" />
-                            {system.last_maintenance ? 
+                            {system.last_maintenance ?
                               new Date(system.last_maintenance).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-US") :
                               lang === "ar" ? "غير محدد" : "Not specified"
                             }
@@ -501,7 +501,7 @@ export default function ProfessionalIrrigationPage() {
                           </span>
                         </div>
                       </div>
-                      
+
                       {/* Health Score */}
                       <div className="text-center">
                         <div className={`relative w-20 h-20 rounded-full ${healthStatus.color} flex items-center justify-center`}>
@@ -585,8 +585,8 @@ export default function ProfessionalIrrigationPage() {
                         </div>
                         <div className="text-lg font-bold text-indigo-700">
                           {system.automation_level === "full" ? (lang === "ar" ? "كامل" : "Full") :
-                           system.automation_level === "semi" ? (lang === "ar" ? "نصف آلي" : "Semi") :
-                           (lang === "ar" ? "يدوي" : "Manual")}
+                            system.automation_level === "semi" ? (lang === "ar" ? "نصف آلي" : "Semi") :
+                              (lang === "ar" ? "يدوي" : "Manual")}
                         </div>
                       </div>
 
@@ -597,8 +597,8 @@ export default function ProfessionalIrrigationPage() {
                           <Activity className="h-4 w-4 text-teal-600" />
                         </div>
                         <div className="text-lg font-bold text-teal-700">
-                          {system.sensor_integration ? 
-                            (lang === "ar" ? "مدمج" : "Integrated") : 
+                          {system.sensor_integration ?
+                            (lang === "ar" ? "مدمج" : "Integrated") :
                             (lang === "ar" ? "غير مدمج" : "Not Integrated")}
                         </div>
                       </div>
@@ -621,71 +621,44 @@ export default function ProfessionalIrrigationPage() {
                           <span className="text-lg font-semibold text-gray-800">
                             {lang === "ar" ? "رؤى الأقمار الصناعية" : "Satellite Insights"}
                           </span>
-                        </div>
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-                          <div>
-                            <div className="text-gray-600">{lang === "ar" ? "رطوبة التربة" : "Soil Moisture"}</div>
-                            <div className="font-semibold text-blue-700">
-                              {fieldInsight.soilMoisture ? `${(fieldInsight.soilMoisture * 100).toFixed(1)}%` : "--"}
+                          {/* Health Progress Bar */}
+                          <div className="mb-6">
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="text-sm font-medium text-gray-700">{t.overallHealth}</span>
+                              <span className="text-sm text-gray-500">{healthScore}%</span>
                             </div>
+                            <Progress value={healthScore} className="h-3" />
                           </div>
-                          <div>
-                            <div className="text-gray-600">{lang === "ar" ? "إجهاد المياه" : "Water Stress"}</div>
-                            <div className="font-semibold text-blue-700">
-                              {fieldInsight.waterStress ? `${(fieldInsight.waterStress * 100).toFixed(1)}%` : "--"}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-gray-600">{lang === "ar" ? "NDVI" : "NDVI"}</div>
-                            <div className="font-semibold text-blue-700">
-                              {fieldInsight.ndvi?.toFixed(2) || "--"}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-gray-600">{lang === "ar" ? "درجة الحرارة" : "Temperature"}</div>
-                            <div className="font-semibold text-blue-700">
-                              {fieldInsight.temperature ? `${fieldInsight.temperature.toFixed(1)}°C` : "--"}
-                            </div>
+
+                          {/* Recommendations */}
+                          {recommendations.length > 0 && (
+                            <Alert className="mb-6 border-blue-200 bg-blue-50">
+                              <Info className="h-4 w-4 text-blue-600" />
+                              <AlertDescription>
+                                <div className="font-medium text-blue-900 mb-2">{t.recommendations}:</div>
+                                <ul className="text-sm text-blue-800 space-y-1">
+                                  {recommendations.map((rec, index) => (
+                                    <li key={index} className="flex items-start gap-2">
+                                      <span className="text-blue-600 mt-0.5">•</span>
+                                      {rec}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </AlertDescription>
+                            </Alert>
+                          )}
+
+                          {/* Action Buttons */}
+                          <div className="flex gap-2">
+                            <Link href={`/dashboard/irrigation/${system.id}`}>
+                              <Button variant="outline" className="flex-1 border-blue-200 hover:bg-blue-50">
+                                {t.viewDetails}
+                              </Button>
+                            </Link>
                           </div>
                         </div>
                       </div>
                     )}
-
-                    {/* Health Progress Bar */}
-                    <div className="mb-6">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-sm font-medium text-gray-700">{t.overallHealth}</span>
-                        <span className="text-sm text-gray-500">{healthScore}%</span>
-                      </div>
-                      <Progress value={healthScore} className="h-3" />
-                    </div>
-
-                    {/* Recommendations */}
-                    {recommendations.length > 0 && (
-                      <Alert className="mb-6 border-blue-200 bg-blue-50">
-                        <Info className="h-4 w-4 text-blue-600" />
-                        <AlertDescription>
-                          <div className="font-medium text-blue-900 mb-2">{t.recommendations}:</div>
-                          <ul className="text-sm text-blue-800 space-y-1">
-                            {recommendations.map((rec, index) => (
-                              <li key={index} className="flex items-start gap-2">
-                                <span className="text-blue-600 mt-0.5">•</span>
-                                {rec}
-                              </li>
-                            ))}
-                          </ul>
-                        </AlertDescription>
-                      </Alert>
-                    )}
-
-                    {/* Action Buttons */}
-                    <div className="flex gap-2">
-                      <Link href={`/dashboard/irrigation/${system.id}`}>
-                        <Button variant="outline" className="flex-1 border-blue-200 hover:bg-blue-50">
-                          {t.viewDetails}
-                        </Button>
-                      </Link>
-                    </div>
                   </div>
                 </Card>
               )
@@ -693,6 +666,4 @@ export default function ProfessionalIrrigationPage() {
           </div>
         </div>
       )}
-    </div>
-  )
-}
+

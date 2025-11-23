@@ -9,8 +9,11 @@ import Link from "next/link"
 import { useTranslation } from "@/lib/i18n/use-language"
 import { ProfessionalFieldCard } from "@/components/ui/professional-field-card"
 import { formatDateTimeLocale } from "@/lib/utils/date"
+import { useSearchParams } from "next/navigation"
 
 export default function FieldsPage() {
+  const searchParams = useSearchParams()
+  const farmId = searchParams?.get('farm_id')
   const { language, setLanguage } = useTranslation()
   const [fields, setFields] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -31,7 +34,7 @@ export default function FieldsPage() {
 
   useEffect(() => {
     fetchFields()
-  }, [])
+  }, [farmId])
 
   const fetchFieldMetrics = async (fieldId: string) => {
     try {
@@ -66,21 +69,26 @@ export default function FieldsPage() {
       }
 
       const data = await response.json()
-      const fieldsData = data.fields || []
+      let fieldsData = data.fields || []
+
+      if (farmId) {
+        fieldsData = fieldsData.filter((f: any) => f.farm_id === farmId)
+      }
+
       setFields(fieldsData)
-      
+
       // Fetch metrics for each field
       const metricsPromises = fieldsData.map(async (field: any) => {
         const metrics = await fetchFieldMetrics(field.id)
         return { fieldId: field.id, metrics }
       })
-      
+
       const metricsResults = await Promise.all(metricsPromises)
       const metricsMap = metricsResults.reduce((acc, { fieldId, metrics }) => {
         if (metrics) acc[fieldId] = metrics
         return acc
       }, {} as Record<string, any>)
-      
+
       setFieldMetrics(metricsMap)
     } catch (error) {
       console.error("[Fields] Error fetching fields:", error)

@@ -29,7 +29,7 @@ export default function SoilAnalysisDetailsPage() {
   }, [language])
 
   useEffect(() => {
-    fetchAnalysisDetails()
+    if (params?.id) fetchAnalysisDetails()
   }, [params.id])
 
   async function fetchAnalysisDetails() {
@@ -37,7 +37,7 @@ export default function SoilAnalysisDetailsPage() {
       const { data, error } = await supabase
         .from("soil_analysis")
         .select("*, fields(name, farms(name))")
-        .eq("id", params.id)
+        .eq("id", params && Array.isArray(params.id) ? params.id[0] : params?.id)
         .single()
 
       if (error) throw error

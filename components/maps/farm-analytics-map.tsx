@@ -26,7 +26,7 @@ const MAPBOX_TILE_URL = MAPBOX_TOKEN
 const MAPBOX_ATTRIBUTION = "Imagery \u00A9 Mapbox"
 const EOSDA_TILE_URL =
   process.env.NEXT_PUBLIC_EOSDA_TILE_URL?.trim() ||
-  "https://api-connect.eos.com";
+  "https://api.eosda.com";
 
 function withDefaultSentinelParams(url?: string) {
   if (!url) return url

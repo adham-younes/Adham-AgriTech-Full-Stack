@@ -8,30 +8,32 @@ export async function GET(req: Request) {
 
     const viewId = sp.get('viewId')
     const bands = sp.get('bands') || 'B04,B03,B02'
-    const zoom = sp.get('zoom') || '10'
-    const bbox = sp.get('bbox')
+    const z = sp.get('z') || '10'
+    const x = sp.get('x')
+    const y = sp.get('y')
     const width = sp.get('width') || '1024'
     const height = sp.get('height') || '1024'
     const calibrate = sp.get('calibrate') || undefined
     const colormap = sp.get('colormap') || undefined
     const minmax = sp.get('minmax') || undefined
 
-    if (!viewId || !bbox) {
-      return NextResponse.json({ error: 'Missing required params: viewId, bbox' }, { status: 400 })
+    if (!viewId || !x || !y) {
+      return NextResponse.json({ error: 'Missing required params: viewId, x, y' }, { status: 400 })
     }
 
     // Build EOSDA Connect render URL
     const mode = (process.env.EOSDA_API_MODE || '').trim().toLowerCase()
-    const defaultBase = mode === 'connect' ? 'https://api-connect.eos.com' : (process.env.EOSDA_API_BASE_URL || 'https://api-connect.eos.com')
+    const defaultBase = mode === 'connect' ? 'https://api.eosda.com' : (process.env.EOSDA_API_BASE_URL || 'https://api-connect.eos.com')
     const base = (process.env.EOSDA_API_BASE_URL || defaultBase).replace(/\/+$/, '')
 
     const qs: string[] = []
-    qs.push(`TILE_SIZE=${encodeURIComponent(`${width},${height}`)}`)
+    // TILE_SIZE might not be supported in Render API Z/X/Y requests, usually it's 256x256 or 512x512 standard
+    // But we can pass other params
     if (calibrate) qs.push(`CALIBRATE=${encodeURIComponent(calibrate)}`)
     if (colormap) qs.push(`COLORMAP=${encodeURIComponent(colormap)}`)
     if (minmax) qs.push(`MIN_MAX=${encodeURIComponent(minmax)}`)
 
-    const target = `${base}/api/render/${encodeURIComponent(viewId)}/${encodeURIComponent(bands)}/${encodeURIComponent(zoom)}/${bbox}?${qs.join('&')}`
+    const target = `${base}/api/render/${encodeURIComponent(viewId)}/${encodeURIComponent(bands)}/${encodeURIComponent(z)}/${encodeURIComponent(x)}/${encodeURIComponent(y)}?${qs.join('&')}`
 
     const apiKey = (process.env.EOSDA_API_KEY || '').trim()
     if (!apiKey) {

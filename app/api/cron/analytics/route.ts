@@ -83,7 +83,7 @@ export async function GET() {
   try {
     // NDVI: run for all fields that have coordinates
     const { data: fieldRows, error: fieldsError } = await supabase
-      .from<FieldRow>("fields")
+      .from("fields")
       .select("id, latitude, longitude, farms!inner(owner_id)")
       .not("latitude", "is", null)
       .not("longitude", "is", null)
@@ -93,7 +93,7 @@ export async function GET() {
       ndviResult.error = fieldsError.message
     } else if (fieldRows && fieldRows.length > 0) {
       const fields: NdviField[] =
-        fieldRows.map((field) => ({
+        (fieldRows as unknown as FieldRow[]).map((field) => ({
           id: field.id,
           owner_id: field.farms?.owner_id ?? null,
           latitude: field.latitude,
@@ -116,7 +116,7 @@ export async function GET() {
     const days = 1
     const hours = days * 24
     const { data: farms, error: farmError } = await supabase
-      .from<FarmRow>("farms")
+      .from("farms")
       .select("id, latitude, longitude")
 
     if (farmError) {

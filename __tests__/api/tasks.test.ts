@@ -9,8 +9,8 @@ import { getUserSupabase } from "@/app/api/tasks/utils"
 jest.mock("@/app/api/tasks/utils", () => {
   const actual = jest.requireActual("@/app/api/tasks/utils")
   return {
-    ...actual,
-    getUserSupabase: jest.fn(),
+    ...(actual as object),
+    getUserSupabase: jest.fn<any>(),
   }
 })
 
@@ -34,21 +34,21 @@ describe("Tasks API routes", () => {
     let insertedPayload: Record<string, unknown> | null = null
 
     const selectWrapper = {
-      single: jest.fn().mockResolvedValue({ data: createdTask, error: null }),
+      single: jest.fn<any>().mockResolvedValue({ data: createdTask, error: null }),
     }
 
     const supabase = {
-      from: jest.fn().mockReturnValue({
-        insert: jest.fn((payload: Record<string, unknown>) => {
+      from: jest.fn<any>().mockReturnValue({
+        insert: jest.fn<any>((payload: Record<string, unknown>) => {
           insertedPayload = payload
           return {
-            select: jest.fn().mockReturnValue(selectWrapper),
+            select: jest.fn<any>().mockReturnValue(selectWrapper),
           }
         }),
       }),
     }
 
-    mockedGetUserSupabase.mockResolvedValue({ supabase, user })
+    mockedGetUserSupabase.mockResolvedValue({ supabase, user } as any)
 
     const response = await createTask(
       new Request(baseUrl, {
@@ -74,17 +74,17 @@ describe("Tasks API routes", () => {
     ]
 
     const listBuilder: any = {
-      select: jest.fn(() => listBuilder),
-      order: jest.fn(() => listBuilder),
-      eq: jest.fn(() => listBuilder),
+      select: jest.fn<any>(() => listBuilder),
+      order: jest.fn<any>(() => listBuilder),
+      eq: jest.fn<any>(() => listBuilder),
       then: (resolve: any) => resolve({ data: tasks, error: null }),
     }
 
     const supabase = {
-      from: jest.fn().mockReturnValue(listBuilder),
+      from: jest.fn<any>().mockReturnValue(listBuilder),
     }
 
-    mockedGetUserSupabase.mockResolvedValue({ supabase, user })
+    mockedGetUserSupabase.mockResolvedValue({ supabase, user } as any)
 
     const response = await listTasks(new Request(`${baseUrl}?field_id=field-1`, { method: "GET" }))
 
@@ -99,25 +99,25 @@ describe("Tasks API routes", () => {
     const buildersQueue: any[] = []
 
     const lookupBuilder = {
-      select: jest.fn(() => lookupBuilder),
-      eq: jest.fn(() => lookupBuilder),
-      maybeSingle: jest.fn().mockResolvedValue({
+      select: jest.fn<any>(() => lookupBuilder),
+      eq: jest.fn<any>(() => lookupBuilder),
+      maybeSingle: jest.fn<any>().mockResolvedValue({
         data: { id: taskId, field_id: "field-1" },
         error: null,
       }),
     }
 
     const singleWrapper = {
-      single: jest.fn().mockResolvedValue({
+      single: jest.fn<any>().mockResolvedValue({
         data: { id: taskId, field_id: "field-1", status: "completed" },
         error: null,
       }),
     }
 
     const updateBuilder = {
-      update: jest.fn(() => ({
-        eq: jest.fn(() => ({
-          select: jest.fn(() => singleWrapper),
+      update: jest.fn<any>(() => ({
+        eq: jest.fn<any>(() => ({
+          select: jest.fn<any>(() => singleWrapper),
         })),
       })),
     }
@@ -125,10 +125,10 @@ describe("Tasks API routes", () => {
     buildersQueue.push(lookupBuilder, updateBuilder)
 
     const supabase = {
-      from: jest.fn(() => buildersQueue.shift()),
+      from: jest.fn<any>(() => buildersQueue.shift()),
     }
 
-    mockedGetUserSupabase.mockResolvedValue({ supabase, user })
+    mockedGetUserSupabase.mockResolvedValue({ supabase, user } as any)
 
     const response = await updateTask(
       new Request(`${baseUrl}/${taskId}`, {
@@ -149,27 +149,27 @@ describe("Tasks API routes", () => {
     const buildersQueue: any[] = []
 
     const lookupBuilder = {
-      select: jest.fn(() => lookupBuilder),
-      eq: jest.fn(() => lookupBuilder),
-      maybeSingle: jest.fn().mockResolvedValue({
+      select: jest.fn<any>(() => lookupBuilder),
+      eq: jest.fn<any>(() => lookupBuilder),
+      maybeSingle: jest.fn<any>().mockResolvedValue({
         data: { id: taskId, field_id: "field-1" },
         error: null,
       }),
     }
 
     const deleteBuilder = {
-      delete: jest.fn(() => ({
-        eq: jest.fn(() => Promise.resolve({ error: null })),
+      delete: jest.fn<any>(() => ({
+        eq: jest.fn<any>(() => Promise.resolve({ error: null })),
       })),
     }
 
     buildersQueue.push(lookupBuilder, deleteBuilder)
 
     const supabase = {
-      from: jest.fn(() => buildersQueue.shift()),
+      from: jest.fn<any>(() => buildersQueue.shift()),
     }
 
-    mockedGetUserSupabase.mockResolvedValue({ supabase, user })
+    mockedGetUserSupabase.mockResolvedValue({ supabase, user } as any)
 
     const response = await deleteTask(new Request(`${baseUrl}/${taskId}`, { method: "DELETE" }), {
       params: { taskId },
@@ -183,16 +183,16 @@ describe("Tasks API routes", () => {
   it("blocks unauthorized updates", async () => {
     const taskId = "11111111-2222-3333-4444-555555555555"
     const lookupBuilder = {
-      select: jest.fn(() => lookupBuilder),
-      eq: jest.fn(() => lookupBuilder),
-      maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+      select: jest.fn<any>(() => lookupBuilder),
+      eq: jest.fn<any>(() => lookupBuilder),
+      maybeSingle: jest.fn<any>().mockResolvedValue({ data: null, error: null }),
     }
 
     const supabase = {
-      from: jest.fn(() => lookupBuilder),
+      from: jest.fn<any>(() => lookupBuilder),
     }
 
-    mockedGetUserSupabase.mockResolvedValue({ supabase, user })
+    mockedGetUserSupabase.mockResolvedValue({ supabase, user } as any)
 
     const response = await updateTask(
       new Request(`${baseUrl}/${taskId}`, {
