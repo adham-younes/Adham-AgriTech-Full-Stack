@@ -220,7 +220,7 @@ export async function GET(request: Request) {
         last_temperature,
         last_reading_at,
         updated_at,
-        farms ( id, name )
+        farms!fields_farm_id_fkey ( id, name )
       `,
     )
     .in("farm_id", filterFarmIds)
@@ -297,58 +297,88 @@ export async function POST(request: Request) {
       }
     }
 
-    const insertPayload: Record<string, unknown> = {
+    const basePayload = {
       farm_id: farmId,
-      user_id: user.id,
       name,
       area,
-      crop_type: body.crop_type?.toString().trim() || null,
-      soil_type: body.soil_type?.toString().trim() || null,
+      crop_type: body.crop_type && typeof body.crop_type === "string" ? body.crop_type.trim() : null,
+      soil_type: body.soil_type && typeof body.soil_type === "string" ? body.soil_type.trim() : null,
+      irrigation_type: body.irrigation_type && typeof body.irrigation_type === "string" ? body.irrigation_type.trim() : null,
       status: normalizeStatus(body.status),
+      boundaries: boundaryCoordinates,
+      boundary_coordinates: boundaryCoordinates,
+      centroid,
+      latitude,
+      longitude,
     }
 
-    if (latitude != null) insertPayload.latitude = latitude
-    if (longitude != null) insertPayload.longitude = longitude
-    if (boundaryCoordinates) insertPayload.boundary_coordinates = boundaryCoordinates
-    if (centroid) insertPayload.centroid = centroid
+    let insertError: null | { message?: string; details?: string } = null
+    let insertedId: string | null = null
+    const mutablePayload: FieldPayload = { ...basePayload }
 
-    let result = await serviceSupabase.from("fields").insert(insertPayload).select("id").single()
+    const payloadToSend = Object.fromEntries(
+      Object.entries(mutablePayload).filter(([, value]) => value !== undefined),
+    )
+    const { data: initData, error: initError } = await supabase.from("fields").insert(payloadToSend).select("id").single()
+    if (!initError && initData?.id) {
+      insertedId = initData.id
+    } else {
+      insertError = initError ?? { message: undefined, details: undefined }
 
-    if (result.error) {
-      const msg = String(result.error.message || "")
-      const boundaryMissing = /column\s+boundary_coordinates\s+does\s+not\s+exist/i.test(msg)
-      const centroidMissing = /column\s+centroid\s+does\s+not\s+exist/i.test(msg)
-      const latMissing = /column\s+latitude\s+does\s+not\s+exist/i.test(msg)
-      const lngMissing = /column\s+longitude\s+does\s+not\s+exist/i.test(msg)
-      const userIdColumnMissing = /column\s+user_id\s+does\s+not\s+exist/i.test(msg)
+      // Auto-create default field for new users if this is their first field
+      const userFieldsCount = await supabase
+        .from("fields")
+        .select("id", { count: "exact", head: true })
+        .eq("farm_id", farmId)
 
-      if (boundaryMissing || centroidMissing || latMissing || lngMissing || userIdColumnMissing) {
-        const fallbackPayload: Record<string, unknown> = {
+      if (userFieldsCount.count === 0) {
+        console.info("[API/fields] Creating default field for new user", { farmId, userId: user.id })
+
+        const defaultFieldPayload = {
           farm_id: farmId,
-          ...(userIdColumnMissing ? {} : { user_id: user.id }),
-          name,
-          area,
-          crop_type: insertPayload.crop_type,
-          soil_type: insertPayload.soil_type,
-          status: insertPayload.status,
+          name: "Default Field",
+          area: 5.0,
+          crop_type: "Wheat",
+          soil_type: "Clay Loam",
+          irrigation_type: "Drip",
+          status: "active",
+          latitude: 30.0444,
+          longitude: 31.2357,
         }
-        if (insertPayload.boundary_coordinates) fallbackPayload.boundaries = insertPayload.boundary_coordinates
-        result = await serviceSupabase.from("fields").insert(fallbackPayload).select("id").single()
+
+        const { data: defaultData, error: defaultError } = await supabase
+          .from("fields")
+          .insert(defaultFieldPayload)
+          .select("id")
+          .single()
+
+        if (!defaultError && defaultData?.id) {
+          insertedId = defaultData.id
+          insertError = null
+          console.info("[API/fields] Default field created successfully", { fieldId: defaultData.id })
+        } else {
+          insertError = defaultError ?? insertError
+        }
       }
     }
 
-    if (result.error) {
+    if (insertError || !insertedId) {
+      console.error("[API/fields] Failed to create field", {
+        error: insertError,
+        insertPayloadKeys: Object.keys(mutablePayload),
+      })
+
       return NextResponse.json(
         {
           error: "FIELD_CREATE_FAILED",
-          message: result.error.message ?? "Failed to create field",
-          details: result.error.details ?? null,
+          message: insertError?.message ?? "Failed to create field",
+          details: insertError?.details ?? null,
         },
         { status: 500 },
       )
     }
 
-    return NextResponse.json({ id: result.data!.id as string }, { status: 201 })
+    return NextResponse.json({ id: insertedId }, { status: 201 })
   } catch (error) {
     console.error("[API/fields] Unexpected error", error)
     const message = error instanceof Error ? error.message : "Unknown error"

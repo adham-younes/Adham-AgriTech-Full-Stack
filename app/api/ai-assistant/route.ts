@@ -143,7 +143,21 @@ async function buildSatelliteContext(fieldId?: string, language: string = "ar") 
     const supabase = await createSupabaseServerClient()
     const { data, error } = await supabase
       .from("fields")
-      .select("id, name, last_ndvi, last_moisture, last_temperature, last_reading_at, farms(latitude, longitude, name)")
+      .select(`
+        id, 
+        name, 
+        last_ndvi, 
+        last_moisture, 
+        last_temperature, 
+        last_reading_at,
+        soil_ph,
+        soil_nitrogen,
+        soil_phosphorus,
+        soil_potassium,
+        crop_type,
+        planting_date,
+        farms(latitude, longitude, name)
+      `)
       .eq("id", fieldId)
       .maybeSingle()
     if (error || !data) return null
@@ -164,6 +178,14 @@ async function buildSatelliteContext(fieldId?: string, language: string = "ar") 
     const lastNdvi = typeof (data as any)?.last_ndvi === "number" ? nf.format((data as any).last_ndvi) : null
     const lastMoisture = typeof (data as any)?.last_moisture === "number" ? nf.format((data as any).last_moisture) : null
     const lastTemperature = typeof (data as any)?.last_temperature === "number" ? nf.format((data as any).last_temperature) : null
+    const soilPh = typeof (data as any)?.soil_ph === "number" ? nf.format((data as any).soil_ph) : null
+    const soilNitrogen = typeof (data as any)?.soil_nitrogen === "number" ? nf.format((data as any).soil_nitrogen) : null
+    const soilPhosphorus = typeof (data as any)?.soil_phosphorus === "number" ? nf.format((data as any).soil_phosphorus) : null
+    const soilPotassium = typeof (data as any)?.soil_potassium === "number" ? nf.format((data as any).soil_potassium) : null
+    const cropType = (data as any)?.crop_type || null
+    const plantingDate = (data as any)?.planting_date 
+      ? new Intl.DateTimeFormat(language === "ar" ? "ar-EG" : "en-US", { dateStyle: "medium" }).format(new Date((data as any).planting_date))
+      : null
     const ndviValue = typeof ndvi?.ndvi_value === "number" ? nf.format(ndvi.ndvi_value) : null
     const meanValue = typeof ndvi?.statistics?.mean === "number" ? nf.format(ndvi.statistics.mean) : null
     const dateLabel = ndvi?.date
@@ -179,11 +201,17 @@ async function buildSatelliteContext(fieldId?: string, language: string = "ar") 
 
     if (language === "ar") {
       return [
-        "بيانات الأقمار الصناعية والحقل:",
+        "بيانات الأقمار الصناعية والحقل المتقدمة:",
         data.name ? `- الحقل: ${data.name}` : null,
+        cropType ? `- المحصول: ${cropType}` : null,
+        plantingDate ? `- تاريخ الزراعة: ${plantingDate}` : null,
         lastNdvi ? `- آخر NDVI: ${lastNdvi}` : null,
         lastMoisture ? `- الرطوبة: ${lastMoisture}%` : null,
         lastTemperature ? `- درجة الحرارة: ${lastTemperature}°C` : null,
+        soilPh ? `- درجة حموضة التربة (pH): ${soilPh}` : null,
+        soilNitrogen ? `- النيتروجين في التربة: ${soilNitrogen} mg/kg` : null,
+        soilPhosphorus ? `- الفوسفور في التربة: ${soilPhosphorus} mg/kg` : null,
+        soilPotassium ? `- البوتاسيوم في التربة: ${soilPotassium} mg/kg` : null,
         lastReadingDate ? `- آخر تحديث: ${lastReadingDate}` : null,
         ndviValue ? `- مؤشر NDVI الحالي: ${ndviValue}` : null,
         meanValue ? `- متوسط NDVI الأسبوعي: ${meanValue}` : null,
@@ -195,11 +223,17 @@ async function buildSatelliteContext(fieldId?: string, language: string = "ar") 
     }
 
     return [
-      "Field satellite and sensor context:",
+      "Advanced field satellite and sensor context:",
       data.name ? `- Field: ${data.name}` : null,
+      cropType ? `- Crop: ${cropType}` : null,
+      plantingDate ? `- Planting Date: ${plantingDate}` : null,
       lastNdvi ? `- Last NDVI: ${lastNdvi}` : null,
       lastMoisture ? `- Moisture: ${lastMoisture}%` : null,
       lastTemperature ? `- Temperature: ${lastTemperature}°C` : null,
+      soilPh ? `- Soil pH: ${soilPh}` : null,
+      soilNitrogen ? `- Soil Nitrogen: ${soilNitrogen} mg/kg` : null,
+      soilPhosphorus ? `- Soil Phosphorus: ${soilPhosphorus} mg/kg` : null,
+      soilPotassium ? `- Soil Potassium: ${soilPotassium} mg/kg` : null,
       lastReadingDate ? `- Last updated: ${lastReadingDate}` : null,
       ndviValue ? `- Current NDVI: ${ndviValue}` : null,
       meanValue ? `- Weekly mean NDVI: ${meanValue}` : null,

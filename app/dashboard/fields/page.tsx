@@ -26,19 +26,15 @@ export default function FieldsPage() {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   )
 
-  useEffect(() => {
-    if (language === "ar" || language === "en") {
-      setLang(language)
-    }
-  }, [language])
-
-  useEffect(() => {
-    fetchFields()
-  }, [farmId])
-
   const fetchFieldMetrics = async (fieldId: string) => {
     try {
-      const response = await fetch(`/api/fields/${fieldId}/metrics`)
+      const response = await fetch(`/api/fields/${fieldId}/metrics`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        cache: 'no-store'
+      })
       if (response.ok) {
         const data = await response.json()
         return data
@@ -49,54 +45,72 @@ export default function FieldsPage() {
     return null
   }
 
-  async function fetchFields() {
-    try {
-      setLoading(true)
-      const response = await fetch('/api/fields', {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      })
-
-      if (!response.ok) {
-        if (response.status === 401) {
-          console.warn('[Fields] Not authenticated')
-          setFields([])
-          return
-        }
-        throw new Error(`Failed to fetch fields: ${response.status}`)
-      }
-
-      const data = await response.json()
-      let fieldsData = data.fields || []
-
-      if (farmId) {
-        fieldsData = fieldsData.filter((f: any) => f.farm_id === farmId)
-      }
-
-      setFields(fieldsData)
-
-      // Fetch metrics for each field
-      const metricsPromises = fieldsData.map(async (field: any) => {
-        const metrics = await fetchFieldMetrics(field.id)
-        return { fieldId: field.id, metrics }
-      })
-
-      const metricsResults = await Promise.all(metricsPromises)
-      const metricsMap = metricsResults.reduce((acc, { fieldId, metrics }) => {
-        if (metrics) acc[fieldId] = metrics
-        return acc
-      }, {} as Record<string, any>)
-
-      setFieldMetrics(metricsMap)
-    } catch (error) {
-      console.error("[Fields] Error fetching fields:", error)
-      setFields([])
-    } finally {
-      setLoading(false)
+  useEffect(() => {
+    if (language === "ar" || language === "en") {
+      setLang(language)
     }
-  }
+  }, [language])
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setLoading(true)
+        const response = await fetch('/api/fields', {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          cache: 'no-store'
+        })
+
+        if (!response.ok) {
+          if (response.status === 401) {
+            console.warn('[Fields] Not authenticated')
+            setFields([])
+            return
+          }
+          throw new Error(`Failed to fetch fields: ${response.status}`)
+        }
+
+        const data = await response.json()
+        let fieldsData = data.fields || []
+
+        if (farmId) {
+          fieldsData = fieldsData.filter((f: any) => f.farm_id === farmId)
+        }
+
+        setFields(fieldsData)
+
+        // Fetch metrics for each field with proper error handling
+        const metricsPromises = fieldsData.map(async (field: any) => {
+          try {
+            const metrics = await fetchFieldMetrics(field.id)
+            return { fieldId: field.id, metrics }
+          } catch (error) {
+            console.error(`[Fields] Error fetching metrics for field ${field.id}:`, error)
+            return { fieldId: field.id, metrics: null }
+          }
+        })
+
+        const metricsResults = await Promise.allSettled(metricsPromises)
+        const metricsMap = metricsResults.reduce((acc, result) => {
+          if (result.status === 'fulfilled' && result.value.metrics) {
+            acc[result.value.fieldId] = result.value.metrics
+          }
+          return acc
+        }, {} as Record<string, any>)
+
+        setFieldMetrics(metricsMap)
+      } catch (error) {
+        console.error("[Fields] Error fetching fields:", error)
+        setFields([])
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchData()
+  }, [farmId])
 
   const t = {
     ar: {

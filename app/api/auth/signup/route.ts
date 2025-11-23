@@ -87,6 +87,63 @@ export async function POST(request: Request) {
       role: payload.role ?? "farmer",
     })
 
+    // Auto-create default farm for new user
+    try {
+      // Get the newly created user's ID
+      const { data: userData } = await supabase.auth.admin.getUserByEmail(payload.email!)
+      const userId = userData.user?.id
+      
+      if (!userId) {
+        console.warn("[Auth API] Could not retrieve user ID for farm creation")
+        return NextResponse.json({ success: true, message: "User created" })
+      }
+
+      const defaultFarmPayload = {
+        name: `${payload.fullName || "Farm"} - Default Farm`,
+        location: "Egypt",
+        description: "Default farm created during registration",
+        total_area: 10.0,
+        latitude: 30.0444, // Egypt coordinates
+        longitude: 31.2357,
+      }
+
+      // Try modern schema first, fallback to legacy if needed
+      let farmError = null
+      try {
+        const { error } = await supabase.from("farms").insert({
+          ...defaultFarmPayload,
+          user_id: userId,
+        })
+        farmError = error
+      } catch (schemaError) {
+        // Fallback to legacy schema
+        const { error } = await supabase.from("farms").insert({
+          name: defaultFarmPayload.name,
+          location: defaultFarmPayload.location,
+          description: defaultFarmPayload.description,
+          area: defaultFarmPayload.total_area,
+          latitude: defaultFarmPayload.latitude,
+          longitude: defaultFarmPayload.longitude,
+          owner_id: userId,
+        })
+        farmError = error
+      }
+
+      if (farmError) {
+        console.warn("[Auth API] Failed to create default farm", {
+          error: farmError.message,
+          email: payload.email,
+        })
+      } else {
+        console.info("[Auth API] Default farm created successfully", {
+          email: payload.email,
+          userId,
+        })
+      }
+    } catch (farmCreateError) {
+      console.warn("[Auth API] Error during default farm creation", farmCreateError)
+    }
+
     return NextResponse.json({ success: true, message: "User created" })
   } catch (error) {
     console.error("[Auth API] Unexpected error:", error)
