@@ -47,7 +47,7 @@ export default function NewIrrigationSystemPage() {
 
   async function fetchFields() {
     try {
-      const { data, error } = await supabase.from("fields").select("id, name, farms(name)").order("name")
+      const { data, error } = await supabase.from("fields").select("id, name, farms!fields_farm_id_fkey(name)").order("name")
 
       if (error) throw error
       setFields(data || [])

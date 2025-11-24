@@ -152,6 +152,12 @@ export default function NewFarmPage() {
         throw new Error(payload?.message ?? payload?.error ?? "Failed to create farm")
       }
 
+      console.log("[Farm Creation] Farm created successfully:", { farmId: payload.id })
+      
+      // Wait a moment for database to sync
+      await new Promise(resolve => setTimeout(resolve, 1000))
+      
+      // Redirect to farms page
       router.push("/dashboard/farms")
     } catch (error) {
       console.error("[farms] Error creating farm:", error)

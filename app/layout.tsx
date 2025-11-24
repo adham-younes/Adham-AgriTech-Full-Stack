@@ -2,11 +2,13 @@ import type React from "react"
 import type { Metadata } from "next"
 import { Analytics } from "@vercel/analytics/next"
 import { Suspense } from "react"
+import { Toaster } from "sonner"
 import "./globals.css"
 import { LanguageProvider } from "@/lib/i18n/language-context"
 import { TopNav } from "@/components/layout/top-nav"
 import { GlobalCompanion } from "@/components/assistants/global-companion"
 import { PwaInstallBanner } from "@/components/pwa-install-banner"
+import { PwaRegistrar } from "@/components/pwa-registrar"
 
 export const metadata: Metadata = {
   title: "Adham AgriTech - Smart Agriculture Platform",
@@ -27,11 +29,13 @@ export default function RootLayout({
       </head>
       <body className="min-h-[100dvh] font-sans antialiased pb-[env(safe-area-inset-bottom)]">
         <LanguageProvider>
+          <PwaRegistrar />
           <PwaInstallBanner />
           <TopNav />
           <Suspense fallback={null}>{children}</Suspense>
           <GlobalCompanion />
         </LanguageProvider>
+        <Toaster position="top-center" richColors />
         <Analytics />
       </body>
     </html>

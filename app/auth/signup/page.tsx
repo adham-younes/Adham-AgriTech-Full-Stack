@@ -62,7 +62,7 @@ export default function SignUpPage() {
       }
 
       const supabase = createClient()
-      const { error: signInError } = await supabase.auth.signInWithPassword({
+      const { data: { session }, error: signInError } = await supabase.auth.signInWithPassword({
         email,
         password,
       })
@@ -79,9 +79,16 @@ export default function SignUpPage() {
       setPhone("")
       setRole("farmer")
 
-      setTimeout(() => {
-        router.push("/dashboard")
-      }, 1200)
+      if (session) {
+        setSuccess("تم إنشاء الحساب بنجاح! جاري التحويل...")
+        router.refresh()
+        router.replace("/dashboard")
+      } else {
+        // Fallback if session isn't immediately available
+        setSuccess("تم إنشاء الحساب بنجاح! يرجى تسجيل الدخول.")
+        await new Promise(resolve => setTimeout(resolve, 1500))
+        router.push("/auth/login")
+      }
       return
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "حدث خطأ أثناء التسجيل")

@@ -559,7 +559,7 @@ export function FieldBoundaryEditor({
               ["==", ["get", "idx"], 2], "#f59e0b",
               "#e11d48",
             ],
-            "circle-stroke-color": "#ffffff",
+            "circle-stroke-color": "#00ff00",
             "circle-stroke-width": 1.5,
           },
         })

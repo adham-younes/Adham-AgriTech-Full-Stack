@@ -3,7 +3,8 @@
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Loader2, Cloud, Droplets, Wind, Eye, Gauge, Sun, CloudRain, CloudSnow, CloudDrizzle } from "lucide-react"
+import { Loader2, Cloud, Droplets, Wind, Eye, Gauge, Sun, CloudRain, CloudSnow, CloudDrizzle, MapPin } from "lucide-react"
+import { toast } from "sonner"
 import { useTranslation } from "@/lib/i18n/use-language"
 import { formatWeekdaySafe } from "@/lib/utils/date-safe"
 
@@ -15,6 +16,9 @@ export default function WeatherPage() {
   const [lang, setLang] = useState<"ar" | "en">(language === "en" ? "en" : "ar")
   const [location, setLocation] = useState("Cairo,EG")
 
+  const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(null)
+  const [loadingLocation, setLoadingLocation] = useState(false)
+
   useEffect(() => {
     if (language === "ar" || language === "en") {
       setLang(language)
@@ -23,12 +27,19 @@ export default function WeatherPage() {
 
   useEffect(() => {
     fetchWeather()
-  }, [location, lang])
+  }, [location, lang, coords])
 
   async function fetchWeather() {
     setLoading(true)
     try {
-      const response = await fetch(`/api/weather?location=${location}&lang=${lang}`)
+      let url = `/api/weather?lang=${lang}`
+      if (coords) {
+        url += `&lat=${coords.lat}&lon=${coords.lon}`
+      } else {
+        url += `&location=${location}`
+      }
+
+      const response = await fetch(url)
       const data = await response.json()
 
       if (data.current) {
@@ -41,6 +52,29 @@ export default function WeatherPage() {
       console.error("[v0] Error fetching weather:", error)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleLocationClick = () => {
+    if (navigator.geolocation) {
+      setLoadingLocation(true)
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setCoords({
+            lat: position.coords.latitude,
+            lon: position.coords.longitude,
+          })
+          setLocation("") // Clear text location when using coords
+          setLoadingLocation(false)
+        },
+        (error) => {
+          console.error("Error getting location:", error)
+          toast.error(lang === "ar" ? "تعذر تحديد الموقع. يرجى التحقق من إعدادات المتصفح." : "Could not get location. Please check browser settings.")
+          setLoadingLocation(false)
+        }
+      )
+    } else {
+      toast.error(lang === "ar" ? "المتصفح لا يدعم تحديد الموقع" : "Geolocation is not supported by this browser")
     }
   }
 
@@ -67,6 +101,7 @@ export default function WeatherPage() {
       recommendations: "توصيات زراعية",
       loading: "جاري تحميل بيانات الطقس...",
       selectLocation: "اختر الموقع",
+      useMyLocation: "استخدم موقعي",
       cairo: "القاهرة",
       alexandria: "الإسكندرية",
       giza: "الجيزة",
@@ -86,6 +121,7 @@ export default function WeatherPage() {
       recommendations: "Agricultural Recommendations",
       loading: "Loading weather data...",
       selectLocation: "Select Location",
+      useMyLocation: "Use My Location",
       cairo: "Cairo",
       alexandria: "Alexandria",
       giza: "Giza",
@@ -107,9 +143,22 @@ export default function WeatherPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold">{t[lang].title}</h1>
         <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleLocationClick}
+            disabled={loadingLocation}
+            className="gap-2"
+          >
+            {loadingLocation ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}
+            <span className="hidden sm:inline">{t[lang].useMyLocation}</span>
+          </Button>
           <select
             value={location}
-            onChange={(e) => setLocation(e.target.value)}
+            onChange={(e) => {
+              setLocation(e.target.value)
+              setCoords(null) // Reset coords when selecting manually
+            }}
             className="px-3 py-2 rounded-md border bg-background"
           >
             {locations.map((loc) => (
@@ -261,7 +310,7 @@ export default function WeatherPage() {
             {lang === "ar" ? "لا توجد بيانات طقس متاحة" : "No weather data available"}
           </p>
         </Card>
-          )}
+      )}
     </div>
   )
 }

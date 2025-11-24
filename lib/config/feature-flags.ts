@@ -12,9 +12,9 @@ const flagEnvMap: Record<FeatureFlag, keyof NodeJS.ProcessEnv> = {
 }
 
 const defaultFlags: Record<FeatureFlag, boolean> = {
-  satelliteAutomation: false,
-  soilAnalysisAutomation: false,
-  sentinelPipeline: false,
+  satelliteAutomation: true,
+  soilAnalysisAutomation: true,
+  sentinelPipeline: true,
   satelliteCache: true,
 }
 

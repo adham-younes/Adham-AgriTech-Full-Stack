@@ -106,13 +106,11 @@ export function AdvancedIndexMap({
     // Clear canvas
     ctx.clearRect(0, 0, width, height)
 
-    // Create gradient background
+    // Fill background with gradient (Dark Theme)
     const gradient = ctx.createLinearGradient(0, 0, width, 0)
     config.colors.forEach((color, i) => {
       gradient.addColorStop(i / (config.colors.length - 1), color)
     })
-
-    // Fill background with gradient
     ctx.fillStyle = gradient
     ctx.fillRect(0, 0, width, height)
 
@@ -178,11 +176,11 @@ export function AdvancedIndexMap({
   }
 
   return (
-    <Card className="p-4 bg-gradient-to-br from-gray-50 to-gray-100 border-gray-200">
+    <Card className="p-4 bg-gradient-to-br from-gray-900 to-black border-gray-800">
       <div className="space-y-3">
         {/* Header */}
         <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-gray-800">{config.name}</h3>
+          <h3 className="text-lg font-semibold text-gray-100">{config.name}</h3>
           {timestamp && (
             <span className="text-xs text-gray-500">
               {new Date(timestamp).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-US")}
@@ -191,10 +189,10 @@ export function AdvancedIndexMap({
         </div>
 
         {/* Map Display */}
-        <div className="relative rounded-lg overflow-hidden border border-gray-300">
+        <div className="relative rounded-lg overflow-hidden border border-gray-700">
           {mapUrl ? (
-            <img 
-              src={mapUrl} 
+            <img
+              src={mapUrl}
               alt={`${config.name} Map`}
               className="w-full h-auto"
               style={{ maxWidth: width, maxHeight: height }}
@@ -212,7 +210,7 @@ export function AdvancedIndexMap({
         {/* Stats and Legend */}
         {showStats && (
           <div className="grid grid-cols-2 gap-4">
-            <div className="bg-white rounded-lg p-3 border border-gray-200">
+            <div className="bg-gray-800/50 rounded-lg p-3 border border-gray-700">
               <div className="text-xs text-gray-500 mb-1">
                 {lang === "ar" ? "القيمة الحالية" : "Current Value"}
               </div>
@@ -223,7 +221,7 @@ export function AdvancedIndexMap({
                 {getStatusText(value ?? null)}
               </div>
             </div>
-            <div className="bg-white rounded-lg p-3 border border-gray-200">
+            <div className="bg-gray-800/50 rounded-lg p-3 border border-gray-700">
               <div className="text-xs text-gray-500 mb-1">
                 {lang === "ar" ? "الحالة" : "Status"}
               </div>
@@ -236,7 +234,7 @@ export function AdvancedIndexMap({
 
         {/* Color Legend */}
         {showLegend && (
-          <div className="bg-white rounded-lg p-3 border border-gray-200">
+          <div className="bg-gray-800/50 rounded-lg p-3 border border-gray-700">
             <div className="text-xs text-gray-500 mb-2">
               {lang === "ar" ? "مفتاح الألوان" : "Color Legend"}
             </div>

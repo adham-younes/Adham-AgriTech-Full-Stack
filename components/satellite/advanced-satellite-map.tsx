@@ -379,13 +379,19 @@ export function AdvancedSatelliteMap({
           
           {/* Base Layer */}
           <TileLayer 
+            key={`base-${activeLayer}-${provider}`}
             url={getLayerTileUrl(activeLayer)} 
             attribution={tileSource?.attribution} 
           />
           
           {/* Overlay Layer */}
           {overlayTileUrl && (
-            <TileLayer url={overlayTileUrl} opacity={0.75} zIndex={3} />
+            <TileLayer 
+              key={`overlay-${activeLayer}-${provider}`}
+              url={overlayTileUrl} 
+              opacity={0.75} 
+              zIndex={3} 
+            />
           )}
           
           {/* Marker */}

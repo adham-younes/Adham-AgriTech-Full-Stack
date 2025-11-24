@@ -25,8 +25,17 @@ type PlantContext = {
   matches?: { label?: string; probability?: number }[]
 }
 
+type FieldContext = {
+  fieldId: string
+  ndviStats?: { mean: number; max: number; min: number }
+  location?: { lat: number; lng: number }
+  cropType?: string
+}
+
 const PLANT_CONTEXT_KEY = 'adham-plant-report'
 const PLANT_CONTEXT_EVENT = 'adham-plant-context-updated'
+const FIELD_CONTEXT_KEY = 'adham-field-context'
+const FIELD_CONTEXT_EVENT = 'adham-field-context-updated'
 
 function normaliseAssistantReply(content: string, language: string): string {
   const trimmed = content.trim()
@@ -54,6 +63,17 @@ function readPlantContext(): PlantContext | null {
       }
     }
     return parsed
+  } catch {
+    return null
+  }
+}
+
+function readFieldContext(): FieldContext | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(FIELD_CONTEXT_KEY)
+    if (!raw) return null
+    return JSON.parse(raw) as FieldContext
   } catch {
     return null
   }
@@ -107,6 +127,7 @@ export function GlobalCompanion() {
   const [isSending, setIsSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [plantContext, setPlantContext] = useState<PlantContext | null>(null)
+  const [fieldContext, setFieldContext] = useState<FieldContext | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
       id: 'welcome',
@@ -236,18 +257,21 @@ export function GlobalCompanion() {
     if (typeof window === 'undefined') return
     const updateContext = () => {
       setPlantContext(readPlantContext())
+      setFieldContext(readFieldContext())
     }
     const handleCustom = () => updateContext()
     const handleStorage = (event: StorageEvent) => {
-      if (event.key && event.key !== PLANT_CONTEXT_KEY) return
+      if (event.key && event.key !== PLANT_CONTEXT_KEY && event.key !== FIELD_CONTEXT_KEY) return
       updateContext()
     }
     updateContext()
     window.addEventListener('storage', handleStorage)
     window.addEventListener(PLANT_CONTEXT_EVENT, handleCustom as EventListener)
+    window.addEventListener(FIELD_CONTEXT_EVENT, handleCustom as EventListener)
     return () => {
       window.removeEventListener('storage', handleStorage)
       window.removeEventListener(PLANT_CONTEXT_EVENT, handleCustom as EventListener)
+      window.removeEventListener(FIELD_CONTEXT_EVENT, handleCustom as EventListener)
     }
   }, [])
 

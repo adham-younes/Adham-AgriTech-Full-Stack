@@ -29,59 +29,100 @@ export default function FarmsPage() {
     fetchFarms()
   }, [])
 
-  async function fetchFarms() {
+  // Refresh farms data when page becomes visible (after redirect from creation)
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        fetchFarms()
+      }
+    }
+    
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }, [])
+
+  async function fetchFarms(retryCount = 0) {
+    setLoading(true)
+    let currentUser = null
+    
     try {
       const {
         data: { user },
         error: authError,
       } = await supabase.auth.getUser()
+      
+      currentUser = user // Store user for fallback
+      
       if (authError) throw authError
       if (!user) {
+        console.log("[Farms] No user found, showing empty state")
         setFarms([])
         return
       }
 
-      // First get farm ownership
-      const { data: ownershipRows, error: ownershipError } = await supabase
-        .from("farm_owners")
-        .select("farm_id")
-        .eq("user_id", user.id)
-        .eq("role", "owner")
+      console.log("[Farms] Fetching farms for user:", user.id)
 
-      if (ownershipError) throw ownershipError
-
-      const farmIds =
-        ownershipRows?.map((row) => row.farm_id).filter((id): id is string => Boolean(id)) ?? []
-
-      if (farmIds.length === 0) {
-        setFarms([])
-        return
+      // Add delay for database sync
+      if (retryCount > 0) {
+        await new Promise(resolve => setTimeout(resolve, 1000 * retryCount))
       }
 
-      // Then get farms with their fields
-      const { data, error } = await supabase
-        .from("farms")
-        .select(`
-          *,
-          fields (
-            id,
-            name,
-            area,
-            crop_type,
-            last_ndvi,
-            ndvi_score,
-            last_moisture,
-            moisture_index
-          )
-        `)
-        .in("id", farmIds)
-        .order("created_at", { ascending: false })
-
-      if (error) throw error
-      setFarms(data || [])
+      // Use the new API endpoint to get farms
+      const response = await fetch('/api/farms', {
+        headers: {
+          'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}`
+        }
+      })
+      
+      if (!response.ok) {
+        console.error("[Farms] API response error:", response.status, response.statusText)
+        
+        // Retry if it's a server error
+        if (response.status >= 500 && retryCount < 3) {
+          console.log(`[Farms] Retrying... Attempt ${retryCount + 1}/3`)
+          return fetchFarms(retryCount + 1)
+        }
+        
+        throw new Error(`Failed to fetch farms: ${response.statusText}`)
+      }
+      
+      const data = await response.json()
+      console.log("[Farms] Farms data received:", data)
+      setFarms(data.farms || [])
     } catch (error) {
       console.error("[Farms] Error fetching farms:", error)
-      setFarms([])
+      // Fallback to direct database query
+      if (currentUser) {
+        try {
+          const { data: fallbackData, error: fallbackError } = await supabase
+            .from("farms")
+            .select(`
+              *,
+              fields (
+                id,
+                name,
+                area,
+                crop_type,
+                last_ndvi,
+                ndvi_score,
+                last_moisture,
+                moisture_index
+              ),
+              profiles!fk_farms_user_id(id, full_name, email)
+            `)
+            .or(`user_id.eq.${currentUser.id},owner_id.eq.${currentUser.id}`)
+            .order("created_at", { ascending: false })
+
+          if (fallbackError) throw fallbackError
+          setFarms(fallbackData || [])
+        } catch (fallbackError) {
+          console.error("[Farms] Fallback query also failed:", fallbackError)
+          setFarms([])
+        }
+      } else {
+        console.error("[Farms] No user available for fallback query")
+        setFarms([])
+      }
     } finally {
       setLoading(false)
     }

@@ -72,25 +72,32 @@ const SATELLITE_STYLE: StyleSpecification = {
     worldImagery: {
       type: "raster",
       tiles: [
-        ESRI_TILE_URL,
-        MAPBOX_TILE_URL || ACTIVE_SENTINEL_TILE_URL || EOSDA_TILE_URL,
+        ESRI_TILE_URL, // Primary: Esri World Imagery
       ],
-      tileSize: 512,
+      tileSize: 256, // Esri uses 256px tiles
       attribution: ESRI_ATTRIBUTION,
-      maxzoom: 20,
+      maxzoom: 19,
     },
-    transportation: {
+    // Fallback sources
+    sentinelImagery: {
       type: "raster",
-      tiles: [
-        "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
-      ],
-      tileSize: 256,
-      maxzoom: 20,
+      tiles: ACTIVE_SENTINEL_TILE_URL ? [ACTIVE_SENTINEL_TILE_URL] : [],
+      tileSize: 512,
+      attribution: SENTINEL_ATTRIBUTION,
+      maxzoom: 18,
+    },
+    mapboxImagery: {
+      type: "raster",
+      tiles: MAPBOX_TILE_URL ? [MAPBOX_TILE_URL] : [],
+      tileSize: 512,
+      attribution: MAPBOX_ATTRIBUTION,
+      maxzoom: 18,
     },
   },
   layers: [
     { id: "esri-imagery", type: "raster", source: "worldImagery", paint: {} },
-    { id: "esri-transport", type: "raster", source: "transportation", paint: { "raster-opacity": 0.18 } },
+    { id: "sentinel-imagery", type: "raster", source: "sentinelImagery", paint: {}, layout: { visibility: "none" } },
+    { id: "mapbox-imagery", type: "raster", source: "mapboxImagery", paint: {}, layout: { visibility: "none" } },
   ],
 }
 

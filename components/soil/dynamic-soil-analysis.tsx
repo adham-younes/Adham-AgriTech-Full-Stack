@@ -298,7 +298,7 @@ export function DynamicSoilAnalysis({ fieldId, latitude, longitude, fieldName }:
                 {lang === "ar" ? "التوصيات العامة" : "Overall Recommendations"}
               </h4>
               <ul className="space-y-1">
-                {analysis.recommendations.overall.map((rec, index) => (
+                {analysis.recommendations.overall.map((rec: string, index: number) => (
                   <li key={index} className="text-white/70 text-sm flex items-start">
                     <span className="text-emerald-400 mr-2">•</span>
                     {rec}

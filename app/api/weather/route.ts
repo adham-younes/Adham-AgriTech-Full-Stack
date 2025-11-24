@@ -7,9 +7,10 @@ const querySchema = z.object({
   location: z
     .string()
     .trim()
-    .min(1, "location is required")
-    .max(80, "location is too long")
-    .transform((value) => value.replace(/[<>;$]/g, "")),
+    .transform((value) => value.replace(/[<>;$]/g, ""))
+    .optional(),
+  lat: z.string().optional(),
+  lon: z.string().optional(),
   lang: z
     .string()
     .trim()
@@ -23,6 +24,8 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
     const parsed = querySchema.safeParse({
       location: searchParams.get("location") ?? undefined,
+      lat: searchParams.get("lat") ?? undefined,
+      lon: searchParams.get("lon") ?? undefined,
       lang: searchParams.get("lang") ?? undefined,
     })
 
@@ -30,18 +33,23 @@ export async function GET(request: Request) {
       return Response.json({ error: "Invalid query parameters" }, { status: 400 })
     }
 
-    const { location, lang } = parsed.data
-    const encodedLocation = encodeURIComponent(location)
+    const { location, lat, lon, lang } = parsed.data
 
-    const apiKey = process.env.OPENWEATHER_API_KEY
-    if (!apiKey) {
-      console.error("[v0] OpenWeather API key not configured")
-      return Response.json({ error: "API key not configured" }, { status: 500 })
+    let weatherUrl = `https://api.openweathermap.org/data/2.5/weather?appid=${process.env.OPENWEATHER_API_KEY}&units=metric&lang=${lang}`
+    let forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?appid=${process.env.OPENWEATHER_API_KEY}&units=metric&cnt=56&lang=${lang}`
+
+    if (lat && lon) {
+      weatherUrl += `&lat=${lat}&lon=${lon}`
+      forecastUrl += `&lat=${lat}&lon=${lon}`
+    } else if (location) {
+      const encodedLocation = encodeURIComponent(location)
+      weatherUrl += `&q=${encodedLocation}`
+      forecastUrl += `&q=${encodedLocation}`
+    } else {
+      return Response.json({ error: "Location or coordinates required" }, { status: 400 })
     }
 
-    const currentResponse = await fetch(
-      `https://api.openweathermap.org/data/2.5/weather?q=${encodedLocation}&appid=${apiKey}&units=metric&lang=${lang}`,
-    )
+    const currentResponse = await fetch(weatherUrl)
 
     if (!currentResponse.ok) {
       console.error("[v0] OpenWeather API error:", await currentResponse.text())
@@ -50,9 +58,7 @@ export async function GET(request: Request) {
 
     const currentData = await currentResponse.json()
 
-    const forecastResponse = await fetch(
-      `https://api.openweathermap.org/data/2.5/forecast?q=${encodedLocation}&appid=${apiKey}&units=metric&cnt=56&lang=${lang}`,
-    )
+    const forecastResponse = await fetch(forecastUrl)
 
     if (!forecastResponse.ok) {
       console.error("[v0] OpenWeather forecast API error:", await forecastResponse.text())

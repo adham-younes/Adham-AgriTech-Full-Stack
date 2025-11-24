@@ -339,7 +339,7 @@ export default async function DashboardPage() {
     const { data: fieldsData, error } = await supabase
       .from("fields")
       .select(
-        "id, name, crop_type, area, boundary_coordinates, ndvi_score, moisture_index, yield_potential, updated_at, latitude, longitude, last_ndvi, last_moisture, last_temperature, last_reading_at, farms(latitude, longitude)",
+        "id, name, crop_type, area, boundary_coordinates, ndvi_score, moisture_index, yield_potential, updated_at, latitude, longitude, last_ndvi, last_moisture, last_temperature, last_reading_at, farms!fields_farm_id_fkey(latitude, longitude)",
       )
       .in("farm_id", ownedFarmIds)
       .order("updated_at", { ascending: false, nullsFirst: false })

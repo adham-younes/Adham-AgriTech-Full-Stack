@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button"
 import { FarmAnalyticsMap, type FarmAnalyticsFeature } from "@/components/maps/farm-analytics-map"
 import { AdvancedSatelliteMap } from "@/components/satellite/advanced-satellite-map"
 import { DynamicSoilAnalysis } from "@/components/soil/dynamic-soil-analysis"
-import { AdvancedVRAMaps } from "@/components/precision/advanced-vra-maps"
+import { AdvancedVRAMaps } from "@/components/precision/advanced-vra-maps-fixed"
 import { useTranslation } from "@/lib/i18n/use-language"
 import { eosdaPublicConfig } from "@/lib/config/eosda"
 import { trackUsageEvent } from "@/lib/analytics"
@@ -205,6 +205,48 @@ function normaliseField(row: SupabaseFieldRow, snapshot?: FieldMonitoringSnapsho
     center,
     polygon,
   }
+}
+
+function Sparkline({ points, language }: { points: NdviHistoryPoint[]; language: string }) {
+  if (!points.length) {
+    return (
+      <p className="text-xs text-gray-500">
+        {language === "ar" ? "لا توجد قراءات تاريخية حتى الآن" : "No historical readings yet"}
+      </p>
+    )
+  }
+  const values = points.map((p) => p.value)
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  const span = max - min || 1
+
+  return (
+    <div className="space-y-1">
+      <div className="flex items-end gap-[3px] h-16">
+        {points.map((point, index) => {
+          const norm = (point.value - min) / span
+          const height = Math.max(0.15, norm) * 100
+          return (
+            <div key={`${point.date}-${index}`} className="flex-1 rounded-full bg-emerald-900/30">
+              <div
+                className="w-full rounded-full bg-gradient-to-t from-emerald-500 via-lime-400 to-emerald-300"
+                style={{ height: `${height}%` }}
+              />
+            </div>
+          )
+        })}
+      </div>
+      <div className="flex justify-between text-[10px] text-gray-400">
+        <span>{new Date(points[0].date).toLocaleDateString(language === "ar" ? "ar-EG" : "en-US", { month: "short", day: "numeric" })}</span>
+        <span>{new Date(points[points.length - 1].date).toLocaleDateString(language === "ar" ? "ar-EG" : "en-US", { month: "short", day: "numeric" })}</span>
+      </div>
+    </div>
+  )
+}
+
+function formatCaptureDate(value: string, languageCode: string): string {
+  const locale = languageCode === "ar" ? "ar-EG" : "en-US"
+  return formatDateTimeLocale(value, locale, { dateStyle: "medium", timeStyle: "short" }, "")
 }
 
 export default function SatellitePage() {
@@ -593,53 +635,6 @@ export default function SatellitePage() {
     [ndviHistory],
   )
 
-  function formatShortDate(value: string): string {
-    const locale = language === "ar" ? "ar-EG" : "en-US"
-    return formatDateLocale(value, locale, { month: "short", day: "numeric" }, "")
-  }
-
-  function Sparkline({ points }: { points: NdviHistoryPoint[] }) {
-    if (!points.length) {
-      return (
-        <p className="text-xs text-gray-500">
-          {language === "ar" ? "لا توجد قراءات تاريخية حتى الآن" : "No historical readings yet"}
-        </p>
-      )
-    }
-    const values = points.map((p) => p.value)
-    const min = Math.min(...values)
-    const max = Math.max(...values)
-    const span = max - min || 1
-
-    return (
-      <div className="space-y-1">
-        <div className="flex items-end gap-[3px] h-16">
-          {points.map((point, index) => {
-            const norm = (point.value - min) / span
-            const height = Math.max(0.15, norm) * 100
-            return (
-              <div key={`${point.date}-${index}`} className="flex-1 rounded-full bg-emerald-900/30">
-                <div
-                  className="w-full rounded-full bg-gradient-to-t from-emerald-500 via-lime-400 to-emerald-300"
-                  style={{ height: `${height}%` }}
-                />
-              </div>
-            )
-          })}
-        </div>
-        <div className="flex justify-between text-[10px] text-gray-400">
-          <span>{formatShortDate(points[0].date)}</span>
-          <span>{formatShortDate(points[points.length - 1].date)}</span>
-        </div>
-      </div>
-    )
-  }
-
-  function formatCaptureDate(value: string, languageCode: string): string {
-    const locale = languageCode === "ar" ? "ar-EG" : "en-US"
-    return formatDateTimeLocale(value, locale, { dateStyle: "medium", timeStyle: "short" }, "")
-  }
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -753,12 +748,10 @@ export default function SatellitePage() {
                     }
                   >
                     {language === "ar"
-                      ? `مؤشر إنذار مبكر: ${
-                          diseaseRisk.level === "high" ? "مرتفع" : diseaseRisk.level === "medium" ? "متوسط" : "منخفض"
-                        } (${diseaseRisk.score}٪)`
-                      : `Early‑warning index: ${
-                          diseaseRisk.level === "high" ? "High" : diseaseRisk.level === "medium" ? "Medium" : "Low"
-                        } (${diseaseRisk.score}%)`}
+                      ? `مؤشر إنذار مبكر: ${diseaseRisk.level === "high" ? "مرتفع" : diseaseRisk.level === "medium" ? "متوسط" : "منخفض"
+                      } (${diseaseRisk.score}٪)`
+                      : `Early‑warning index: ${diseaseRisk.level === "high" ? "High" : diseaseRisk.level === "medium" ? "Medium" : "Low"
+                      } (${diseaseRisk.score}%)`}
                   </Badge>
                 )}
               </div>
@@ -785,268 +778,324 @@ export default function SatellitePage() {
                         {formattedCaptureDate ?? "—"}
                       </span>
                     </div>
-                  </div>
-                  {satelliteAutomationEnabled && (
-                    <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-4 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <p className="text-xs font-semibold text-emerald-100">
-                          {language === "ar" ? "قراءة EOSDA المباشرة" : "EOSDA satellite snapshot"}
-                        </p>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 border-emerald-500/40 bg-transparent text-xs text-emerald-100"
-                          disabled={satelliteInsightLoading || !selectedFieldId}
-                          onClick={() => selectedFieldId && setSnapshotRefreshToken((token) => token + 1)}
-                        >
-                          {satelliteInsightLoading ? (
-                            <span className="flex items-center gap-1">
-                              <Loader2 className="h-3 w-3 animate-spin" />
-                              {language === "ar" ? "تحميل..." : "Loading..."}
-                            </span>
-                          ) : (
-                            language === "ar" ? "تحديث" : "Refresh"
-                          )}
-                        </Button>
-                      </div>
-                      {satelliteInsightError && (
-                        <p className="text-xs text-amber-200">{satelliteInsightError}</p>
-                      )}
-                      {!satelliteInsightError && !satelliteInsight && (
-                        <p className="text-xs text-emerald-100/80">
-                          {satelliteInsightLoading
-                            ? language === "ar"
-                              ? "جاري تحميل قراءة القمر الصناعي..."
-                              : "Fetching satellite snapshot..."
-                            : language === "ar"
-                              ? "لم يتم استلام القراءة بعد"
-                              : "No satellite reading yet."}
-                        </p>
-                      )}
-                      {satelliteInsight && (
-                        <div className="space-y-3">
-                          <div className="grid gap-3 text-sm sm:grid-cols-3">
-                            <div>
-                              <p className="text-emerald-200/80 text-xs">NDVI</p>
-                              <p className="text-lg font-semibold text-white">
-                                {typeof satelliteInsight.satellite?.ndviValue === "number"
-                                  ? satelliteInsight.satellite.ndviValue.toFixed(2)
-                                  : typeof satelliteInsight.satellite?.ndviMean === "number"
-                                    ? satelliteInsight.satellite.ndviMean.toFixed(2)
-                                    : "—"}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-emerald-200/80 text-xs">
-                                {language === "ar" ? "رطوبة" : "Moisture"}
-                              </p>
-                              <p className="text-lg font-semibold text-white">
-                                {typeof satelliteInsight.satellite?.soilMoisture?.value === "number"
-                                  ? `${Math.round(satelliteInsight.satellite.soilMoisture.value)}%`
-                                  : "—"}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-emerald-200/80 text-xs">
-                                {language === "ar" ? "كلوروفيل" : "Chlorophyll"}
-                              </p>
-                              <p className="text-lg font-semibold text-white">
-                                {typeof satelliteInsight.satellite?.chlorophyll?.value === "number"
-                                  ? satelliteInsight.satellite.chlorophyll.value.toFixed(2)
-                                  : "—"}
-                              </p>
-                            </div>
-                          </div>
-                          {typeof satelliteInsight.analysis?.confidence === "number" && (
-                            <p className="text-xs text-emerald-100">
-                              {language === "ar" ? "الثقة" : "Confidence"}: {Math.round(satelliteInsight.analysis.confidence * 100)}%
-                            </p>
-                          )}
-                          {satelliteInsight.analysis?.summary && (
-                            <p className="text-xs text-emerald-100/80">
-                              {satelliteInsight.analysis.summary}
-                            </p>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  <div className="mt-3 space-y-3">
-                    <div>
-                      <p className="text-xs text-emerald-200">
-                        {language === "ar"
-                          ? "منحنى NDVI لآخر القراءات"
-                          : "Recent NDVI trend"}
-                      </p>
-                      <Sparkline points={ndviHistory} />
-                    </div>
-                    <div>
-                      <p className="text-xs text-emerald-200">
-                        {language === "ar"
-                          ? "منحنى مؤشر الكلوروفيل (مشتق من NDVI)"
-                          : "Chlorophyll index trend (derived from NDVI)"}
-                      </p>
-                      <Sparkline points={chlorophyllHistory} />
-                    </div>
-                    <div>
-                      <p className="text-xs text-emerald-200">
-                        {language === "ar"
-                          ? "منحنى رطوبة التربة (من NDWI)"
-                          : "Soil moisture trend (from NDWI)"}
-                      </p>
-                      <Sparkline points={moistureHistory} />
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <p className="text-sm text-gray-400">{t("satellite3d.select_prompt")}</p>
-              )}
-              {selectedField && selectedField.ndvi == null && (
-                <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
-                  {t("satellite3d.ndvi_missing")}
-                </div>
-              )}
-              <div className="flex gap-2">
-                <Link
-                  href={`/dashboard/ai-assistant?field=${encodeURIComponent(selectedField?.id ?? "")}`}
-                  className="flex-1"
-                >
-                  <Button className="w-full bg-emerald-600 hover:bg-emerald-700 flex items-center justify-center gap-2">
-                    <Eye className="h-4 w-4" />
-                    <span>{t("satellite3d.actions.ndvi")}</span>
-                  </Button>
-                </Link>
-                <Button
-                  variant="outline"
-                  className="flex-1 glass-card border-white/10 flex items-center justify-center gap-2"
-                  disabled={!selectedField}
-                >
-                  <Activity className="h-4 w-4" />
-                  <span>{t("satellite3d.actions.issues")}</span>
-                </Button>
-              </div>
-            </CardContent>
+                  </>
+                </CardContent>
           </Card>
 
-          <div className="grid gap-3">
+          <div className="space-y-4">
             <Card className="glass-card">
-              <CardContent className="flex items-center justify-between py-4">
-                <div className="flex items-center gap-3">
-                  <Leaf className="h-6 w-6 text-emerald-300" />
-                  <span className="text-sm text-gray-300">{t("satellite3d.summary.fields")}</span>
+              <CardHeader className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <CardTitle>{selectedField?.name ?? t("satellite3d.select_prompt")}</CardTitle>
+                    <CardDescription>
+                      {selectedField?.crop ?? t("satellite3d.select_prompt")}
+                    </CardDescription>
+                  </div>
+                  {diseaseRisk && (
+                    <Badge
+                      className={
+                        diseaseRisk.level === "high"
+                          ? "bg-red-500/20 text-red-100 border-red-500/50"
+                          : diseaseRisk.level === "medium"
+                            ? "bg-amber-500/20 text-amber-100 border-amber-500/50"
+                            : "bg-emerald-500/20 text-emerald-100 border-emerald-500/40"
+                      }
+                    >
+                      {language === "ar"
+                        ? `مؤشر إنذار مبكر: ${diseaseRisk.level === "high" ? "مرتفع" : diseaseRisk.level === "medium" ? "متوسط" : "منخفض"
+                        } (${diseaseRisk.score}٪)`
+                        : `Early‑warning index: ${diseaseRisk.level === "high" ? "High" : diseaseRisk.level === "medium" ? "Medium" : "Low"
+                        } (${diseaseRisk.score}%)`}
+                    </Badge>
+                  )}
                 </div>
-                <span className="text-lg font-semibold text-white">{summary.totalFields}</span>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {selectedField ? (
+                  <>
+                    <div className="grid gap-3 text-sm">
+                      <div className="flex items-center justify-between">
+                        <span className="text-gray-400">NDVI</span>
+                        <span className="font-semibold text-emerald-300">{ndviLabel}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-gray-400">{t("satellite3d.moisture")}</span>
+                        <span className="font-semibold text-sky-300">{moistureLabel}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-gray-400">{t("satellite3d.yield")}</span>
+                        <span className="font-semibold text-yellow-300">{yieldLabel}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-gray-400">{t("satellite3d.last_updated")}</span>
+                        <span className="font-medium text-gray-200">
+                          {formattedCaptureDate ?? "—"}
+                        </span>
+                      </div>
+                    </div>
+                    {satelliteAutomationEnabled && (
+                      <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-4 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs font-semibold text-emerald-100">
+                            {language === "ar" ? "قراءة EOSDA المباشرة" : "EOSDA satellite snapshot"}
+                          </p>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 border-emerald-500/40 bg-transparent text-xs text-emerald-100"
+                            disabled={satelliteInsightLoading || !selectedFieldId}
+                            onClick={() => selectedFieldId && setSnapshotRefreshToken((token) => token + 1)}
+                          >
+                            {satelliteInsightLoading ? (
+                              <span className="flex items-center gap-1">
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                                {language === "ar" ? "تحميل..." : "Loading..."}
+                              </span>
+                            ) : (
+                              language === "ar" ? "تحديث" : "Refresh"
+                            )}
+                          </Button>
+                        </div>
+                        {satelliteInsightError && (
+                          <p className="text-xs text-amber-200">{satelliteInsightError}</p>
+                        )}
+                        {!satelliteInsightError && !satelliteInsight && (
+                          <p className="text-xs text-emerald-100/80">
+                            {satelliteInsightLoading
+                              ? language === "ar"
+                                ? "جاري تحميل قراءة القمر الصناعي..."
+                                : "Fetching satellite snapshot..."
+                              : language === "ar"
+                                ? "لم يتم استلام القراءة بعد"
+                                : "No satellite reading yet."}
+                          </p>
+                        )}
+                        {satelliteInsight && (
+                          <div className="space-y-3">
+                            <div className="grid gap-3 text-sm sm:grid-cols-3">
+                              <div>
+                                <p className="text-emerald-200/80 text-xs">NDVI</p>
+                                <p className="text-lg font-semibold text-white">
+                                  {typeof satelliteInsight.satellite?.ndviValue === "number"
+                                    ? satelliteInsight.satellite.ndviValue.toFixed(2)
+                                    : typeof satelliteInsight.satellite?.ndviMean === "number"
+                                      ? satelliteInsight.satellite.ndviMean.toFixed(2)
+                                      : "—"}
+                                </p>
+                              </div>
+                              <div>
+                                <p className="text-emerald-200/80 text-xs">
+                                  {language === "ar" ? "رطوبة" : "Moisture"}
+                                </p>
+                                <p className="text-lg font-semibold text-white">
+                                  {typeof satelliteInsight.satellite?.soilMoisture?.value === "number"
+                                    ? `${Math.round(satelliteInsight.satellite.soilMoisture.value)}%`
+                                    : "—"}
+                                </p>
+                              </div>
+                              <div>
+                                <p className="text-emerald-200/80 text-xs">
+                                  {language === "ar" ? "كلوروفيل" : "Chlorophyll"}
+                                </p>
+                                <p className="text-lg font-semibold text-white">
+                                  {typeof satelliteInsight.satellite?.chlorophyll?.value === "number"
+                                    ? satelliteInsight.satellite.chlorophyll.value.toFixed(2)
+                                    : "—"}
+                                </p>
+                              </div>
+                            </div>
+                            {typeof satelliteInsight.analysis?.confidence === "number" && (
+                              <p className="text-xs text-emerald-100">
+                                {language === "ar" ? "الثقة" : "Confidence"}: {Math.round(satelliteInsight.analysis.confidence * 100)}%
+                              </p>
+                            )}
+                            {satelliteInsight.analysis?.summary && (
+                              <p className="text-xs text-emerald-100/80">
+                                {satelliteInsight.analysis.summary}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    <div className="mt-3 space-y-3">
+                      <div>
+                        <p className="text-xs text-emerald-200">
+                          {language === "ar"
+                            ? "منحنى NDVI لآخر القراءات"
+                            : "Recent NDVI trend"}
+                        </p>
+                        <Sparkline points={ndviHistory} language={language} />
+                      </div>
+                      <div>
+                        <p className="text-xs text-emerald-200">
+                          {language === "ar"
+                            ? "منحنى مؤشر الكلوروفيل (مشتق من NDVI)"
+                            : "Chlorophyll index trend (derived from NDVI)"}
+                        </p>
+                        <Sparkline points={chlorophyllHistory} language={language} />
+                      </div>
+                      <div>
+                        <p className="text-xs text-emerald-200">
+                          {language === "ar"
+                            ? "منحنى رطوبة التربة (من NDWI)"
+                            : "Soil moisture trend (from NDWI)"}
+                        </p>
+                        <Sparkline points={moistureHistory} language={language} />
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-sm text-gray-400">{t("satellite3d.select_prompt")}</p>
+                )}
+                {selectedField && selectedField.ndvi == null && (
+                  <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
+                    {t("satellite3d.ndvi_missing")}
+                  </div>
+                )}
+                <div className="flex gap-2">
+                  <Link
+                    href={`/dashboard/ai-assistant?field=${encodeURIComponent(selectedField?.id ?? "")}`}
+                    className="flex-1"
+                  >
+                    <Button className="w-full bg-emerald-600 hover:bg-emerald-700 flex items-center justify-center gap-2">
+                      <Eye className="h-4 w-4" />
+                      <span>{t("satellite3d.actions.ndvi")}</span>
+                    </Button>
+                  </Link>
+                  <Button
+                    variant="outline"
+                    className="flex-1 glass-card border-white/10 flex items-center justify-center gap-2"
+                    disabled={!selectedField}
+                  >
+                    <Activity className="h-4 w-4" />
+                    <span>{t("satellite3d.actions.issues")}</span>
+                  </Button>
+                </div>
               </CardContent>
             </Card>
-            <Card className="glass-card">
-              <CardContent className="flex items-center justify-between py-4">
-                <div className="flex items-center gap-3">
-                  <LineChart className="h-6 w-6 text-emerald-300" />
-                  <span className="text-sm text-gray-300">{t("satellite3d.summary.health")}</span>
-                </div>
-                <span className="text-lg font-semibold text-white">{summary.averageHealth}%</span>
-              </CardContent>
-            </Card>
-            <Card className="glass-card">
-              <CardContent className="flex items-center justify-between py-4">
-                <div className="flex items-center gap-3">
-                  <Droplets className="h-6 w-6 text-emerald-300" />
-                  <span className="text-sm text-gray-300">{t("satellite3d.summary.area")}</span>
-                </div>
-                <span className="text-lg font-semibold text-white">
-                  {summary.totalArea} {language === "ar" ? "فدان" : "feddans"}
-                </span>
-              </CardContent>
-            </Card>
+
+            <div className="grid gap-3">
+              <Card className="glass-card">
+                <CardContent className="flex items-center justify-between py-4">
+                  <div className="flex items-center gap-3">
+                    <Leaf className="h-6 w-6 text-emerald-300" />
+                    <span className="text-sm text-gray-300">{t("satellite3d.summary.fields")}</span>
+                  </div>
+                  <span className="text-lg font-semibold text-white">{summary.totalFields}</span>
+                </CardContent>
+              </Card>
+              <Card className="glass-card">
+                <CardContent className="flex items-center justify-between py-4">
+                  <div className="flex items-center gap-3">
+                    <LineChart className="h-6 w-6 text-emerald-300" />
+                    <span className="text-sm text-gray-300">{t("satellite3d.summary.health")}</span>
+                  </div>
+                  <span className="text-lg font-semibold text-white">{summary.averageHealth}%</span>
+                </CardContent>
+              </Card>
+              <Card className="glass-card">
+                <CardContent className="flex items-center justify-between py-4">
+                  <div className="flex items-center gap-3">
+                    <Droplets className="h-6 w-6 text-emerald-300" />
+                    <span className="text-sm text-gray-300">{t("satellite3d.summary.area")}</span>
+                  </div>
+                  <span className="text-lg font-semibold text-white">
+                    {summary.totalArea} {language === "ar" ? "فدان" : "feddans"}
+                  </span>
+                </CardContent>
+              </Card>
+            </div>
           </div>
         </div>
-      </div>
 
-      <Card className="glass-card">
-        <CardHeader>
-          <CardTitle>{t("satellite3d.quick_actions")}</CardTitle>
-          <CardDescription>{t("satellite.crop_monitoring")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Button
-              variant="outline"
-              className="h-24 glass-card border-white/10 flex flex-col items-center justify-center gap-2"
-              disabled={!selectedField}
-            >
-              <Activity className="h-5 w-5" />
-              <span className="text-sm text-gray-200">{t("satellite3d.actions.ndvi")}</span>
-            </Button>
-            <Button
-              variant="outline"
-              className="h-24 glass-card border-white/10 flex flex-col items-center justify-center gap-2"
-              disabled={!selectedField}
-            >
-              <LineChart className="h-5 w-5" />
-              <span className="text-sm text-gray-200">{t("satellite3d.actions.growth")}</span>
-            </Button>
-            <Button
-              variant="outline"
-              className="h-24 glass-card border-white/10 flex flex-col items-center justify-center gap-2"
-              disabled={!selectedField}
-            >
-              <Droplets className="h-5 w-5" />
-              <span className="text-sm text-gray-200">{t("satellite3d.actions.issues")}</span>
-            </Button>
-            <Button
-              variant="outline"
-              className="h-24 glass-card border-white/10 flex flex-col items-center justify-center gap-2"
-              disabled={isLoading}
-            >
-              <Download className="h-5 w-5" />
-              <span className="text-sm text-gray-200">{t("satellite3d.actions.export")}</span>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+        <Card className="glass-card">
+          <CardHeader>
+            <CardTitle>{t("satellite3d.quick_actions")}</CardTitle>
+            <CardDescription>{t("satellite.crop_monitoring")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Button
+                variant="outline"
+                className="h-24 glass-card border-white/10 flex flex-col items-center justify-center gap-2"
+                disabled={!selectedField}
+              >
+                <Activity className="h-5 w-5" />
+                <span className="text-sm text-gray-200">{t("satellite3d.actions.ndvi")}</span>
+              </Button>
+              <Button
+                variant="outline"
+                className="h-24 glass-card border-white/10 flex flex-col items-center justify-center gap-2"
+                disabled={!selectedField}
+              >
+                <LineChart className="h-5 w-5" />
+                <span className="text-sm text-gray-200">{t("satellite3d.actions.growth")}</span>
+              </Button>
+              <Button
+                variant="outline"
+                className="h-24 glass-card border-white/10 flex flex-col items-center justify-center gap-2"
+                disabled={!selectedField}
+              >
+                <Droplets className="h-5 w-5" />
+                <span className="text-sm text-gray-200">{t("satellite3d.actions.issues")}</span>
+              </Button>
+              <Button
+                variant="outline"
+                className="h-24 glass-card border-white/10 flex flex-col items-center justify-center gap-2"
+                disabled={isLoading}
+              >
+                <Download className="h-5 w-5" />
+                <span className="text-sm text-gray-200">{t("satellite3d.actions.export")}</span>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
 
-      {/* Advanced Satellite Map */}
-      <Card className="glass-card">
-        <CardHeader>
-          <CardTitle className="text-emerald-300">
-            {language === "ar" ? "خرائط الأقمار الصناعية المتقدمة" : "Advanced Satellite Maps"}
-          </CardTitle>
-          <CardDescription>
-            {language === "ar" ? "بيانات الأقمار الصناعية المباشرة مع مؤشرات متعددة" : "Live satellite data with multiple indices"}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <AdvancedSatelliteMap
-            latitude={selectedField?.latitude || null}
-            longitude={selectedField?.longitude || null}
-            lang={language}
-            allowProviderSwitch={true}
-            allowLayerSwitch={true}
-            fieldName={selectedField?.name || undefined}
-            height="500px"
+        {/* Advanced Satellite Map */}
+        <Card className="glass-card">
+          <CardHeader>
+            <CardTitle className="text-emerald-300">
+              {language === "ar" ? "خرائط الأقمار الصناعية المتقدمة" : "Advanced Satellite Maps"}
+            </CardTitle>
+            <CardDescription>
+              {language === "ar" ? "بيانات الأقمار الصناعية المباشرة مع مؤشرات متعددة" : "Live satellite data with multiple indices"}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <AdvancedSatelliteMap
+              latitude={selectedField?.center[0] || null}
+              longitude={selectedField?.center[1] || null}
+              lang={language}
+              allowProviderSwitch={true}
+              allowLayerSwitch={true}
+              fieldName={selectedField?.name || undefined}
+              height="500px"
+            />
+          </CardContent>
+        </Card>
+
+        {/* Dynamic Soil Analysis */}
+        {selectedField && (
+          <DynamicSoilAnalysis
+            fieldId={selectedField.id}
+            latitude={selectedField.center[0] || undefined}
+            longitude={selectedField.center[1] || undefined}
+            fieldName={selectedField.name || undefined}
           />
-        </CardContent>
-      </Card>
+        )}
 
-      {/* Dynamic Soil Analysis */}
-      {selectedField && (
-        <DynamicSoilAnalysis
-          fieldId={selectedField.id}
-          latitude={selectedField.latitude || undefined}
-          longitude={selectedField.longitude || undefined}
-          fieldName={selectedField.name || undefined}
-        />
-      )}
-
-      {/* Advanced VRA Maps */}
-      {selectedField && (
-        <AdvancedVRAMaps
-          fieldId={selectedField.id}
-          latitude={selectedField.latitude || undefined}
-          longitude={selectedField.longitude || undefined}
-          fieldName={selectedField.name || undefined}
-        />
-      )}
+        {/* Advanced VRA Maps */}
+        {selectedField && (
+          <AdvancedVRAMaps
+            fieldId={selectedField.id}
+            latitude={selectedField.center[0] || undefined}
+            longitude={selectedField.center[1] || undefined}
+            fieldName={selectedField.name || undefined}
+          />
+        )}
+      </div>
     </div>
   )
 }

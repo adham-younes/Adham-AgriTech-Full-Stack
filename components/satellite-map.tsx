@@ -110,6 +110,9 @@ export function SatelliteMap({
   boundary,
   fieldName,
 }: SatelliteMapProps) {
+  const [mapError, setMapError] = useState<string | null>(null)
+  const [isMapLoading, setIsMapLoading] = useState(true)
+  
   const initialCenter = useMemo(() => {
     if (typeof latitude === "number" && typeof longitude === "number") {
       return [latitude, longitude] as [number, number]
@@ -177,6 +180,20 @@ export function SatelliteMap({
 
   return (
     <div className="w-full space-y-3">
+      {isMapLoading && (
+        <div className="flex items-center justify-center py-8">
+          <div className="text-sm text-gray-400">
+            {lang === "ar" ? "جاري تحميل الخريطة..." : "Loading map..."}
+          </div>
+        </div>
+      )}
+      
+      {mapError && (
+        <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+          {mapError}
+        </div>
+      )}
+      
       {allowProviderSwitch && (
         <div className="flex flex-wrap gap-2">
           {PROVIDER_PRIORITY.map((provider) => (
@@ -185,6 +202,7 @@ export function SatelliteMap({
               onClick={() => {
                 if (!TileSources[provider].url) return
                 setSatelliteProvider(provider)
+                setMapError(null)
               }}
               className={`rounded-full border px-3 py-1 text-xs font-medium transition ${provider === satelliteProvider ? "border-emerald-400 text-emerald-300" : "border-white/30 text-white/70"
                 }`}
@@ -232,36 +250,53 @@ export function SatelliteMap({
       {geoError && <p className="text-xs text-amber-300">{geoError}</p>}
 
       <div className="rounded-2xl border border-white/10 shadow-lg" style={{ height }}>
-        <MapContainer
-          center={mapCenter}
-          zoom={zoom}
-          minZoom={MIN_ZOOM}
-          maxZoom={MAX_ZOOM}
-          style={{ height: '420px', width: '100%' }}
-        >
-          <RecenterOnChange center={mapCenter} />
-          <TileLayer url={tileUrl} attribution={tileSource?.attribution} />
-          {overlayTileUrl && (
-            <TileLayer url={overlayTileUrl} opacity={0.75} zIndex={3} />
-          )}
-          <Marker position={mapCenter}>
-            <Popup>
-              <div className="text-xs">{lang === "ar" ? "الموقع الحالي" : "Current location"}</div>
-            </Popup>
-          </Marker>
-          {boundary && (
-            <GeoJSON
-              data={boundary}
-              style={{
-                color: "#10b981", // emerald-500
-                weight: 2,
-                fillColor: "#10b981",
-                fillOpacity: 0.2,
+        {!mapError && (
+          <MapContainer
+            center={mapCenter}
+            zoom={zoom}
+            minZoom={MIN_ZOOM}
+            maxZoom={MAX_ZOOM}
+            style={{ height: '420px', width: '100%' }}
+            whenReady={() => {
+              setIsMapLoading(false)
+              console.log("[SatelliteMap] Map loaded successfully")
+            }}
+          >
+            <RecenterOnChange center={mapCenter} />
+            <TileLayer 
+              url={tileUrl} 
+              attribution={tileSource?.attribution}
+              eventHandlers={{
+                load: () => setIsMapLoading(false),
+                error: (error) => {
+                  console.error("[SatelliteMap] Tile layer error:", error)
+                  setMapError(lang === "ar" ? "فشل تحميل الخريطة" : "Failed to load map")
+                  setIsMapLoading(false)
+                }
               }}
             />
-          )}
-          <MapEvents />
-        </MapContainer>
+            {overlayTileUrl && (
+              <TileLayer url={overlayTileUrl} opacity={0.75} zIndex={3} />
+            )}
+            <Marker position={mapCenter}>
+              <Popup>
+                <div className="text-xs">{lang === "ar" ? "الموقع الحالي" : "Current location"}</div>
+              </Popup>
+            </Marker>
+            {boundary && (
+              <GeoJSON
+                data={boundary}
+                style={{
+                  color: "#10b981", // emerald-500
+                  weight: 2,
+                  fillColor: "#10b981",
+                  fillOpacity: 0.2,
+                }}
+              />
+            )}
+            <MapEvents />
+          </MapContainer>
+        )}
       </div>
     </div>
   )

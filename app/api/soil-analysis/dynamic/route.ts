@@ -56,6 +56,24 @@ function calculateStatus(value: number, ranges: { low: number[]; optimal: number
   return "high"
 }
 
+function calculatePHStatus(value: number): "acidic" | "optimal" | "alkaline" {
+  if (value >= 6.0 && value <= 7.5) return "optimal"
+  if (value < 6.0) return "acidic"
+  return "alkaline"
+}
+
+function calculateMoistureStatus(value: number): "dry" | "optimal" | "wet" {
+  if (value >= 20 && value <= 40) return "optimal"
+  if (value < 20) return "dry"
+  return "wet"
+}
+
+function calculateTemperatureStatus(value: number): "cold" | "optimal" | "hot" {
+  if (value >= 15 && value <= 30) return "optimal"
+  if (value < 15) return "cold"
+  return "hot"
+}
+
 function calculateTrend(current: number, historical: number[]): "up" | "down" | "stable" {
   if (historical.length < 2) return "stable"
   
@@ -116,7 +134,7 @@ function generateRecommendations(metrics: SoilMetrics, language: string = "ar") 
   // pH recommendations
   if (metrics.ph.status === "acidic") {
     recommendations.ph.push(
-      language === "ar" ? "أضف جير زراعي لرفع درجة الحموضة" : "Add agricultural lime to raise pH"
+      language === "ar" ? "أضف كربونات الكالسيوم أو جير الزراعة" : "Add calcium carbonate or agricultural lime"
     )
   } else if (metrics.ph.status === "alkaline") {
     recommendations.ph.push(
@@ -298,20 +316,12 @@ export async function POST(request: Request) {
       },
       ph: {
         value: fieldData?.soil_ph || 6.5,
-        status: calculateStatus(fieldData?.soil_ph || 6.5, {
-          low: [0, 6.0],
-          optimal: [6.0, 7.5],
-          high: [7.5, 14]
-        }),
+        status: calculatePHStatus(fieldData?.soil_ph || 6.5),
         trend: "stable"
       },
       moisture: {
         value: fieldData?.last_moisture || 30,
-        status: calculateStatus(fieldData?.last_moisture || 30, {
-          low: [0, 20],
-          optimal: [20, 40],
-          high: [40, 100]
-        }),
+        status: calculateMoistureStatus(fieldData?.last_moisture || 30),
         trend: "stable"
       },
       organic_matter: {
@@ -325,11 +335,7 @@ export async function POST(request: Request) {
       },
       temperature: {
         value: fieldData?.last_temperature || 25,
-        status: calculateStatus(fieldData?.last_temperature || 25, {
-          low: [0, 15],
-          optimal: [15, 30],
-          high: [30, 50]
-        }),
+        status: calculateTemperatureStatus(fieldData?.last_temperature || 25),
         trend: "stable"
       },
       conductivity: {

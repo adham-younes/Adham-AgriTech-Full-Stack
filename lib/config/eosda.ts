@@ -32,8 +32,8 @@ export const eosdaPublicConfig = {
   apiUrl: (getEnv("NEXT_PUBLIC_EOSDA_API_URL", "NEXT_PUBLIC_EOSDA_API_BASE_URL") || "https://api-connect.eos.com").replace(/\/$/, ""),
   apiVersion: getEnv("NEXT_PUBLIC_EOSDA_API_VERSION") || "v1",
   center: {
-    lat: toNumber(getPublicEnv("NEXT_PUBLIC_EOSDA_CENTER_LAT"), 26.8206), // Egypt center
-    lng: toNumber(getPublicEnv("NEXT_PUBLIC_EOSDA_CENTER_LNG"), 30.8025), // Egypt center
+    lat: toNumber(getPublicEnv("NEXT_PUBLIC_EOSDA_CENTER_LAT"), 25.30084), // User's farm location
+    lng: toNumber(getPublicEnv("NEXT_PUBLIC_EOSDA_CENTER_LNG"), 32.55524), // User's farm location
   },
   zoom: {
     default: toNumber(getPublicEnv("NEXT_PUBLIC_EOSDA_DEFAULT_ZOOM"), 6),
@@ -83,11 +83,11 @@ export const eosdaRegions = {
   },
   egypt: {
     label: "Egypt",
-    center: [26.8206, 30.8025] as [number, number],
-    zoom: 6,
+    center: [25.30084, 32.55524] as [number, number], // User's farm location
+    zoom: 10, // Higher zoom for farm-level detail
     bounds: [
-      [22.0, 24.7],
-      [31.7, 36.9],
+      [24.5, 31.5],
+      [26.5, 34.0],
     ] as [number, number][],
   },
 }

@@ -34,7 +34,7 @@ export default function SoilAnalysisPage() {
     try {
       const { data, error } = await supabase
         .from("soil_analysis")
-        .select("*, fields(name, farms(name))")
+        .select("*, fields(name, farms!fields_farm_id_fkey(name))")
         .order("analysis_date", { ascending: false })
 
       if (error) throw error

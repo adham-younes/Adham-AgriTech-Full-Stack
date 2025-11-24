@@ -38,7 +38,7 @@ async function main() {
     targetDate,
   })
 
-  let query = supabase.from("fields").select("id, latitude, longitude, farms!inner(owner_id)")
+  let query = supabase.from("fields").select("id, latitude, longitude, farms!fields_farm_id_fkey(owner_id)")
   if (options.fieldId) {
     query = query.eq("id", options.fieldId)
   }
