@@ -26,6 +26,7 @@ import { eosdaPublicConfig } from "@/lib/config/eosda"
 
 import { FarmAnalyticsMap } from "@/components/maps/farm-analytics-map"
 import AdhamSatelliteMap from "@/components/dashboard/AdhamSatelliteMap"
+import DashboardClientWrapper from "@/components/dashboard/DashboardClientWrapper"
 
 const SatelliteImageryCard = dynamic(
   () => import("@/components/dashboard/satellite-imagery-card").then((m) => m.SatelliteImageryCard),
@@ -509,6 +510,10 @@ export default async function DashboardPage() {
           locationName={analyticsFields[0]?.name}
         />
 
+        {/* Zero-Input Flow Wrapper */}
+        <div className="col-span-12 lg:col-span-8">
+          <DashboardClientWrapper initialCoords={firstFieldPolygon} />
+        </div>
         {/* Alerts */}
         <Card className="glass-card border-primary/20 shadow-3d hover:shadow-3d-lg transition-all duration-300">
           <CardHeader>
