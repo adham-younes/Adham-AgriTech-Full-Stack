@@ -97,7 +97,7 @@
     "lucide-react": "^0.454.0",
     "mapbox-gl": "^3.16.0",
     "maplibre-gl": "^3.6.2",
-    "next": "14.2.33",
+    "next": "14.2.35",
     "next-mdx-remote": "^5.0.0",
     "next-themes": "latest",
     "react": "^18",
