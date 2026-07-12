@@ -26,7 +26,6 @@ import {
   FarmAnalyticsMap,
   type FarmAnalyticsFeature,
 } from '@/components/maps/farm-analytics-map';
-import { AdvancedSatelliteMap } from '@/components/satellite/advanced-satellite-map';
 import { DynamicSoilAnalysis } from '@/components/soil/dynamic-soil-analysis';
 import { AdvancedVRAMaps } from '@/components/precision/advanced-vra-maps-fixed';
 import { useTranslation } from '@/lib/i18n/use-language';
@@ -62,6 +61,7 @@ type SupabaseFieldRow = {
   yield_potential?: number | string | null;
   updated_at?: string | null;
   boundary_coordinates?: unknown;
+  boundaries?: unknown;
   latitude?: number | string | null;
   longitude?: number | string | null;
   farms?: {
@@ -212,11 +212,14 @@ function normaliseField(
 ): FarmAnalyticsFeature | null {
   if (!row.id) return null;
 
-  const areaHectares =
-    parseNumber(row.area_hectares) ?? parseNumber(row.area) ?? null;
-  const areaFeddan = hectaresToFeddan(areaHectares);
+  const areaHectares = parseNumber(row.area_hectares);
+  const areaFeddan = areaHectares != null
+    ? hectaresToFeddan(areaHectares)
+    : parseNumber(row.area);
 
-  const parsedPolygon = parsePolygonCoordinates(row.boundary_coordinates);
+  const parsedPolygon = parsePolygonCoordinates(
+    row.boundary_coordinates ?? row.boundaries
+  );
   const center = deriveCenter(row, parsedPolygon);
   const polygon = parsedPolygon ?? generateFallbackPolygon(center, areaFeddan);
 
@@ -325,10 +328,6 @@ export default function SatellitePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [requiresLogin, setRequiresLogin] = useState(false);
-  // Default to ESRI first to avoid CORS issues, then auto fallback to other providers
-  const [provider, setProvider] = useState<
-    'auto' | 'esri' | 'mapbox' | 'eosda' | 'sentinel'
-  >('auto');
   const [ndviHistory, setNdviHistory] = useState<NdviHistoryPoint[]>([]);
   const [moistureHistory, setMoistureHistory] = useState<NdviHistoryPoint[]>(
     []
@@ -414,18 +413,47 @@ export default function SatellitePage() {
           return;
         }
 
+        const apiResponse = await fetch('/api/fields', { credentials: 'include' });
+        if (apiResponse.ok) {
+          const apiPayload = await apiResponse.json();
+          const apiFields = (apiPayload.fields ?? [])
+            .map((row: SupabaseFieldRow) => normaliseField(row))
+            .filter((field: FarmAnalyticsFeature | null): field is FarmAnalyticsFeature => Boolean(field));
+          if (!cancelled) {
+            setFields(apiFields);
+            setSelectedFieldId(current =>
+              current && apiFields.some((field: FarmAnalyticsFeature) => field.id === current)
+                ? current
+                : apiFields[0]?.id ?? null
+            );
+          }
+          return;
+        }
+
         const { data: ownershipRows, error: ownershipError } = await supabase
           .from('farm_owners')
           .select('farm_id')
           .eq('user_id', user.id)
           .eq('role', 'owner');
 
-        if (ownershipError) throw ownershipError;
-
-        const farmIds =
+        let farmIds =
           ownershipRows
             ?.map(row => row.farm_id)
             .filter((id): id is string => Boolean(id)) ?? [];
+
+        if (ownershipError) {
+          const { data: legacyFarms, error: legacyError } = await supabase
+            .from('farms')
+            .select('id')
+            .eq('owner_id', user.id);
+          farmIds = legacyError
+            ? (Array.isArray(user.app_metadata?.farm_ids)
+              ? user.app_metadata.farm_ids.filter((id): id is string => typeof id === 'string')
+              : [])
+            : legacyFarms
+                ?.map(farm => farm.id)
+                .filter((id): id is string => Boolean(id)) ?? [];
+        }
 
         if (farmIds.length === 0) {
           setFields([]);
@@ -460,12 +488,18 @@ export default function SatellitePage() {
           const res2 = await supabase
             .from('fields')
             .select(
-              'id, name, crop_type, area, updated_at, boundary_coordinates, latitude, longitude, farms(latitude, longitude)'
+              'id, name, crop_type, area, updated_at, boundaries, farms(latitude, longitude)'
             )
             .in('farm_id', farmIds)
             .limit(200);
-          if (res2.error) throw res2.error;
-          data = res2.data;
+          if (res2.error) {
+            const response = await fetch('/api/fields', { credentials: 'include' });
+            const payload = await response.json();
+            if (!response.ok) throw new Error(payload?.details ?? payload?.error ?? 'Unable to load fields');
+            data = payload.fields ?? [];
+          } else {
+            data = res2.data;
+          }
         }
 
         const fieldIds = (data ?? [])
@@ -479,10 +513,12 @@ export default function SatellitePage() {
               .in('field_id', fieldIds)
               .order('monitoring_date', { ascending: false });
           if (monitoringError) {
-            console.warn(
-              '[Satellite] Unable to load NDVI snapshots:',
-              monitoringError.message
-            );
+            if (monitoringError.code !== 'PGRST205') {
+              console.warn(
+                '[Satellite] Unable to load NDVI snapshots:',
+                monitoringError.message
+              );
+            }
           } else {
             monitoringRows?.forEach(row => {
               if (!row.field_id || monitoringSnapshots.has(row.field_id))
@@ -637,10 +673,12 @@ export default function SatellitePage() {
 
         if (error || !data || cancelled) {
           if (error) {
-            console.warn(
-              '[Satellite] Failed to load NDVI history:',
-              error.message
-            );
+            if (error.code !== 'PGRST205') {
+              console.warn(
+                '[Satellite] Failed to load NDVI history:',
+                error.message
+              );
+            }
           }
           if (!cancelled) setNdviHistory([]);
           return;
@@ -788,20 +826,6 @@ export default function SatellitePage() {
           </p>
         </div>
         <div className='flex items-center gap-2'>
-          <div className='hidden sm:flex items-center gap-2 text-xs text-muted-foreground'>
-            <span>{language === 'ar' ? 'المزوّد:' : 'Provider:'}</span>
-            <select
-              className='rounded-md border bg-background px-2 py-1 text-foreground/80'
-              value={provider}
-              onChange={e => setProvider(e.target.value as any)}
-            >
-              <option value='sentinel'>
-                {language === 'ar' ? 'سنتينل هب' : 'Sentinel Hub'}
-              </option>
-              <option value='eosda'>EOSDA</option>
-              <option value='auto'>Auto</option>
-            </select>
-          </div>
           <Button
             variant='outline'
             className='glass-card border-white/10 flex items-center gap-2'
@@ -1223,33 +1247,6 @@ export default function SatellitePage() {
               </span>
             </Button>
           </div>
-        </CardContent>
-      </Card>
-
-      {/* Advanced Satellite Map */}
-      <Card className='glass-card'>
-        <CardHeader>
-          <CardTitle className='text-emerald-300'>
-            {language === 'ar'
-              ? 'خرائط الأقمار الصناعية المتقدمة'
-              : 'Advanced Satellite Maps'}
-          </CardTitle>
-          <CardDescription>
-            {language === 'ar'
-              ? 'بيانات الأقمار الصناعية المباشرة مع مؤشرات متعددة'
-              : 'Live satellite data with multiple indices'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <AdvancedSatelliteMap
-            latitude={selectedField?.center[0] || null}
-            longitude={selectedField?.center[1] || null}
-            lang={language}
-            allowProviderSwitch={true}
-            allowLayerSwitch={true}
-            fieldName={selectedField?.name || undefined}
-            height='500px'
-          />
         </CardContent>
       </Card>
 

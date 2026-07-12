@@ -9,10 +9,6 @@ export function createServiceSupabaseClient() {
   console.log("[Supabase Service Client] Environment check:", {
     hasUrl: !!supabaseUrl,
     hasKey: !!serviceKey,
-    urlLength: supabaseUrl?.length,
-    keyLength: serviceKey?.length,
-    urlPrefix: supabaseUrl?.substring(0, 20),
-    keyPrefix: serviceKey?.substring(0, 20)
   })
 
   if (!supabaseUrl || !serviceKey) {

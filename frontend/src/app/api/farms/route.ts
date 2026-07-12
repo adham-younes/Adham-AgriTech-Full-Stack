@@ -53,6 +53,7 @@ const coerceNumber = (value: unknown): number | null => {
 export async function GET(request: Request) {
   try {
     const supabase = await createSupabaseServerClient()
+    const serviceSupabase = createServiceSupabaseClient()
     const {
       data: { user },
       error: authError,
@@ -63,18 +64,28 @@ export async function GET(request: Request) {
     }
 
     // Get farms where user is owner or member - simplified query
-    const { data: farms, error: farmsError } = await supabase
+    let { data: farms, error: farmsError } = await supabase
       .from("farms")
       .select("*")
-      .or(`user_id.eq.${user.id},owner_id.eq.${user.id}`)
+      .eq("owner_id", user.id)
       .order("created_at", { ascending: false })
 
     if (farmsError) {
-      console.error("[API] Failed to fetch farms", { error: farmsError, userId: user.id })
-      return NextResponse.json(
-        { error: "FARMS_FETCH_FAILED", message: farmsError.message },
-        { status: 500 }
-      )
+      const metadataFarmIds = Array.isArray(user.app_metadata?.farm_ids)
+        ? user.app_metadata.farm_ids.filter((id): id is string => typeof id === "string")
+        : []
+      if (metadataFarmIds.length === 0) return NextResponse.json({ farms: [] })
+      const fallback = await serviceSupabase
+        .from("farms")
+        .select("*")
+        .in("id", metadataFarmIds)
+        .order("created_at", { ascending: false })
+      farms = fallback.data
+      farmsError = fallback.error
+      if (farmsError) {
+        console.error("[API] Failed to fetch farms", { error: farmsError, userId: user.id })
+        return NextResponse.json({ error: "FARMS_FETCH_FAILED", message: farmsError.message }, { status: 500 })
+      }
     }
 
     console.log("[API] Successfully fetched farms", { count: farms?.length || 0, userId: user.id })
@@ -86,33 +97,8 @@ export async function GET(request: Request) {
   }
 }
 
-// Test endpoint for debugging
-export async function PUT(request: Request) {
-  console.log("[API] PUT endpoint called")
-  
-  try {
-    // Just test service client creation without database operations
-    console.log("[API] Creating service client...")
-    const serviceSupabase = createServiceSupabaseClient()
-    console.log("[API] Service client created successfully")
-    
-    return NextResponse.json({ 
-      success: true, 
-      message: "Service client test passed - no database operations"
-    })
-  } catch (error) {
-    console.error("[API] Test endpoint error", {
-      message: error instanceof Error ? error.message : "Unknown error",
-      stack: error instanceof Error ? error.stack : undefined,
-      name: error instanceof Error ? error.name : "Unknown"
-    })
-    return NextResponse.json({ 
-      error: "TEST_ERROR", 
-      message: error instanceof Error ? error.message : "Unknown error",
-      stack: error instanceof Error ? error.stack : undefined,
-      type: error instanceof Error ? error.constructor.name : "Unknown"
-    }, { status: 500 })
-  }
+export async function PUT() {
+  return NextResponse.json({ error: "METHOD_NOT_ALLOWED" }, { status: 405 })
 }
 
 export async function POST(request: Request) {
@@ -141,85 +127,136 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 })
     }
 
-    const basePayload = {
-      user_id: user.id,
-      name,
-      location,
-      description: body.description && typeof body.description === "string" ? body.description.trim() : null,
-      total_area: normalizeNumber(body.total_area ?? coerceNumber(raw?.total_area)),
-      latitude: normalizeNumber(body.latitude ?? coerceNumber(raw?.latitude)),
-      longitude: normalizeNumber(body.longitude ?? coerceNumber(raw?.longitude)),
+    const { data: tenantProfile } = await serviceSupabase
+      .from("profiles")
+      .select("tenant_id")
+      .eq("id", user.id)
+      .maybeSingle()
+    const tenantId = typeof tenantProfile?.tenant_id === "string" ? tenantProfile.tenant_id : user.id
+
+    if (!tenantProfile?.tenant_id) {
+      const tenantPayload: Record<string, unknown> = {
+        id: tenantId,
+        name: `${user.user_metadata?.full_name ?? "Farm"} Workspace`,
+        slug: `workspace-${user.id}`,
+        status: "active",
+      }
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        const { error } = await serviceSupabase.from("tenants").insert(tenantPayload)
+        if (!error || error.code === "23505") break
+        const message = String(error.message ?? "")
+        const missingColumn = message.match(/Could not find the '([^']+)' column/i)?.[1]
+        if (missingColumn && missingColumn in tenantPayload && missingColumn !== "id" && missingColumn !== "name") {
+          delete tenantPayload[missingColumn]
+          continue
+        }
+        throw new Error(`TENANT_CREATE_FAILED: ${message}`)
+      }
+    }
+
+    const { error: profileError } = await serviceSupabase.from("profiles").upsert({
+      id: user.id,
+      tenant_id: tenantId,
+      email: user.email ?? "unknown@adham-agritech.local",
+      full_name: user.user_metadata?.full_name ?? null,
+      role: user.user_metadata?.role ?? "farmer",
+    })
+    if (
+      profileError &&
+      profileError.code !== "PGRST205" &&
+      !/table 'public\.profiles'|schema cache/i.test(profileError.message ?? "")
+    ) {
+      throw new Error(`PROFILE_CREATE_FAILED: ${profileError.message}`)
     }
 
     let insertError: null | { message?: string; details?: string } = null
     let insertedId: string | null = null
-    const mutablePayload: FarmPayload = { ...basePayload }
+    const compatibilityErrors: string[] = []
+    const area = normalizeNumber(body.total_area ?? coerceNumber(raw?.total_area) ?? coerceNumber(raw?.area))
+    const latitude = normalizeNumber(body.latitude ?? coerceNumber(raw?.latitude))
+    const longitude = normalizeNumber(body.longitude ?? coerceNumber(raw?.longitude))
 
-    const payloadToSend = Object.fromEntries(
-      Object.entries(mutablePayload).filter(([, value]) => value !== undefined),
-    )
-    const { data: initData, error: initError } = await supabase.from("farms").insert(payloadToSend).select("id").single()
-    if (!initError && initData?.id) {
-      insertedId = initData.id
-    } else {
-      insertError = initError ?? { message: undefined, details: undefined }
-      const msg = String(insertError?.message || "")
-      const rlsViolation = /row-level security policy/i.test(msg)
-      const userIdMissing = /column\s+user_id\s+does\s+not\s+exist/i.test(msg)
-      const totalAreaMissing = /column\s+total_area\s+does\s+not\s+exist/i.test(msg)
-      const latMissing = /column\s+latitude\s+does\s+not\s+exist/i.test(msg)
-      const lngMissing = /column\s+longitude\s+does\s+not\s+exist/i.test(msg)
-
-      if (rlsViolation || userIdMissing || totalAreaMissing || latMissing || lngMissing) {
-        const legacyArea = normalizeNumber(body.total_area ?? coerceNumber(raw?.total_area) ?? coerceNumber(raw?.area))
-        const legacyLat = normalizeNumber(body.latitude ?? coerceNumber(raw?.latitude))
-        const legacyLng = normalizeNumber(body.longitude ?? coerceNumber(raw?.longitude))
-        if (legacyArea == null || legacyLat == null || legacyLng == null) {
-          insertError = {
-            message: "LEGACY_SCHEMA_REQUIRED_FIELDS_MISSING",
-            details: "area, latitude, longitude are required for legacy farms schema",
-          }
-        } else {
-          const legacyPayload: Record<string, unknown> = {
-            owner_id: user.id,
-            name,
-            location,
-            area: legacyArea,
-            latitude: legacyLat,
-            longitude: legacyLng,
-            description: body.description && typeof body.description === "string" ? body.description.trim() : null,
-          }
-          const { data: legacyData, error: legacyError } = await supabase
-            .from("farms")
-            .insert(legacyPayload)
-            .select("id")
-            .single()
-          if (!legacyError && legacyData?.id) {
-            insertedId = legacyData.id
-            insertError = null
-          } else {
-            insertError = legacyError ?? insertError
-          }
-        }
+    for (const ownerColumn of ["owner_id", "user_id", "farmer_id", "profile_id", "created_by", null] as const) {
+      const compatibilityPayload: Record<string, unknown> = {
+        name,
+        tenant_id: tenantId,
+        location,
+        description: body.description && typeof body.description === "string" ? body.description.trim() : null,
+        total_area: area,
+        area,
+        latitude,
+        longitude,
       }
+      if (ownerColumn) compatibilityPayload[ownerColumn] = user.id
+
+      for (let attempt = 0; attempt < 12; attempt += 1) {
+        const { data, error } = await serviceSupabase
+          .from("farms")
+          .insert(compatibilityPayload)
+          .select("id")
+          .single()
+        if (!error && data?.id) {
+          insertedId = data.id
+          insertError = null
+          break
+        }
+
+        insertError = error ?? insertError
+        const message = String(error?.message ?? "")
+        compatibilityErrors.push(`${ownerColumn ?? "metadata"}: ${message}`)
+        const missingColumn =
+          message.match(/Could not find the '([^']+)' column/i)?.[1] ??
+          message.match(/column\s+["']?([a-z_][a-z0-9_]*)["']?\s+does not exist/i)?.[1]
+
+        if (missingColumn && missingColumn in compatibilityPayload) {
+          if (missingColumn === ownerColumn) break
+          delete compatibilityPayload[missingColumn]
+          continue
+        }
+
+        const requiredColumn = message.match(/null value in column ["']([^"']+)["'] violates not-null constraint/i)?.[1]
+        if (requiredColumn && !Object.prototype.hasOwnProperty.call(compatibilityPayload, requiredColumn)) {
+          if (/area|size/i.test(requiredColumn)) compatibilityPayload[requiredColumn] = area
+          else if (/status/i.test(requiredColumn)) compatibilityPayload[requiredColumn] = "active"
+          else if (/name/i.test(requiredColumn)) compatibilityPayload[requiredColumn] = name
+          else if (/location|address/i.test(requiredColumn)) compatibilityPayload[requiredColumn] = location
+          else break
+          continue
+        }
+
+        break
+      }
+
+      if (insertedId) break
     }
 
     if (insertError || !insertedId) {
       console.error("[API] Failed to create farm", {
         error: insertError,
         forbiddenInRaw,
-        insertPayloadKeys: Object.keys(mutablePayload),
+        attemptedOwnerColumns: ["owner_id", "user_id"],
+        compatibilityErrors,
       })
 
       return NextResponse.json(
         {
           error: "FARM_CREATE_FAILED",
-          message: insertError?.message ?? "Failed to create farm",
-          details: insertError?.details ?? null,
+          message: "Failed to create farm",
+          details: null,
         },
         { status: 500 },
       )
     }
+
+    const existingFarmIds = Array.isArray(user.app_metadata?.farm_ids)
+      ? user.app_metadata.farm_ids.filter((id): id is string => typeof id === "string")
+      : []
+    await serviceSupabase.auth.admin.updateUserById(user.id, {
+      app_metadata: {
+        ...user.app_metadata,
+        farm_ids: Array.from(new Set([...existingFarmIds, insertedId])),
+      },
+    })
 
     // Ensure farm_owners bridge table is updated
     try {

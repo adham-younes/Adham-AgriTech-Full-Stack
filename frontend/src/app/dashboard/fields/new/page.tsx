@@ -29,7 +29,7 @@ type Polygon = GeoJSON.Polygon | null
 type FarmRecord = {
   id: string
   name: string
-  total_area?: number | null
+  area?: number | null
   latitude?: number | null
   longitude?: number | null
 }
@@ -91,8 +91,8 @@ export default function NewFieldPage() {
   )
 
   const selectedFarmAreaFeddan = useMemo(() => {
-    if (!selectedFarm || selectedFarm.total_area == null) return null
-    const value = Number(selectedFarm.total_area)
+    if (!selectedFarm || selectedFarm.area == null) return null
+    const value = Number(selectedFarm.area)
     return Number.isFinite(value) ? value : null
   }, [selectedFarm])
 
@@ -139,37 +139,10 @@ export default function NewFieldPage() {
         return
       }
 
-      const { data: ownershipRows, error: ownershipError } = await supabase
-        .from("farm_owners")
-        .select("farm_id")
-        .eq("user_id", user.id)
-        .eq("role", "owner")
-
-      const farmIds =
-        ownershipRows?.map((row) => row.farm_id).filter((id): id is string => Boolean(id)) ?? []
-
-      const shouldFallbackToFarmsTable = ownershipError || farmIds.length === 0
-
-      if (shouldFallbackToFarmsTable) {
-        // Legacy path: rely on farms.owner_id when farm_owners bridge is empty or unavailable
-        const { data, error } = await supabase
-          .from("farms")
-          .select("id, name, total_area, latitude, longitude")
-          .eq("owner_id", user.id)
-          .order("name")
-
-        if (error) throw error
-        setFarms(data || [])
-        return
-      }
-
-      const { data, error } = await supabase
-        .from("farms")
-        .select("id, name, total_area, latitude, longitude")
-        .in("id", farmIds)
-        .order("name")
-      if (error) throw error
-      setFarms(data || [])
+      const response = await fetch("/api/farms", { credentials: "include" })
+      const payload = await response.json()
+      if (!response.ok) throw new Error(payload?.message ?? "Unable to load farms")
+      setFarms(payload.farms || [])
     } catch (error) {
       console.error("[v0] Error fetching farms:", error)
       setFarms([])
@@ -743,8 +716,6 @@ export default function NewFieldPage() {
     </div>
   )
 }
-
-
 
 
 

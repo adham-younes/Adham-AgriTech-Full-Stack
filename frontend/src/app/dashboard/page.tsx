@@ -1,6 +1,7 @@
 import type React from "react"
 import { cookies, headers } from "next/headers"
 import { createClient } from "@/lib/supabase/server"
+import { createServiceSupabaseClient } from "@/lib/supabase/service-client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Sprout,
@@ -25,8 +26,6 @@ import type { FarmAnalyticsFeature } from "@/components/maps/farm-analytics-map"
 import { eosdaPublicConfig } from "@/lib/config/eosda"
 
 import { FarmAnalyticsMap } from "@/components/maps/farm-analytics-map"
-import AdhamSatelliteMap from "@/components/dashboard/AdhamSatelliteMap"
-import DashboardClientWrapper from "@/components/dashboard/DashboardClientWrapper"
 
 const SatelliteImageryCard = dynamic(
   () => import("@/components/dashboard/satellite-imagery-card").then((m) => m.SatelliteImageryCard),
@@ -147,6 +146,7 @@ type FieldRow = {
   crop_type?: string | null
   area?: number | string | null
   boundary_coordinates?: unknown
+  boundaries?: unknown
   ndvi_score?: number | string | null
   last_ndvi?: number | string | null
   last_moisture?: number | string | null
@@ -259,7 +259,7 @@ function deriveCenter(row: FieldRow, polygon: [number, number][] | null): [numbe
 
 function mapFieldRowToFeature(row: FieldRow): FarmAnalyticsFeature | null {
   if (!row.id) return null
-  const polygon = parsePolygonCoordinates(row.boundary_coordinates)
+  const polygon = parsePolygonCoordinates(row.boundary_coordinates ?? row.boundaries)
   const center = deriveCenter(row, polygon)
   const areaFeddan = parseNumber(row.area)
   const footprint = polygon ?? computeFallbackPolygon(center, areaFeddan)
@@ -296,11 +296,21 @@ export default async function DashboardPage() {
       .eq("role", "owner")
 
     if (ownershipError) {
-      console.error("[dashboard] Failed to load farm ownership", ownershipError)
+      const { data: legacyFarms, error: legacyError } = await supabase
+        .from("farms")
+        .select("id")
+        .eq("owner_id", activeUserId)
+      if (legacyError) {
+        ownedFarmIds = Array.isArray(user?.app_metadata?.farm_ids)
+          ? user.app_metadata.farm_ids.filter((id): id is string => typeof id === "string")
+          : []
+      } else {
+        ownedFarmIds = legacyFarms?.map((farm) => farm.id).filter((id): id is string => Boolean(id)) ?? []
+      }
+    } else {
+      ownedFarmIds =
+        ownershipRows?.map((row) => row.farm_id).filter((id): id is string => Boolean(id)) ?? []
     }
-
-    ownedFarmIds =
-      ownershipRows?.map((row) => row.farm_id).filter((id): id is string => Boolean(id)) ?? []
   } else {
     const { data: farms, error: farmsError } = await supabase.from("farms").select("id")
     if (farmsError) {
@@ -348,7 +358,27 @@ export default async function DashboardPage() {
       .limit(MAX_DASHBOARD_FIELDS)
 
     if (error) {
-      console.error("[dashboard] Failed to load fields", error)
+      const { data: legacyFields, error: legacyError } = await supabase
+        .from("fields")
+        .select("id, name, crop_type, area, boundaries, updated_at, farms!fields_farm_id_fkey(latitude, longitude)")
+        .in("farm_id", ownedFarmIds)
+        .order("updated_at", { ascending: false, nullsFirst: false })
+        .limit(MAX_DASHBOARD_FIELDS)
+      if (legacyError) {
+        const serviceSupabase = createServiceSupabaseClient()
+        const { data: compatibilityFields, error: compatibilityError } = await serviceSupabase
+          .from("fields")
+          .select("*")
+          .in("farm_id", ownedFarmIds)
+          .limit(MAX_DASHBOARD_FIELDS)
+        if (compatibilityError) {
+          console.error("[dashboard] Failed to load compatibility fields", compatibilityError)
+        } else {
+          fieldRows = compatibilityFields ?? []
+        }
+      } else {
+        fieldRows = legacyFields ?? []
+      }
     } else {
       fieldRows = fieldsData ?? []
     }
@@ -357,7 +387,6 @@ export default async function DashboardPage() {
   const analyticsFields = (fieldRows ?? [])
     .map(mapFieldRowToFeature)
     .filter((feature): feature is FarmAnalyticsFeature => feature !== null)
-
   const ndviValues = analyticsFields
     .map((f) => (typeof f.ndvi === "number" ? f.ndvi : null))
     .filter((v): v is number => v !== null && Number.isFinite(v))
@@ -481,13 +510,12 @@ export default async function DashboardPage() {
               {t.add_boundaries_hint}
             </div>
           )}
-          {/* <FarmAnalyticsMap
+          <FarmAnalyticsMap
             fields={analyticsFields}
             isLoading={false}
             error={null}
             height={400}
-          /> */}
-          <AdhamSatelliteMap coords={analyticsFields.length > 0 ? analyticsFields[0].polygon : null} />
+          />
         </CardContent>
       </Card>
 
@@ -510,10 +538,6 @@ export default async function DashboardPage() {
           locationName={analyticsFields[0]?.name}
         />
 
-        {/* Zero-Input Flow Wrapper */}
-        <div className="col-span-12 lg:col-span-8">
-          <DashboardClientWrapper initialCoords={firstFieldPolygon} />
-        </div>
         {/* Alerts */}
         <Card className="glass-card border-primary/20 shadow-3d hover:shadow-3d-lg transition-all duration-300">
           <CardHeader>

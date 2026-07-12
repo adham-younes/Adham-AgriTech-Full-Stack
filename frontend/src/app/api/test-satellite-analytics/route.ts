@@ -2,6 +2,10 @@ import { NextResponse } from "next/server"
 
 // Test satellite analytics functionality
 export async function GET(request: Request) {
+  if (process.env.NODE_ENV === "production") {
+    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 })
+  }
+
   console.log("[SATELLITE-TEST] Testing satellite analytics...")
   
   try {

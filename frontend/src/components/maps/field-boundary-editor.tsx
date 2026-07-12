@@ -171,16 +171,6 @@ const buildStyle = (options?: { sentinelTile?: string | null }): StyleSpecificat
         ]
         : []),
       {
-        id: "esri-layer",
-        type: "raster",
-        source: "esri",
-        minzoom: 0,
-        maxzoom: 22,
-        paint: {
-          "raster-opacity": MAPBOX_TILE_URL || sentinelTile ? 0 : 1,
-        },
-      },
-      {
         id: "transportation-layer",
         type: "raster",
         source: "transportation",

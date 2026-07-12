@@ -93,7 +93,10 @@ export class AIProviderRegistry {
     if (trim(process.env.GOOGLE_AI_API_KEY)) {
       const googleKey = trim(process.env.GOOGLE_AI_API_KEY) as string
       const googleClient = createGoogleGenerativeAI({ apiKey: googleKey })
-      const googleModel = trim(process.env.GOOGLE_AI_MODEL) || "gemini-3-flash-preview"
+      const configuredModel = trim(process.env.GOOGLE_AI_MODEL)
+      const googleModel = configuredModel && !/^AIza/i.test(configuredModel)
+        ? configuredModel
+        : "gemini-3-flash-preview"
       providers.push({
         id: "google",
         name: "Google Gemini",
@@ -137,7 +140,7 @@ export class AIProviderRegistry {
     console.log(
       `[AI Registry] Initialized ${this.providers.length} providers (priority: ${orderEnv.length ? orderEnv.join(" → ") : primaryEnv || "default"
       }):`,
-      this.providers.map((p) => `${p.id}:${p.modelId}`).join(", "),
+      this.providers.map((p) => p.id).join(", "),
     )
   }
 

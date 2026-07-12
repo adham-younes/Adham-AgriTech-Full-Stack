@@ -2,6 +2,10 @@ import { NextResponse } from "next/server"
 
 // Comprehensive platform test to identify all issues
 export async function GET(request: Request) {
+  if (process.env.NODE_ENV === "production") {
+    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 })
+  }
+
   console.log("[PLATFORM-TEST] Running comprehensive platform test...")
   
   try {

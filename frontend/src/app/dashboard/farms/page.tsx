@@ -96,21 +96,8 @@ export default function FarmsPage() {
         try {
           const { data: fallbackData, error: fallbackError } = await supabase
             .from("farms")
-            .select(`
-              *,
-              fields (
-                id,
-                name,
-                area,
-                crop_type,
-                last_ndvi,
-                ndvi_score,
-                last_moisture,
-                moisture_index
-              ),
-              profiles!fk_farms_user_id(id, full_name, email)
-            `)
-            .or(`user_id.eq.${currentUser.id},owner_id.eq.${currentUser.id}`)
+            .select("*, fields(id, name, area, crop_type)")
+            .eq("owner_id", currentUser.id)
             .order("created_at", { ascending: false })
 
           if (fallbackError) throw fallbackError

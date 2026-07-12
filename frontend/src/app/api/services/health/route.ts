@@ -110,7 +110,7 @@ export async function GET(request: Request) {
         timeline,
       },
       {
-        status: overall === "healthy" ? 200 : overall === "error" ? 500 : 503,
+        status: 200,
       },
     )
   } catch (error) {

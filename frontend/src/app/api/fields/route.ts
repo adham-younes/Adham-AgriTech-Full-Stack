@@ -108,7 +108,9 @@ async function ensureFarmOwnership(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
   farmId: string,
   userId: string,
+  metadataFarmIds: string[] = [],
 ) {
+  if (metadataFarmIds.includes(farmId)) return { ok: true as const }
   // Primary check: farm_owners bridge
   const { data, error } = await supabase
     .from("farm_owners")
@@ -134,7 +136,7 @@ async function ensureFarmOwnership(
     // Fallback: use farms.owner_id / farms.user_id
     const { data: farmRow, error: farmError } = await supabase
       .from("farms")
-      .select("user_id, owner_id")
+      .select("owner_id")
       .eq("id", farmId)
       .maybeSingle()
 
@@ -143,7 +145,7 @@ async function ensureFarmOwnership(
       return { ok: false, status: 500 as const, message: "FARM_VERIFICATION_FAILED" }
     }
 
-    const farmOwner = farmRow?.owner_id ?? farmRow?.user_id
+    const farmOwner = farmRow?.owner_id
     if (farmOwner && farmOwner === userId) {
       return { ok: true as const }
     }
@@ -183,13 +185,19 @@ export async function GET(request: Request) {
     .eq("user_id", user.id)
     .eq("role", "owner")
 
-  if (ownershipError) {
-    console.error("[API/fields] Failed to load ownership for GET", ownershipError)
-    return NextResponse.json({ error: "FARM_LOOKUP_FAILED" }, { status: 500 })
-  }
-
-  const accessibleFarmIds =
+  let accessibleFarmIds =
     ownershipRows?.map((row) => row.farm_id).filter((id): id is string => Boolean(id)) ?? []
+  if (ownershipError) {
+    const { data: legacyFarms, error: legacyError } = await supabase
+      .from("farms")
+      .select("id")
+      .eq("owner_id", user.id)
+    accessibleFarmIds = legacyError
+      ? (Array.isArray(user.app_metadata?.farm_ids)
+        ? user.app_metadata.farm_ids.filter((id): id is string => typeof id === "string")
+        : [])
+      : legacyFarms?.map((farm) => farm.id).filter(Boolean) ?? []
+  }
 
   const filterFarmIds = (() => {
     if (farmId) {
@@ -227,10 +235,21 @@ export async function GET(request: Request) {
     .order("updated_at", { ascending: false })
     .limit(100)
 
-  const { data, error } = await query
+  let { data, error } = await query
   if (error) {
-    console.error("[API/fields] Failed to fetch fields", error)
-    return NextResponse.json({ error: "FIELDS_FETCH_FAILED", details: error.message }, { status: 500 })
+    const serviceSupabase = createServiceSupabaseClient()
+    const legacyResult = await serviceSupabase
+      .from("fields")
+      .select("*")
+      .in("farm_id", filterFarmIds)
+      .order("updated_at", { ascending: false })
+      .limit(100)
+    data = legacyResult.data
+    error = legacyResult.error
+    if (error) {
+      console.error("[API/fields] Failed to fetch fields", error)
+      return NextResponse.json({ error: "FIELDS_FETCH_FAILED", details: error.message }, { status: 500 })
+    }
   }
 
   return NextResponse.json({ fields: data ?? [] })
@@ -266,7 +285,10 @@ export async function POST(request: Request) {
       )
     }
 
-    const ownership = await ensureFarmOwnership(supabase, farmId, user.id)
+    const metadataFarmIds = Array.isArray(user.app_metadata?.farm_ids)
+      ? user.app_metadata.farm_ids.filter((id): id is string => typeof id === "string")
+      : []
+    const ownership = await ensureFarmOwnership(supabase, farmId, user.id, metadataFarmIds)
     if (!ownership.ok) {
       return NextResponse.json({ error: ownership.message }, { status: ownership.status })
     }
@@ -325,40 +347,48 @@ export async function POST(request: Request) {
     } else {
       insertError = initError ?? { message: undefined, details: undefined }
 
-      // Auto-create default field for new users if this is their first field
-      const userFieldsCount = await supabase
-        .from("fields")
-        .select("id", { count: "exact", head: true })
-        .eq("farm_id", farmId)
+      const compatibilityPayload: Record<string, unknown> = {
+        tenant_id: user.id,
+        farm_id: farmId,
+        name,
+        area,
+        crop_type: body.crop_type && typeof body.crop_type === "string" ? body.crop_type.trim() : null,
+        soil_type: body.soil_type && typeof body.soil_type === "string" ? body.soil_type.trim() : null,
+        irrigation_type: body.irrigation_type && typeof body.irrigation_type === "string" ? body.irrigation_type.trim() : null,
+        status: normalizeStatus(body.status),
+        boundaries: boundaryCoordinates,
+      }
 
-      if (userFieldsCount.count === 0) {
-        console.info("[API/fields] Creating default field for new user", { farmId, userId: user.id })
-
-        const defaultFieldPayload = {
-          farm_id: farmId,
-          name: "Default Field",
-          area: 5.0,
-          crop_type: "Wheat",
-          soil_type: "Clay Loam",
-          irrigation_type: "Drip",
-          status: "active",
-          latitude: 30.0444,
-          longitude: 31.2357,
-        }
-
-        const { data: defaultData, error: defaultError } = await supabase
+      for (let attempt = 0; attempt < 12; attempt += 1) {
+        const { data: compatibilityData, error: compatibilityError } = await serviceSupabase
           .from("fields")
-          .insert(defaultFieldPayload)
+          .insert(compatibilityPayload)
           .select("id")
           .single()
-
-        if (!defaultError && defaultData?.id) {
-          insertedId = defaultData.id
+        if (!compatibilityError && compatibilityData?.id) {
+          insertedId = compatibilityData.id
           insertError = null
-          console.info("[API/fields] Default field created successfully", { fieldId: defaultData.id })
-        } else {
-          insertError = defaultError ?? insertError
+          break
         }
+
+        insertError = compatibilityError ?? insertError
+        const message = String(compatibilityError?.message ?? "")
+        const missingColumn =
+          message.match(/Could not find the '([^']+)' column/i)?.[1] ??
+          message.match(/column\s+["']?([a-z_][a-z0-9_]*)["']?\s+does not exist/i)?.[1]
+        if (missingColumn && missingColumn in compatibilityPayload && !["tenant_id", "farm_id", "name"].includes(missingColumn)) {
+          delete compatibilityPayload[missingColumn]
+          continue
+        }
+
+        const requiredColumn = message.match(/null value in column ["']([^"']+)["'] violates not-null constraint/i)?.[1]
+        if (requiredColumn && !(requiredColumn in compatibilityPayload)) {
+          if (/area|size/i.test(requiredColumn)) compatibilityPayload[requiredColumn] = area
+          else if (/status/i.test(requiredColumn)) compatibilityPayload[requiredColumn] = "active"
+          else break
+          continue
+        }
+        break
       }
     }
 

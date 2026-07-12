@@ -2,6 +2,10 @@ import { NextResponse } from "next/server"
 
 // Test EOSDA API configuration and functionality
 export async function GET(request: Request) {
+  if (process.env.NODE_ENV === "production") {
+    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 })
+  }
+
   console.log("[EOSDA-TEST] Testing EOSDA configuration...")
   
   try {
@@ -11,7 +15,6 @@ export async function GET(request: Request) {
       NEXT_PUBLIC_EOSDA_API_URL: !!process.env.NEXT_PUBLIC_EOSDA_API_URL,
       NEXT_PUBLIC_EOSDA_CENTER_LAT: !!process.env.NEXT_PUBLIC_EOSDA_CENTER_LAT,
       NEXT_PUBLIC_EOSDA_CENTER_LNG: !!process.env.NEXT_PUBLIC_EOSDA_CENTER_LNG,
-      EOSDA_API_KEY_VALUE: process.env.NEXT_PUBLIC_EOSDA_API_KEY?.substring(0, 20) + "...",
       EOSDA_API_URL_VALUE: process.env.NEXT_PUBLIC_EOSDA_API_URL,
       CENTER_LAT: process.env.NEXT_PUBLIC_EOSDA_CENTER_LAT,
       CENTER_LNG: process.env.NEXT_PUBLIC_EOSDA_CENTER_LNG,
