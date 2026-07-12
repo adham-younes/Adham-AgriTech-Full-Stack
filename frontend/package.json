@@ -98,7 +98,7 @@
     "mapbox-gl": "^3.16.0",
     "maplibre-gl": "^3.6.2",
     "next": "14.2.33",
-    "next-mdx-remote": "^5.0.0",
+    "next-mdx-remote": "^6.0.0",
     "next-themes": "latest",
     "react": "^18",
     "react-circular-progressbar": "^2.2.0",
